@@ -42,27 +42,10 @@ func main() {
 		tmp = os.TempDir()
 	}
 	fmt.Println("==============================================")
-	fmt.Println("  Crop Circles - Workshop Icon Swap  v4")
+	fmt.Println("  Crop Circles - Workshop Icon Swap  v5")
 	fmt.Println("==============================================")
 	fmt.Println("Watching temp folder:", tmp)
-	autoNet := false
-	if isWindows() {
-		if isAdmin() {
-			autoNet = true
-			guardNetwork()
-			fmt.Println("Running as administrator: the app will turn your internet off and on for you.")
-		} else {
-			fmt.Print("\nLet the app turn your internet off/on for you? It needs administrator rights. (Y/n): ")
-			ans, _ := in.ReadString('\n')
-			if a := strings.ToLower(strings.TrimSpace(ans)); a == "" || a == "y" || a == "yes" {
-				if relaunchAsAdmin() {
-					fmt.Println("Reopening as administrator... (you can close this window)")
-					return
-				}
-				fmt.Println("Couldn't get administrator rights - you'll need to turn the internet off yourself.")
-			}
-		}
-	}
+	autoNet := false // turning the internet off makes Steam cancel the upload, so the app never does it now
 
 	for {
 		fmt.Println()
@@ -98,15 +81,9 @@ func main() {
 		fmt.Printf("\nReady with: %s\n\n", label)
 		fmt.Println("1. In Rust: open the Workshop editor with your item (new, or your existing one to Update).")
 		fmt.Println("   Name for a new item:", label)
-		if autoNet {
-			fmt.Println("2. Press Enter here: the app turns your internet OFF.")
-			fmt.Println("3. Then click Submit / Update in Rust.")
-			fmt.Println("4. The app swaps both icons and turns your internet back ON by itself.")
-		} else {
-			fmt.Println("2. DISCONNECT your internet.")
-			fmt.Println("3. Press Enter here, then click Submit / Update in Rust.")
-			fmt.Println("4. Wait for 'Both icons replaced', then RECONNECT your internet.")
-		}
+		fmt.Println("2. Keep your internet ON.")
+		fmt.Println("3. Press Enter here, then click Submit / Update in Rust.")
+		fmt.Println("4. The app swaps both icons in a split second. Let the upload finish.")
 		in.ReadString('\n')
 		var safety *time.Timer
 		if autoNet && networkOff() {
@@ -121,81 +98,74 @@ func main() {
 	}
 }
 
-// watch looks anywhere under tmp (4 folders deep, which covers Unity's
-// "%TEMP%\Facepunch Studios LTD\Rust\<number>") for icon.png / icon_background.png files written
-// after it starts, and overwrites them with img. It also prints every new folder it sees, so a
-// failed run shows where Rust actually put its upload.
+// watch looks for Rust's upload folder: a new folder directly in tmp (e.g. tmp4325ffc0.tmp) or under
+// tmp\Facepunch Studios LTD\Rust. As soon as icon.png / workshop_icon.png appear in it, they are overwritten
+// with img. It checks every 5 ms, so the pictures are swapped before Steam reads them.
 func watch(tmp string, img []byte, autoNet bool) {
-	start := time.Now()
+	roots := []string{tmp, filepath.Join(tmp, "Facepunch Studios LTD", "Rust")}
 	before := map[string]bool{}
-	walk(tmp, 4, func(p string, d os.DirEntry) {
-		if d.IsDir() {
-			before[p] = true
+	for _, r := range roots {
+		if entries, err := os.ReadDir(r); err == nil {
+			for _, e := range entries {
+				before[filepath.Join(r, e.Name())] = true
+			}
 		}
-	})
+	}
 	fmt.Println("Waiting for Rust to start the upload... (Ctrl+C to cancel)")
+	start := time.Now()
+	watching := map[string]bool{}
 	swapped := map[string]bool{}
 	reported := map[string]bool{}
 	var lastSwap time.Time
 	announced := false
 	for time.Since(start) < 10*time.Minute {
-		walk(tmp, 4, func(p string, d os.DirEntry) {
-			if d.IsDir() {
-				if !before[p] && !reported[p] {
-					reported[p] = true
+		for _, r := range roots {
+			entries, err := os.ReadDir(r)
+			if err != nil {
+				continue
+			}
+			for _, e := range entries {
+				p := filepath.Join(r, e.Name())
+				if e.IsDir() && !before[p] && !watching[p] {
+					watching[p] = true
 					fmt.Println("  new folder:", p)
 				}
-				return
 			}
-			name := strings.ToLower(d.Name())
-			if !targets[name] && !(strings.HasPrefix(name, "icon") && strings.HasSuffix(name, ".png")) {
-				return
-			}
-			info, err := d.Info()
-			if err != nil || info.ModTime().Before(start) {
-				return
-			}
-			if !targets[name] {
-				if !reported[p] {
-					reported[p] = true
-					fmt.Println("  icon-like file (not swapped):", p)
+		}
+		for dir := range watching {
+			walk(dir, 2, func(p string, d os.DirEntry) {
+				if d.IsDir() || !targets[strings.ToLower(d.Name())] {
+					return
 				}
-				return
-			}
-			if cur, err := os.ReadFile(p); err == nil && bytes.Equal(cur, img) {
-				return
-			}
-			if err := os.WriteFile(p, img, 0644); err != nil {
-				if !reported[p+"!"] {
-					reported[p+"!"] = true
-					fmt.Println("  couldn't write", p, "-", err)
+				if cur, err := os.ReadFile(p); err == nil && bytes.Equal(cur, img) {
+					return
 				}
-				return
-			}
-			lastSwap = time.Now()
-			if !swapped[p] {
-				swapped[p] = true
-				fmt.Println("Icon swapped:", p)
-			}
-		})
+				if err := os.WriteFile(p, img, 0644); err != nil {
+					if !reported[p] {
+						reported[p] = true
+						fmt.Println("  couldn't write", p, "-", err)
+					}
+					return
+				}
+				lastSwap = time.Now()
+				if !swapped[p] {
+					swapped[p] = true
+					fmt.Println("Icon swapped:", p)
+				}
+			})
+		}
 		if len(swapped) >= 2 && !announced {
 			announced = true
-			if autoNet {
-				fmt.Println("\n>>> Both icons replaced. Turning your internet back ON so the upload can finish. <<<")
-				time.Sleep(500 * time.Millisecond)
-				networkOn()
-			} else {
-				fmt.Println("\n>>> Both icons replaced. RECONNECT your internet now so the upload can finish. <<<")
-			}
+			fmt.Println("\n>>> Both icons replaced. Let the upload finish in Rust. <<<")
 		}
 		if len(swapped) > 0 && time.Since(lastSwap) > 20*time.Second {
 			fmt.Println("\nDone. Check the item's picture on Steam and copy its Workshop ID")
 			fmt.Println("(the number at the end of the page link).")
 			return
 		}
-		time.Sleep(40 * time.Millisecond)
+		time.Sleep(5 * time.Millisecond)
 	}
-	fmt.Println("\nNo icon files seen. Please send a screenshot of this window so we can see the folders above.")
+	fmt.Println("\nNo upload seen. Please send a screenshot of this window.")
 }
 
 // walk visits files and folders under root, up to depth levels down.
