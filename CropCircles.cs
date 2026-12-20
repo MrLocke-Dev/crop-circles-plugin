@@ -1354,12 +1354,6 @@ namespace Oxide.Plugins
             var t = NextWipe();
             Txt(c, ContentUi, t.HasValue ? t.Value.ToString("dddd d MMMM · HH:mm", CultureInfo.InvariantCulture) + " GMT" : config.NextWipeUtc,
                 22, FontBold, TextAnchor.UpperLeft, ColText, 30, 80, 600, 30, ContentH);
-            if (t.HasValue)
-            {
-                var left = t.Value - DateTime.UtcNow;
-                var label = left.TotalSeconds <= 0 ? "Wiping now" : $"{(int)left.TotalDays}d {left.Hours}h to go";
-                Txt(c, ContentUi, label, 14, FontMono, TextAnchor.UpperLeft, ColGold, 30, 114, 300, 20, ContentH);
-            }
 
             var info = new[]
             {
