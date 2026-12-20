@@ -25,6 +25,8 @@ namespace Oxide.Plugins
         private const string NavUi = "CropCircles.Welcome.Nav";
         private const string ContentUi = "CropCircles.Welcome.Content";
         private const string BalanceUi = "CropCircles.Welcome.Balance";
+        private const string PreloadUi = "CropCircles.Preload";
+        private const float HiddenShift = 20000f;   // hidden tab pages sit this far off to the side
         private const string TestUi = "CropCircles.Test";
 
         private const string FontBold = "robotocondensed-bold.ttf";
@@ -118,6 +120,8 @@ namespace Oxide.Plugins
             [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
             [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
             [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
+            [JsonProperty("Preload panel pictures when a player joins")] public bool PreloadImages = true;
+            [JsonProperty("Switch tabs by showing/hiding (no redraw)")] public bool SwitchTabsInPlace = true;
 
             [JsonProperty("Gather rate label")] public string GatherRate = "5x";
             [JsonProperty("Crop yield label")] public string CropYield = "[X]x";
@@ -340,6 +344,8 @@ namespace Oxide.Plugins
             FindPrefabs();
             foreach (var s in config.Strains) encodedGenes[s.Key] = EncodeGenes(s.Genes);
             RegisterImages();
+            // give ImageLibrary a moment to have its copies ready, then preload for everyone already online
+            timer.Once(5f, () => { foreach (var p in BasePlayer.activePlayerList) PreloadImages(p); });
             RebuildAllBuds();
             StartLabelTimer();
         }
@@ -350,6 +356,7 @@ namespace Oxide.Plugins
             {
                 CuiHelper.DestroyUi(p, RootUi);
                 CuiHelper.DestroyUi(p, TestUi);
+                CuiHelper.DestroyUi(p, PreloadUi);
             }
             foreach (var bush in buds.Values.Concat(topBuds.Values).Concat(dryOverlays.Values).ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
             buds.Clear();
@@ -363,8 +370,14 @@ namespace Oxide.Plugins
 
         private void OnServerSave() => SaveData();
 
+        private void OnPlayerConnected(BasePlayer player)
+        {
+            timer.Once(2f, () => PreloadImages(player));
+        }
+
         private void OnPlayerSleepEnded(BasePlayer player)
         {
+            PreloadImages(player);
             if (!config.OpenOnConnect || player == null || shownThisSession.Contains(player.userID)) return;
             shownThisSession.Add(player.userID);
             OpenWelcome(player, "home");
@@ -375,6 +388,7 @@ namespace Oxide.Plugins
             aimShowing.Remove(player.userID);
             aimMisses.Remove(player.userID);
             shownThisSession.Remove(player.userID);
+            preloaded.Remove(player.userID);
             openTab.Remove(player.userID);
             buyCooldown.Remove(player.userID);
         }
@@ -1217,57 +1231,134 @@ namespace Oxide.Plugins
             });
         }
 
+        private static string PageName(string tab) => ContentUi + "." + tab;
+        private static string NavItemName(string tab, bool on) => NavUi + (on ? ".on." : ".off.") + tab;
+
+        // Builds the tab list and ALL six pages in one go. The open tab is placed in view, the others are parked
+        // off to the side. Switching tabs then just moves pages (see ShowTab), so nothing is deleted or reloaded.
         private void DrawNavAndContent(BasePlayer player, string tab)
         {
             CuiHelper.DestroyUi(player, NavUi);
             CuiHelper.DestroyUi(player, ContentUi);
             var c = new CuiElementContainer();
+            var inPlace = config.SwitchTabsInPlace;
 
             Container(c, FrameUi, NavUi, 30, 106, 184, Tabs.Length * 54, PanelH);
             var navH = Tabs.Length * 54f;
             for (var i = 0; i < Tabs.Length; i++)
             {
-                var on = Tabs[i] == tab;
                 var y = i * 54f;
-                Img(c, NavUi, on ? "tab_on.png" : "tab_off.png", 0, y, 184, 48, navH);
-                Img(c, NavUi, "icon_" + Tabs[i] + ".png", 18, y + 14, 20, 20, navH, on ? "0.07 0.13 0.04 0.85" : "0.85 0.81 0.92 0.7");
-                Txt(c, NavUi, TabLabels[i], 13, FontBold, TextAnchor.MiddleLeft, on ? ColOnGreen : ColSoft, 50, y, 130, 48, navH);
-                Btn(c, NavUi, "cropcircles.ui.tab " + Tabs[i], 0, y, 184, 48, navH);
+                foreach (var on in new[] { true, false })
+                {
+                    if (!inPlace && on != (Tabs[i] == tab)) continue;
+                    var item = NavItemName(Tabs[i], on);
+                    var visible = on == (Tabs[i] == tab);
+                    Container(c, NavUi, item, visible ? 0 : HiddenShift, y, 184, 48, navH);
+                    Img(c, item, on ? "tab_on.png" : "tab_off.png", 0, 0, 184, 48, 48);
+                    Img(c, item, "icon_" + Tabs[i] + ".png", 18, 14, 20, 20, 48, on ? "0.07 0.13 0.04 0.85" : "0.85 0.81 0.92 0.7");
+                    Txt(c, item, TabLabels[i], 13, FontBold, TextAnchor.MiddleLeft, on ? ColOnGreen : ColSoft, 50, 0, 130, 48, 48);
+                    Btn(c, item, "cropcircles.ui.tab " + Tabs[i], 0, 0, 184, 48, 48);
+                }
             }
 
             Container(c, FrameUi, ContentUi, 236, 102, ContentW, ContentH, PanelH);
-            switch (tab)
+            foreach (var t in Tabs)
             {
-                case "shop": DrawShop(c, player); break;
-                case "rules": DrawRules(c); break;
-                case "grow": DrawGrow(c); break;
-                case "wipe": DrawWipe(c); break;
-                case "cmds": DrawCommands(c); break;
-                default: DrawHome(c, player); break;
+                if (!inPlace && t != tab) continue;
+                page = PageName(t);
+                Container(c, ContentUi, page, t == tab ? 0 : HiddenShift, 0, ContentW, ContentH, ContentH);
+                switch (t)
+                {
+                    case "shop": DrawShop(c, player); break;
+                    case "rules": DrawRules(c); break;
+                    case "grow": DrawGrow(c); break;
+                    case "wipe": DrawWipe(c); break;
+                    case "cmds": DrawCommands(c); break;
+                    default: DrawHome(c, player); break;
+                }
             }
+            page = ContentUi;
             CuiHelper.AddUi(player, c);
         }
 
+        // Moves existing elements in or out of view with Rust's in-place UI update ("update": true).
+        private void ShowTab(BasePlayer player, string from, string to)
+        {
+            if (from == to) return;
+            var moves = new List<object>
+            {
+                Move(PageName(from), ContentUi, HiddenShift, 0, ContentW, ContentH, ContentH),
+                Move(PageName(to), ContentUi, 0, 0, ContentW, ContentH, ContentH),
+                Move(NavItemName(from, true), NavUi, HiddenShift, Array.IndexOf(Tabs, from) * 54f, 184, 48, Tabs.Length * 54f),
+                Move(NavItemName(from, false), NavUi, 0, Array.IndexOf(Tabs, from) * 54f, 184, 48, Tabs.Length * 54f),
+                Move(NavItemName(to, false), NavUi, HiddenShift, Array.IndexOf(Tabs, to) * 54f, 184, 48, Tabs.Length * 54f),
+                Move(NavItemName(to, true), NavUi, 0, Array.IndexOf(Tabs, to) * 54f, 184, 48, Tabs.Length * 54f)
+            };
+            CuiHelper.AddUi(player, JsonConvert.SerializeObject(moves));
+            if (to == "shop") RedrawBalance(player);
+        }
+
+        private object Move(string name, string parent, float x, float y, float w, float h, float ph) => new Dictionary<string, object>
+        {
+            ["name"] = name,
+            ["parent"] = parent,
+            ["update"] = true,
+            ["components"] = new List<object>
+            {
+                new Dictionary<string, object>
+                {
+                    ["type"] = "RectTransform",
+                    ["anchormin"] = "0 0",
+                    ["anchormax"] = "0 0",
+                    ["offsetmin"] = $"{F(x)} {F(ph - y - h)}",
+                    ["offsetmax"] = $"{F(x + w)} {F(ph - y)}"
+                }
+            }
+        };
+
+        // Every panel picture, drawn 1 pixel big and invisible off the edge of the screen, so the player's game
+        // downloads and keeps them all before the panel is ever opened.
+        private readonly HashSet<ulong> preloaded = new HashSet<ulong>();
+
+        private void PreloadImages(BasePlayer player)
+        {
+            if (!config.PreloadImages || player == null || !player.IsConnected || preloaded.Contains(player.userID)) return;
+            preloaded.Add(player.userID);
+            CuiHelper.DestroyUi(player, PreloadUi);
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "-4 -4", OffsetMax = "-2 -2" } }, "Under", PreloadUi);
+            foreach (var file in AllImageFiles().Distinct())
+                c.Add(new CuiElement
+                {
+                    Parent = PreloadUi,
+                    Components = { Raw(file, "1 1 1 0.01"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" } }
+                });
+            CuiHelper.AddUi(player, c);
+        }
+
+        // The page currently being built; every Draw* method adds its elements here.
+        private string page = ContentUi;
+
         private void Heading(CuiElementContainer c, string text) =>
-            Txt(c, ContentUi, text, 26, FontMarker, TextAnchor.MiddleLeft, ColText, 0, 0, 500, 40, ContentH);
+            Txt(c, page, text, 26, FontMarker, TextAnchor.MiddleLeft, ColText, 0, 0, 500, 40, ContentH);
 
         private void DrawHome(CuiElementContainer c, BasePlayer player)
         {
-            Img(c, ContentUi, "hero_grow.png", 0, 0, 784, 150, ContentH);
-            Txt(c, ContentUi, $"Welcome, <color=#9BE33A>{Short(player.displayName, 20)}</color>", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 30, 26, 520, 40, ContentH);
-            Txt(c, ContentUi, "Grow it, breed it, guard it. The best genetics on\nthe island are yours to find.", 15, FontRegular, TextAnchor.UpperLeft, ColSoft, 30, 72, 360, 50, ContentH);
+            Img(c, page, "hero_grow.png", 0, 0, 784, 150, ContentH);
+            Txt(c, page, $"Welcome, <color=#9BE33A>{Short(player.displayName, 20)}</color>", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 30, 26, 520, 40, ContentH);
+            Txt(c, page, "Grow it, breed it, guard it. The best genetics on\nthe island are yours to find.", 15, FontRegular, TextAnchor.UpperLeft, ColSoft, 30, 72, 360, 50, ContentH);
 
             var stats = new[] { new[] { "GATHER RATE", config.GatherRate, ColNeon }, new[] { "CROP YIELD", config.CropYield, ColText }, new[] { "TEAM LIMIT", config.TeamLimit, ColText }, new[] { "WIPE", "Monthly", ColText } };
             for (var i = 0; i < stats.Length; i++)
             {
                 var x = i * 200f;
-                Img(c, ContentUi, "stat.png", x, 166, 184, 84, ContentH);
-                Txt(c, ContentUi, stats[i][0], 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 20, 182, 150, 16, ContentH);
-                Txt(c, ContentUi, stats[i][1], 24, FontBold, TextAnchor.UpperLeft, stats[i][2], x + 20, 200, 150, 34, ContentH);
+                Img(c, page, "stat.png", x, 166, 184, 84, ContentH);
+                Txt(c, page, stats[i][0], 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 20, 182, 150, 16, ContentH);
+                Txt(c, page, stats[i][1], 24, FontBold, TextAnchor.UpperLeft, stats[i][2], x + 20, 200, 150, 34, ContentH);
             }
 
-            Img(c, ContentUi, "steps.png", 0, 266, 784, 160, ContentH);
-            Txt(c, ContentUi, "GET GROWING", 10, FontBold, TextAnchor.UpperLeft, ColMuted, 24, 284, 300, 16, ContentH);
+            Img(c, page, "steps.png", 0, 266, 784, 160, ContentH);
+            Txt(c, page, "GET GROWING", 10, FontBold, TextAnchor.UpperLeft, ColMuted, 24, 284, 300, 16, ContentH);
             var steps = new[]
             {
                 "Buy strain clones in the Shop, or pick wild hemp and collect seeds.",
@@ -1276,18 +1367,18 @@ namespace Oxide.Plugins
             };
             for (var i = 0; i < steps.Length; i++)
             {
-                Txt(c, ContentUi, (i + 1).ToString(), 15, FontBold, TextAnchor.MiddleLeft, ColNeon, 24, 308 + i * 34, 20, 26, ContentH);
-                Txt(c, ContentUi, steps[i], 15, FontRegular, TextAnchor.MiddleLeft, ColText, 52, 308 + i * 34, 700, 26, ContentH);
+                Txt(c, page, (i + 1).ToString(), 15, FontBold, TextAnchor.MiddleLeft, ColNeon, 24, 308 + i * 34, 20, 26, ContentH);
+                Txt(c, page, steps[i], 15, FontRegular, TextAnchor.MiddleLeft, ColText, 52, 308 + i * 34, 700, 26, ContentH);
             }
         }
 
         private void DrawShop(CuiElementContainer c, BasePlayer player)
         {
             Heading(c, "Clone shop");
-            Txt(c, ContentUi, $"Packs of {config.PackSize} pre-bred clones · genes locked in", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 230, 6, 340, 32, ContentH);
-            Img(c, ContentUi, "balance.png", 584, 6, 200, 32, ContentH);
-            Txt(c, ContentUi, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 598, 6, 80, 32, ContentH);
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, ContentUi, BalanceUi);
+            Txt(c, page, $"Packs of {config.PackSize} pre-bred clones · genes locked in", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 230, 6, 340, 32, ContentH);
+            Img(c, page, "balance.png", 584, 6, 200, 32, ContentH);
+            Txt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 598, 6, 80, 32, ContentH);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, page, BalanceUi);
             Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
 
             for (var i = 0; i < config.Strains.Count && i < 6; i++)
@@ -1295,26 +1386,25 @@ namespace Oxide.Plugins
                 var s = config.Strains[i];
                 var x = (i % 3) * 266f;
                 var y = 58f + (i / 3) * 192f;
-                Img(c, ContentUi, "shop_card.png", x, y, 252, 180, ContentH);
-                Img(c, ContentUi, s.Image, x + 16, y + 14, 72, 72, ContentH);
-                Txt(c, ContentUi, s.Name, 16, FontBold, TextAnchor.UpperLeft, ColText, x + 100, y + 16, 145, 22, ContentH);
-                Txt(c, ContentUi, s.Type.ToUpperInvariant(), 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 100, y + 40, 140, 16, ContentH);
-                Txt(c, ContentUi, string.Join(" ", s.Genes.ToCharArray()), 14, FontMono, TextAnchor.UpperLeft, ColNeon, x + 100, y + 58, 140, 20, ContentH);
-                Txt(c, ContentUi, s.Description, 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 16, y + 98, 222, 20, ContentH);
-                Txt(c, ContentUi, $"{s.Price} {CurrencyName()}  <size=10><color=#9BE33A>×{config.PackSize} CLONES</color></size>", 15, FontBold, TextAnchor.MiddleLeft, ColText, x + 16, y + 134, 140, 32, ContentH);
-                Img(c, ContentUi, "buy.png", x + 148, y + 134, 88, 32, ContentH);
-                Txt(c, ContentUi, "BUY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, x + 148, y + 134, 88, 32, ContentH);
-                Btn(c, ContentUi, "cropcircles.shop.buy " + s.Key, x + 148, y + 134, 88, 32, ContentH);
+                Img(c, page, "shop_card.png", x, y, 252, 180, ContentH);
+                Img(c, page, s.Image, x + 16, y + 14, 72, 72, ContentH);
+                Txt(c, page, s.Name, 16, FontBold, TextAnchor.UpperLeft, ColText, x + 100, y + 16, 145, 22, ContentH);
+                Txt(c, page, s.Type.ToUpperInvariant(), 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 100, y + 40, 140, 16, ContentH);
+                Txt(c, page, string.Join(" ", s.Genes.ToCharArray()), 14, FontMono, TextAnchor.UpperLeft, ColNeon, x + 100, y + 58, 140, 20, ContentH);
+                Txt(c, page, s.Description, 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 16, y + 98, 222, 20, ContentH);
+                Txt(c, page, $"{s.Price} {CurrencyName()}  <size=10><color=#9BE33A>×{config.PackSize} CLONES</color></size>", 15, FontBold, TextAnchor.MiddleLeft, ColText, x + 16, y + 134, 140, 32, ContentH);
+                Img(c, page, "buy.png", x + 148, y + 134, 88, 32, ContentH);
+                Txt(c, page, "BUY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, x + 148, y + 134, 88, 32, ContentH);
+                Btn(c, page, "cropcircles.shop.buy " + s.Key, x + 148, y + 134, 88, 32, ContentH);
             }
         }
 
         private void RedrawBalance(BasePlayer player)
         {
-            string tab;
-            if (!openTab.TryGetValue(player.userID, out tab) || tab != "shop") return;
+            if (!openTab.ContainsKey(player.userID)) return;
             CuiHelper.DestroyUi(player, BalanceUi);
             var c = new CuiElementContainer();
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, ContentUi, BalanceUi);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, PageName("shop"), BalanceUi);
             Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
             CuiHelper.AddUi(player, c);
         }
@@ -1327,18 +1417,18 @@ namespace Oxide.Plugins
                 var r = Split(config.Rules[i]);
                 var x = (i % 2) * 400f;
                 var y = 56f + (i / 2) * 96f;
-                Img(c, ContentUi, "tip.png", x, y, 384, 84, ContentH);
-                Txt(c, ContentUi, (i + 1).ToString("00"), 14, FontBold, TextAnchor.UpperLeft, ColNeon, x + 20, y + 16, 26, 20, ContentH);
-                Txt(c, ContentUi, r[0], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 54, y + 16, 316, 20, ContentH);
-                Txt(c, ContentUi, r[1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 54, y + 40, 316, 34, ContentH);
+                Img(c, page, "tip.png", x, y, 384, 84, ContentH);
+                Txt(c, page, (i + 1).ToString("00"), 14, FontBold, TextAnchor.UpperLeft, ColNeon, x + 20, y + 16, 26, 20, ContentH);
+                Txt(c, page, r[0], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 54, y + 16, 316, 20, ContentH);
+                Txt(c, page, r[1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 54, y + 40, 316, 34, ContentH);
             }
         }
 
         private void DrawGrow(CuiElementContainer c)
         {
-            Img(c, ContentUi, "leaf.png", 0, 0, 48, 48, ContentH);
-            Txt(c, ContentUi, "Grow guide", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 62, 0, 400, 30, ContentH);
-            Txt(c, ContentUi, "Every plant has 6 genes. Breed toward green, breed out red.", 14, FontRegular, TextAnchor.MiddleLeft, ColMuted, 62, 30, 600, 20, ContentH);
+            Img(c, page, "leaf.png", 0, 0, 48, 48, ContentH);
+            Txt(c, page, "Grow guide", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 62, 0, 400, 30, ContentH);
+            Txt(c, page, "Every plant has 6 genes. Breed toward green, breed out red.", 14, FontRegular, TextAnchor.MiddleLeft, ColMuted, 62, 30, 600, 20, ContentH);
 
             var genes = new[]
             {
@@ -1349,16 +1439,16 @@ namespace Oxide.Plugins
             for (var i = 0; i < genes.Length; i++)
             {
                 var x = i * 159f;
-                Img(c, ContentUi, "gene.png", x, 62, 148, 66, ContentH);
-                Txt(c, ContentUi, genes[i][0], 22, FontMono, TextAnchor.MiddleLeft, genes[i][3], x + 14, 62, 24, 66, ContentH);
-                Txt(c, ContentUi, genes[i][1], 13, FontBold, TextAnchor.UpperLeft, ColText, x + 42, 76, 100, 18, ContentH);
-                Txt(c, ContentUi, genes[i][2], 11, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 42, 94, 100, 30, ContentH);
+                Img(c, page, "gene.png", x, 62, 148, 66, ContentH);
+                Txt(c, page, genes[i][0], 22, FontMono, TextAnchor.MiddleLeft, genes[i][3], x + 14, 62, 24, 66, ContentH);
+                Txt(c, page, genes[i][1], 13, FontBold, TextAnchor.UpperLeft, ColText, x + 42, 76, 100, 18, ContentH);
+                Txt(c, page, genes[i][2], 11, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 42, 94, 100, 30, ContentH);
             }
 
-            Img(c, ContentUi, "target.png", 0, 142, 784, 64, ContentH);
-            Txt(c, ContentUi, "TARGET CLONE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 24, 142, 110, 64, ContentH);
-            Txt(c, ContentUi, "G G G Y Y Y", 24, FontMono, TextAnchor.MiddleLeft, ColNeon, 140, 142, 260, 64, ContentH);
-            Txt(c, ContentUi, "or YYYYGG for max yield", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 410, 142, 300, 64, ContentH);
+            Img(c, page, "target.png", 0, 142, 784, 64, ContentH);
+            Txt(c, page, "TARGET CLONE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 24, 142, 110, 64, ContentH);
+            Txt(c, page, "G G G Y Y Y", 24, FontMono, TextAnchor.MiddleLeft, ColNeon, 140, 142, 260, 64, ContentH);
+            Txt(c, page, "or YYYYGG for max yield", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 410, 142, 300, 64, ContentH);
 
             var tips = new[]
             {
@@ -1371,19 +1461,19 @@ namespace Oxide.Plugins
             {
                 var x = (i % 2) * 400f;
                 var y = 220f + (i / 2) * 96f;
-                Img(c, ContentUi, "tip.png", x, y, 384, 84, ContentH);
-                Txt(c, ContentUi, tips[i][0], 14, FontBold, TextAnchor.UpperLeft, ColText, x + 20, y + 16, 344, 20, ContentH);
-                Txt(c, ContentUi, tips[i][1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, y + 40, 344, 34, ContentH);
+                Img(c, page, "tip.png", x, y, 384, 84, ContentH);
+                Txt(c, page, tips[i][0], 14, FontBold, TextAnchor.UpperLeft, ColText, x + 20, y + 16, 344, 20, ContentH);
+                Txt(c, page, tips[i][1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, y + 40, 344, 34, ContentH);
             }
         }
 
         private void DrawWipe(CuiElementContainer c)
         {
-            Img(c, ContentUi, "hero_wipe.png", 0, 0, 784, 150, ContentH);
-            Txt(c, ContentUi, "Harvest day", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 30, 16, 520, 40, ContentH);
-            Txt(c, ContentUi, "NEXT WIPE · MAP + BLUEPRINTS", 10, FontBold, TextAnchor.UpperLeft, ColGold, 30, 62, 400, 16, ContentH);
+            Img(c, page, "hero_wipe.png", 0, 0, 784, 150, ContentH);
+            Txt(c, page, "Harvest day", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 30, 16, 520, 40, ContentH);
+            Txt(c, page, "NEXT WIPE · MAP + BLUEPRINTS", 10, FontBold, TextAnchor.UpperLeft, ColGold, 30, 62, 400, 16, ContentH);
             var t = NextWipe();
-            Txt(c, ContentUi, t.HasValue ? t.Value.ToString("dddd d MMMM · HH:mm", CultureInfo.InvariantCulture) + " GMT" : config.NextWipeUtc,
+            Txt(c, page, t.HasValue ? t.Value.ToString("dddd d MMMM · HH:mm", CultureInfo.InvariantCulture) + " GMT" : config.NextWipeUtc,
                 22, FontBold, TextAnchor.UpperLeft, ColText, 30, 80, 600, 30, ContentH);
 
             var info = new[]
@@ -1395,10 +1485,10 @@ namespace Oxide.Plugins
             for (var i = 0; i < info.Length; i++)
             {
                 var x = i * 265f;
-                Img(c, ContentUi, "info.png", x, 166, 254, 84, ContentH);
-                Txt(c, ContentUi, info[i][0], 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 20, 182, 220, 16, ContentH);
-                Txt(c, ContentUi, info[i][1], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 20, 200, 220, 20, ContentH);
-                Txt(c, ContentUi, info[i][2], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, 222, 220, 18, ContentH);
+                Img(c, page, "info.png", x, 166, 254, 84, ContentH);
+                Txt(c, page, info[i][0], 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 20, 182, 220, 16, ContentH);
+                Txt(c, page, info[i][1], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 20, 200, 220, 20, ContentH);
+                Txt(c, page, info[i][2], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, 222, 220, 18, ContentH);
             }
         }
 
@@ -1410,9 +1500,9 @@ namespace Oxide.Plugins
                 var cmd = Split(config.Commands[i]);
                 var x = (i % 2) * 400f;
                 var y = 56f + (i / 2) * 56f;
-                Img(c, ContentUi, "cmd.png", x, y, 384, 46, ContentH);
-                Txt(c, ContentUi, cmd[0], 13, FontMono, TextAnchor.MiddleLeft, ColNeon, x + 20, y, 100, 46, ContentH);
-                Txt(c, ContentUi, cmd[1], 14, FontRegular, TextAnchor.MiddleLeft, ColSoft, x + 126, y, 250, 46, ContentH);
+                Img(c, page, "cmd.png", x, y, 384, 46, ContentH);
+                Txt(c, page, cmd[0], 13, FontMono, TextAnchor.MiddleLeft, ColNeon, x + 20, y, 100, 46, ContentH);
+                Txt(c, page, cmd[1], 14, FontRegular, TextAnchor.MiddleLeft, ColSoft, x + 126, y, 250, 46, ContentH);
             }
         }
 
@@ -1426,7 +1516,8 @@ namespace Oxide.Plugins
             string current;
             if (!openTab.TryGetValue(player.userID, out current)) { OpenWelcome(player, tab); return; }
             openTab[player.userID] = tab;
-            DrawNavAndContent(player, tab);
+            if (config.SwitchTabsInPlace) ShowTab(player, current, tab);
+            else DrawNavAndContent(player, tab);
         }
 
         [ConsoleCommand("cropcircles.ui.close")]

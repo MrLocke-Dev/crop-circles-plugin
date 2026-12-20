@@ -129,3 +129,13 @@ Ordinary hemp (wild seeds and plain clones, not bought from the shop) also gets 
 "Home Grown" with a plain green plant picture (`images/strain_home_grown.png`). Change the name or picture in
 the config under "Name for ordinary hemp plants" / "Picture for ordinary hemp plants", or turn it off with
 "Show a label on ordinary hemp plants too".
+
+### Fast panel: preloading and tab switching
+
+- **Preload on join:** a couple of seconds after a player joins, every panel picture is sent to them as an
+  invisible 1-pixel image off the edge of the screen. Their game downloads and keeps them all, so the panel
+  opens with every picture already there. Turn off with "Preload panel pictures when a player joins".
+- **Tabs switch without redrawing:** opening the panel builds all six tabs at once; switching tab just moves
+  pages in and out of view using Rust's in-place UI update (`"update": true`). Nothing is deleted or downloaded
+  again. If a Rust or Oxide/Carbon version ever stops tabs from switching, set
+  "Switch tabs by showing/hiding (no redraw)" to false to go back to redrawing each tab.
