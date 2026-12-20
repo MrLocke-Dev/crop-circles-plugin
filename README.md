@@ -79,7 +79,7 @@ Each strain can have a **dry-looking plant** (`Dry-looking plant` per strain, or
 
 ## Strain pictures
 
-The shop cards and the strain name bar use illustrations of each strain's plant with its coloured buds (`images/strain_*.png`).
+The shop cards and the strain name bar use illustrations of each strain as a cannabis plant (fan leaves, colas in the strain's colour) (`images/strain_*.png`).
 
 ### Inventory icons (needs one manual step)
 
