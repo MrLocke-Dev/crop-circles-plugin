@@ -53,6 +53,7 @@ The bench sits on the right half of the screen so the plant under your crosshair
 | **BUDS OFF / ON** | Removes or brings back every bud bush instantly. |
 | **FLIP BUDS** | Turns the bud bush upside down so its berries hang down into the hemp from above. Moves it near the top of the plant to start. |
 | **UP / DOWN 5cm, UP / DOWN 25cm** | Moves the buds up or down inside the plant, live. Saved to the config. |
+| **LABELS ON / OFF, UP / DN** | Floating strain labels (coloured dots + name) above nearby strain plants, and their height. |
 | **TOP BUD row** | A second, smaller berry bush near the top of the plant. Rust can't shrink objects, so "smaller" means a younger growth stage: **SIZE: NEXT STAGE** cycles Sapling → Mature → Fruiting → Ripe. Also has its own height buttons, flip and on/off. |
 | **LEFT / RIGHT / FORWARD / BACK 5cm, TURN 45°** | Nudges the buds sideways or turns them, relative to the plant, to centre them. **RESET SIDEWAYS** puts them back in the middle. |
 | **RESPAWN** | Rebuilds all buds, e.g. after changing a colour in the config. |
@@ -70,6 +71,12 @@ The **BUD PREFAB** column shows `ok` or `MISSING` for each strain's colour.
 4. **GIVE 5**, plant them in a large planter, and use the stage buttons on the plants you're looking at. Harvest one to see the puff, and check the bush disappears.
 5. Restart the server. Buds should come back on the right plants.
 6. Spawn about 200 plants and watch server FPS. Lower `Maximum bud bushes on the server` if needed.
+
+## Floating labels: read this
+
+Rust only draws floating world text (`ddraw.text`) for admins. To show labels to everyone, the plugin gives each non-admin player the admin flag for the instant the labels are sent, then removes it straight away. Real admins are never touched. This is a known plugin technique, but it does briefly flag players as admin, so if you ever see abuse or anti-cheat trouble, set `Floating strain labels enabled` to `false`.
+
+If the dots show up as `<color=…>` text, set `Floating label uses colour tags` to `false`.
 
 ## 4. Things to fill in
 

@@ -60,6 +60,8 @@ namespace Oxide.Plugins
         // plant net id -> bud bush, and the reverse set for fast hook checks
         private readonly Dictionary<ulong, GrowableEntity> buds = new Dictionary<ulong, GrowableEntity>();
         private readonly Dictionary<ulong, GrowableEntity> topBuds = new Dictionary<ulong, GrowableEntity>();
+        private readonly Dictionary<ulong, GrowableEntity> strainPlants = new Dictionary<ulong, GrowableEntity>();
+        private Timer labelTimer;
         private readonly HashSet<ulong> budIds = new HashSet<ulong>();
         private readonly HashSet<ulong> testPlants = new HashSet<ulong>();
         private readonly HashSet<ulong> shownThisSession = new HashSet<ulong>();
@@ -130,6 +132,13 @@ namespace Oxide.Plugins
             [JsonProperty("Top bud offset from plant base (x, y, z)")] public float[] TopBudOffset = { 0f, 0.75f, 0f };
             [JsonProperty("Top bud growth stage (younger = smaller: Sapling, Mature, Fruiting, Ripe)")] public string TopBudStage = "Fruiting";
             [JsonProperty("Top bud flip upside down")] public bool TopBudFlip = false;
+            [JsonProperty("Floating strain labels enabled (uses ddraw: briefly flags non-admins as admin)")] public bool FloatingLabels = true;
+            [JsonProperty("Floating label range (metres)")] public float LabelRange = 8f;
+            [JsonProperty("Floating label refresh (seconds)")] public float LabelRefresh = 1f;
+            [JsonProperty("Floating labels per player (nearest first)")] public int LabelsPerPlayer = 12;
+            [JsonProperty("Floating label height above plant base (metres)")] public float LabelHeight = 1.4f;
+            [JsonProperty("Floating label text ({dots} {name} {genes} {stage})")] public string LabelFormat = "{dots} {name}";
+            [JsonProperty("Floating label uses colour tags (turn off if tags show as text)")] public bool LabelRichText = true;
             [JsonProperty("Maximum bud bushes on the server")] public int MaxBuds = 600;
             [JsonProperty("Match planted clones by genes when the item is gone")] public bool MatchByGenes = true;
             [JsonProperty("Harvest smoke puff enabled")] public bool HarvestPuff = true;
@@ -209,6 +218,7 @@ namespace Oxide.Plugins
             foreach (var s in config.Strains) encodedGenes[s.Key] = EncodeGenes(s.Genes);
             RegisterImages();
             RebuildAllBuds();
+            StartLabelTimer();
         }
 
         private void Unload()
@@ -221,6 +231,7 @@ namespace Oxide.Plugins
             foreach (var bush in buds.Values.Concat(topBuds.Values).ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
             buds.Clear();
             topBuds.Clear();
+            labelTimer?.Destroy();
             budIds.Clear();
             SaveData();
         }
@@ -425,6 +436,7 @@ namespace Oxide.Plugins
             if (strain == null) return;
 
             data.PlantStrains[plant.net.ID.Value] = strain.Key;
+            strainPlants[plant.net.ID.Value] = plant;
         }
 
         private object OnGrowableStateChange(GrowableEntity growable, PlantProperties.State state)
@@ -523,6 +535,7 @@ namespace Oxide.Plugins
                 if (plant == null || plant.net == null || budIds.Contains(plant.net.ID.Value)) continue;
                 if (!data.PlantStrains.ContainsKey(plant.net.ID.Value)) continue;
                 alive.Add(plant.net.ID.Value);
+                strainPlants[plant.net.ID.Value] = plant;
                 UpdateBuds(plant);
             }
             foreach (var stale in data.PlantStrains.Keys.Where(k => !alive.Contains(k)).ToList()) data.PlantStrains.Remove(stale);
@@ -567,7 +580,82 @@ namespace Oxide.Plugins
                 return;
             }
             testPlants.Remove(id);
+            strainPlants.Remove(id);
             if (data.PlantStrains.Remove(id)) RemoveBuds(id);
+        }
+
+        #endregion
+
+        #region Floating labels
+
+        private void StartLabelTimer()
+        {
+            labelTimer?.Destroy();
+            labelTimer = timer.Every(Mathf.Max(0.5f, config.LabelRefresh), DrawLabels);
+        }
+
+        private void DrawLabels()
+        {
+            if (!config.FloatingLabels || strainPlants.Count == 0) return;
+            var range = config.LabelRange * config.LabelRange;
+            var duration = Mathf.Max(0.5f, config.LabelRefresh) + 0.15f; // overlap slightly so labels don't flicker
+
+            foreach (var player in BasePlayer.activePlayerList)
+            {
+                if (player == null || !player.IsConnected || player.IsSleeping()) continue;
+                var eye = player.eyes.position;
+                var near = strainPlants.Values
+                    .Where(pl => pl != null && !pl.IsDestroyed && (pl.transform.position - eye).sqrMagnitude <= range)
+                    .OrderBy(pl => (pl.transform.position - eye).sqrMagnitude)
+                    .Take(config.LabelsPerPlayer)
+                    .ToList();
+                if (near.Count == 0) continue;
+
+                // ddraw only draws for admins. Real admins are left alone; everyone else is flagged
+                // for the instant the draw commands are sent, then the flag is removed again.
+                var wasAdmin = player.HasPlayerFlag(BasePlayer.PlayerFlags.IsAdmin);
+                try
+                {
+                    if (!wasAdmin)
+                    {
+                        player.SetPlayerFlag(BasePlayer.PlayerFlags.IsAdmin, true);
+                        player.SendNetworkUpdateImmediate();
+                    }
+                    foreach (var plant in near) SendLabel(player, plant, duration);
+                }
+                finally
+                {
+                    if (!wasAdmin)
+                    {
+                        player.SetPlayerFlag(BasePlayer.PlayerFlags.IsAdmin, false);
+                        player.SendNetworkUpdateImmediate();
+                    }
+                }
+            }
+        }
+
+        private void SendLabel(BasePlayer player, GrowableEntity plant, float duration)
+        {
+            string key;
+            if (plant.net == null || !data.PlantStrains.TryGetValue(plant.net.ID.Value, out key)) return;
+            var strain = StrainByKey(key);
+            if (strain == null) return;
+
+            string hex;
+            if (!BudSwatch.TryGetValue(strain.BudColour.ToLowerInvariant(), out hex)) hex = "#FFFFFF";
+            // black buds need a visible dot, so lift it to a dark purple-grey
+            if (strain.BudColour.Equals("black", StringComparison.OrdinalIgnoreCase)) hex = "#8A5FB5";
+
+            var dots = config.LabelRichText ? $"<color={hex}>●●●</color>" : "●●●";
+            var text = config.LabelFormat
+                .Replace("{dots}", dots)
+                .Replace("{name}", strain.Name)
+                .Replace("{genes}", strain.Genes)
+                .Replace("{stage}", plant.State.ToString());
+
+            Color col;
+            if (config.LabelRichText || !ColorUtility.TryParseHtmlString(hex, out col)) col = Color.white;
+            player.SendConsoleCommand("ddraw.text", duration, col, plant.transform.position + Vector3.up * config.LabelHeight, text);
         }
 
         #endregion
@@ -1147,9 +1235,12 @@ namespace Oxide.Plugins
             Btn(c, TestUi, "cropcircles.test.top flip", 508, top + 18, 76, 28, h, config.TopBudFlip ? "UNFLIP" : "FLIP", g, 9);
 
             top += 54f;
-            Txt(c, TestUi, "TEST PLANTS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
+            Txt(c, TestUi, $"TEST PLANTS · FLOATING LABELS {(config.FloatingLabels ? "ON" : "OFF")} at {F(config.LabelHeight)} m", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
             Btn(c, TestUi, "cropcircles.test.buds stages", 16, top + 18, 130, 28, h, config.BudStages.Contains("Fruiting") ? "BUDS AT RIPE ONLY" : "BUDS FRUITING + RIPE", g, 9);
             Btn(c, TestUi, "cropcircles.test.freeze", 150, top + 18, 110, 28, h, config.FreezeTestPlants ? "LET THEM GROW" : "FREEZE STAGES", g, 9);
+            Btn(c, TestUi, "cropcircles.test.labels toggle", 264, top + 18, 104, 28, h, config.FloatingLabels ? "LABELS OFF" : "LABELS ON", purple, 9);
+            Btn(c, TestUi, "cropcircles.test.labels up", 372, top + 18, 38, 28, h, "UP", g, 9);
+            Btn(c, TestUi, "cropcircles.test.labels down", 414, top + 18, 36, 28, h, "DN", g, 9);
             Btn(c, TestUi, "cropcircles.test.clear", 454, top + 18, 130, 28, h, "REMOVE TEST PLANTS", "0.45 0.14 0.18 1", 9);
 
             CuiHelper.AddUi(player, c);
@@ -1205,6 +1296,7 @@ namespace Oxide.Plugins
             var id = plant.net.ID.Value;
             testPlants.Add(id);
             data.PlantStrains[id] = strain.Key;
+            strainPlants[id] = plant;
 
             bypassStateHook = true;
             try { plant.ChangeState(stage, true); }
@@ -1323,6 +1415,21 @@ namespace Oxide.Plugins
             }
             SaveConfig();
             RebuildAllBuds();
+            DrawTest(player);
+        }
+
+        [ConsoleCommand("cropcircles.test.labels")]
+        private void CmdTestLabels(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            switch (arg.GetString(0))
+            {
+                case "toggle": config.FloatingLabels = !config.FloatingLabels; break;
+                case "up": config.LabelHeight += 0.1f; break;
+                case "down": config.LabelHeight -= 0.1f; break;
+            }
+            SaveConfig();
             DrawTest(player);
         }
 
