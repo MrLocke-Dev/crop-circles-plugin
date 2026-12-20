@@ -6,8 +6,10 @@ os.makedirs(OUT, exist_ok=True)
 GENES = {'og_kush':'YYYYGG','blue_dream':'GGGYYY','purple_haze':'GGGGYY','northern_lights':'YYYHHG','sour_diesel':'GGYYYY','white_widow':'GYYYYH'}
 ORIG = list(LEAF)
 def bag_body(c, px, pt, pb, hw):   # same grow bag as the Shop pictures, stitch lines follow its curve
+    # rounded bottom: the lower half of an ellipse, same tilt as the rim
     c.move_to(px - hw, pt); c.line_to(px + hw, pt); c.line_to(px + hw*.857, pb)
-    c.curve_to(px + hw*.29, pb + 6, px - hw*.29, pb + 6, px - hw*.857, pb); c.close_path()
+    c.save(); c.translate(px, pb); c.scale(1, .16); c.arc(0, 0, hw*.857, 0, math.pi); c.restore()
+    c.close_path()
     pg = cairo.LinearGradient(px - hw, 0, px + hw, 0)
     pg.add_color_stop_rgb(0, .07, .07, .08); pg.add_color_stop_rgb(.45, .20, .19, .22); pg.add_color_stop_rgb(1, .06, .06, .07)
     c.set_source(pg); c.fill()
@@ -22,7 +24,7 @@ def bag_body(c, px, pt, pb, hw):   # same grow bag as the Shop pictures, stitch 
 def icon(name, berry, clusters, bseed, leaves):
     LEAF[:] = leaves
     s, c = surf(512, 512)
-    pt, pb, hw = 418, 496, 92
+    pt, pb, hw = 414, 488, 92
     lift = 40                                    # canopy sits above the soil so the stem shows
     bag_body(c, 256, pt, pb, hw)
     c.move_to(256, pt + 2); c.line_to(256, pt - lift - 10)
