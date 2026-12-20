@@ -37,7 +37,7 @@ Bud prefab (red): assets/prefabs/plants/berry/...
 ...
 ```
 
-If any line says **No berry bush prefab found** or **Could not find the hemp plant prefab**, find the right path (search the server's prefab list for `berry` or `hemp`). Put it under `Berry bush prefab overrides` or `Hemp plant prefab override` in the config.
+The plugin asks the Hemp Clone and berry clone items which plant they grow into, so the paths should always be found. If any line says **NONE** or **not found**, run `cropcircles.prefabs hemp` or `cropcircles.prefabs berry` in the server console. It lists every matching prefab path; put the right one under `Hemp plant prefab override` or `Berry bush prefab overrides` in the config.
 
 ## 3. Test bench: `/cctest`
 

@@ -65,6 +65,7 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, string> openTab = new Dictionary<ulong, string>();
         private readonly Dictionary<ulong, float> buyCooldown = new Dictionary<ulong, float>();
         private bool bypassStateHook;
+        private readonly HashSet<ulong> openTest = new HashSet<ulong>();
 
         #endregion
 
@@ -239,31 +240,84 @@ namespace Oxide.Plugins
 
         #region Prefabs, genes and images
 
+        private static readonly string[] BudColours = { "red", "blue", "green", "yellow", "white", "black" };
+
+        // Every plantable item knows the plant it grows into, so ask the item instead of guessing paths.
+        private static string PrefabFromItem(params string[] shortnames)
+        {
+            foreach (var shortname in shortnames)
+            {
+                var def = ItemManager.FindItemDefinition(shortname);
+                var deployable = def == null ? null : def.GetComponent<ItemModDeployable>();
+                var path = deployable?.entityPrefab?.resourcePath;
+                if (!string.IsNullOrEmpty(path)) return path;
+            }
+            return null;
+        }
+
+        private static IEnumerable<string> ManifestPaths()
+        {
+            var seen = new HashSet<string>();
+            if (GameManifest.Current?.entities != null)
+                foreach (var p in GameManifest.Current.entities) if (p != null && seen.Add(p)) yield return p;
+        }
+
+        private static string FromManifest(Func<string, bool> match) => ManifestPaths().FirstOrDefault(match);
+
         private void FindPrefabs()
         {
-            var entities = GameManifest.Current.entities;
             hempPrefab = !string.IsNullOrEmpty(config.HempOverride)
                 ? config.HempOverride
-                : entities.FirstOrDefault(p => p.Contains("/plants/hemp/") && p.EndsWith(".entity.prefab") && !p.Contains("collectable"));
-            if (hempPrefab == null) PrintWarning("Could not find the hemp plant prefab. Set 'Hemp plant prefab override' in the config.");
+                : PrefabFromItem("clone.hemp", "seed.hemp")
+                  ?? FromManifest(p => p.Contains("hemp") && p.Contains("entity") && !p.Contains("collectable"));
+            if (hempPrefab == null) PrintWarning("Could not find the hemp plant prefab. Run 'cropcircles.prefabs hemp' in the server console and put the path under 'Hemp plant prefab override'.");
             else Puts($"Hemp prefab: {hempPrefab}");
 
             berryPrefabs.Clear();
-            foreach (var colour in new[] { "red", "blue", "green", "yellow", "white", "black" })
+            foreach (var colour in BudColours)
             {
                 string path;
                 if (!config.BerryOverrides.TryGetValue(colour, out path) || string.IsNullOrEmpty(path))
                 {
-                    path = entities.FirstOrDefault(p => p.Contains("berry") && p.EndsWith(".entity.prefab")
-                                                        && Path.GetFileName(p).Contains(colour) && !p.Contains("collectable"));
+                    var c = colour;
+                    path = PrefabFromItem($"clone.{c}.berry", $"seed.{c}.berry")
+                           ?? FromManifest(p => p.Contains("berry") && p.Contains("entity") && Path.GetFileName(p).Contains(c) && !p.Contains("collectable"));
                 }
-                if (path == null) PrintWarning($"No berry bush prefab found for '{colour}'. Add it under 'Berry bush prefab overrides'.");
+                if (path == null) PrintWarning($"No berry bush prefab found for '{colour}'. Run 'cropcircles.prefabs berry' and add it under 'Berry bush prefab overrides'.");
                 else
                 {
                     berryPrefabs[colour] = path;
                     Puts($"Bud prefab ({colour}): {path}");
                 }
             }
+        }
+
+        [ConsoleCommand("cropcircles.prefabs")]
+        private void CmdPrefabs(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player != null && !IsAdmin(player)) return;
+            FindPrefabs();
+            var word = arg.GetString(0, "").ToLowerInvariant();
+            var lines = new List<string>
+            {
+                $"Hemp prefab in use: {hempPrefab ?? "NONE"}",
+                $"From item clone.hemp: {PrefabFromItem("clone.hemp") ?? "none"} | seed.hemp: {PrefabFromItem("seed.hemp") ?? "none"}"
+            };
+            foreach (var c in BudColours)
+            {
+                string p;
+                berryPrefabs.TryGetValue(c, out p);
+                lines.Add($"Bud {c}: {p ?? "NONE"}");
+            }
+            if (!string.IsNullOrEmpty(word))
+            {
+                var matches = ManifestPaths().Where(p => p.ToLowerInvariant().Contains(word)).Take(40).ToList();
+                lines.Add($"Prefab paths containing '{word}' ({matches.Count} shown):");
+                lines.AddRange(matches);
+            }
+            arg.ReplyWith(string.Join("\n", lines.ToArray()));
+            if (player != null && openTest.Contains(player.userID)) DrawTest(player);
         }
 
         private static GrowableGenetics.GeneType CharToGene(char c)
@@ -1049,6 +1103,7 @@ namespace Oxide.Plugins
             Btn(c, TestUi, "cropcircles.test.clear", 746, 554, 174, 32, h, "REMOVE ALL TEST PLANTS", "0.45 0.14 0.18 1", 10);
 
             CuiHelper.AddUi(player, c);
+            openTest.Add(player.userID);
         }
 
         private BasePlayer AdminFrom(ConsoleSystem.Arg arg)
@@ -1061,7 +1116,9 @@ namespace Oxide.Plugins
         private void CmdTestClose(ConsoleSystem.Arg arg)
         {
             var p = arg.Player();
-            if (p != null) CuiHelper.DestroyUi(p, TestUi);
+            if (p == null) return;
+            CuiHelper.DestroyUi(p, TestUi);
+            openTest.Remove(p.userID);
         }
 
         [ConsoleCommand("cropcircles.test.give")]
