@@ -663,7 +663,7 @@ namespace Oxide.Plugins
                 {
                     if (m.Name != "Store") continue;
                     var ps = m.GetParameters();
-                    if (ps.Length >= 3 && ps[0].ParameterType == typeof(byte[]) && ps[1].ParameterType == typeof(FileStorage.Type)) { storeMethod = m; break; }
+                    if (ps.Any(p => p.ParameterType == typeof(byte[])) && ps.Any(p => p.ParameterType == typeof(FileStorage.Type))) { storeMethod = m; break; }
                 }
             }
             if (storeMethod == null)
@@ -678,12 +678,12 @@ namespace Oxide.Plugins
             }
             var pars = storeMethod.GetParameters();
             var args = new object[pars.Length];
-            args[0] = bytes;
-            args[1] = FileStorage.Type.png;
-            for (var i = 2; i < pars.Length; i++)
+            for (var i = 0; i < pars.Length; i++)   // fill each argument by its type, whatever order this version uses
             {
                 var t = pars[i].ParameterType;
-                if (t == typeof(NetworkableId)) args[i] = CommunityEntity.ServerInstance.net.ID;
+                if (t == typeof(byte[])) args[i] = bytes;
+                else if (t == typeof(FileStorage.Type)) args[i] = FileStorage.Type.png;
+                else if (t == typeof(NetworkableId)) args[i] = CommunityEntity.ServerInstance.net.ID;
                 else if (pars[i].HasDefaultValue) args[i] = pars[i].DefaultValue;
                 else args[i] = t.IsValueType ? Activator.CreateInstance(t) : null;
             }
