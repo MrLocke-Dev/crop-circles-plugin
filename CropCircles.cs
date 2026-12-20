@@ -607,6 +607,16 @@ namespace Oxide.Plugins
                 SetItemIcon(item, crc);
         }
 
+        // Clones with different pictures (or a strain clone and a plain one) must not merge into one stack,
+        // or the stack keeps the old look and the new picture disappears.
+        private object CanStackItem(Item item, Item targetItem)
+        {
+            if (item?.info == null || targetItem?.info == null || item.info.shortname != "clone.hemp" || targetItem.info.shortname != "clone.hemp") return null;
+            if (IconMember() == null) return null;
+            if (GetItemIcon(item) != GetItemIcon(targetItem) || item.name != targetItem.name) return false;
+            return null;
+        }
+
         // Rust's per-item picture (a FileStorage CRC) isn't named the same in every version, so find it once: a uint
         // field or property on Item whose name mentions "image" or "icon". Without one, clones keep Rust's icon.
         private System.Reflection.MemberInfo iconMember;
