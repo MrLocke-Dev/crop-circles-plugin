@@ -1030,7 +1030,7 @@ namespace Oxide.Plugins
                 GrowableEntity plant = null;
                 if (config.AimLabel && (strainPlants.Count > 0 || config.HomeGrownLabel) && !player.IsSleeping() && !player.IsDead())
                 {
-                    plant = PlantUnderCrosshair(player);
+                    plant = PlantUnderCrosshair(player, showing);
                     string key;
                     if (plant?.net != null && data.PlantStrains.TryGetValue(plant.net.ID.Value, out key))
                     {
@@ -1048,7 +1048,7 @@ namespace Oxide.Plugins
                 {
                     int misses;
                     aimMisses.TryGetValue(player.userID, out misses);
-                    if (++misses < 2) { aimMisses[player.userID] = misses; continue; }
+                    if (++misses < 3) { aimMisses[player.userID] = misses; continue; }
                 }
                 aimMisses.Remove(player.userID);
                 if (target == showing) continue;
@@ -1073,11 +1073,12 @@ namespace Oxide.Plugins
 
         // Mirrors Rust's own targeting as closely as a server can: a ray that also hits trigger colliders (how plants are
         // targeted for interaction), skipping the player and other triggers, stopping at the first solid thing in the way.
-        private GrowableEntity PlantUnderCrosshair(BasePlayer player)
+        private GrowableEntity PlantUnderCrosshair(BasePlayer player, ulong showing = 0)
         {
             var ray = player.eyes.HeadRay();
             var hits = Physics.RaycastAll(ray, config.AimRange, ~0, QueryTriggerInteraction.Collide);
             var blockedAt = float.MaxValue;
+            var blockedPoint = Vector3.zero;
             if (hits.Length > 0)
             {
                 Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -1094,18 +1095,34 @@ namespace Oxide.Plugins
                     }
                     if (hit.collider != null && hit.collider.isTrigger) continue;
                     blockedAt = hit.distance; // something solid (wall, planter rim, ground) is in the way
+                    blockedPoint = hit.point;
                     break;
                 }
             }
             // Fallback when plant colliders don't register: a slim post that hugs the visible plant.
-            var p = PlantInView(player);
-            if (p != null && (p.transform.position - player.eyes.position).magnitude <= blockedAt + 0.3f) return p;
+            // The soil the plant sits in doesn't count as "in the way": Rust's own panel stays open with the crosshair on it.
+            var p = PlantInView(player, showing);
+            if (p == null) return null;
+            if ((p.transform.position - player.eyes.position).magnitude <= blockedAt + 0.3f) return p;
+            if (blockedAt < float.MaxValue && Vector3.Distance(blockedPoint, p.transform.position) <= 0.45f) return p;
             return null;
         }
 
         // Finds the strain plant the player is looking at without physics: plant colliders are unreliable for raycasts,
         // so treat each plant as a short vertical post (base to 1.25 m) and pick the nearest one the view line passes close to.
-        private GrowableEntity PlantInView(BasePlayer player)
+        // How tall the plant really is at each stage, so the view line passing over a small seedling doesn't count.
+        private static float PlantHeight(GrowableEntity plant)
+        {
+            switch (plant.State)
+            {
+                case PlantProperties.State.Seed: return 0.3f;
+                case PlantProperties.State.Seedling: return 0.45f;
+                case PlantProperties.State.Sapling: return 0.75f;
+                default: return 1.25f;
+            }
+        }
+
+        private GrowableEntity PlantInView(BasePlayer player, ulong showing = 0)
         {
             var origin = player.eyes.position;
             var dir = player.eyes.HeadForward().normalized;
@@ -1127,8 +1144,8 @@ namespace Oxide.Plugins
                 var a = plant.transform.position;
                 if ((a - origin).sqrMagnitude > maxDist * maxDist) continue;
 
-                // closest approach between the view ray and the segment a..a+1.25m up
-                var b = a + Vector3.up * 1.25f;
+                // closest approach between the view ray and the segment from the plant's base up to its height
+                var b = a + Vector3.up * PlantHeight(plant);
                 var seg = b - a;
                 var w0 = origin - a;
                 float bb = Vector3.Dot(dir, seg), cc = Vector3.Dot(seg, seg), dd = Vector3.Dot(dir, w0), ee = Vector3.Dot(seg, w0);
@@ -1142,7 +1159,9 @@ namespace Oxide.Plugins
                 }
                 if (t < 0.2f || t > config.AimRange) continue;
                 var gap = Vector3.Distance(origin + dir * t, a + seg * u);
-                if (gap > 0.25f || t >= bestT) continue;
+                // a little more slack for the plant already labelled, so the label doesn't flicker at the edge
+                var slack = plant.net != null && plant.net.ID.Value == showing ? 0.38f : 0.28f;
+                if (gap > slack || t >= bestT) continue;
                 bestT = t;
                 best = plant;
             }
@@ -1202,7 +1221,11 @@ namespace Oxide.Plugins
                     RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "0 0", OffsetMax = $"{F(cell)} {F(h)}" }
                 }, root);
             var pad = h * 0.12f;
-            Img(c, root, strain.Image, pad, pad, cell - pad * 2, h - pad * 2, h);
+            uint iconId;
+            if (iconCrc.TryGetValue(strain.Key, out iconId) && iconId != 0)
+                c.Add(new CuiElement { Parent = root, Name = CuiHelper.GetGuid(), Components = { new CuiRawImageComponent { Png = iconId.ToString() }, Rect(pad, pad, cell - pad * 2, h - pad * 2, h) } });
+            else
+                Img(c, root, strain.Image, pad, pad, cell - pad * 2, h - pad * 2, h);
             var textX = cell + h * 0.22f;
             Txt(c, root, text, (int)Mathf.Clamp(h * 0.3f, 9f, 16f), FontBold, TextAnchor.MiddleLeft, config.AimTextColour, textX, 0, w - textX - 6, h, h);
             // Match Rust's plant panel: ~0.2 s fade in and out. Each part is named so it can fade out on its own.
