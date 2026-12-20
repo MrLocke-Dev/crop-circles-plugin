@@ -73,7 +73,9 @@ The **BUD PREFAB** column shows `ok` or `MISSING` for each strain's colour.
 
 ## Bud defaults
 
-Out of the box the main buds are flipped upside down at 0.85 m (0.05 m to the side, turned 90°), and the smaller top bud is a flipped Sapling-stage bush at 1.1 m (fine-tuned +0.05 / −0.05 m and +45°). Buds show at Fruiting and Ripe, and at Mature the plant shows just the smaller top bud (**MATURE: TOP BUD** on the test bench). The Mature top bud has its own position, turn, size and flip in the **TOP BUD AT MATURE** section, because Mature plants are shorter; **COPY FROM TOP** starts it from the normal top bud settings. Change any of it from `/cctest`; it saves to the config.
+Out of the box the main buds are flipped upside down at 0.85 m (0.05 m to the side, turned 90°), and the smaller top bud is a flipped Sapling-stage bush at 1.1 m (fine-tuned +0.05 / −0.05 m and +45°). Buds show at Fruiting and Ripe, and at Mature the plant shows just the smaller top bud (**MATURE: TOP BUD** on the test bench). The Mature top bud has its own position, turn, size and flip in the **TOP BUD AT MATURE** section, because Mature plants are shorter; **COPY FROM TOP** starts it from the normal top bud settings.
+
+For a natural mix, some plants' buds use Rust's withered **Dying** look at every stage (25% main buds, 25% top buds by default). Each plant always keeps the same look. Change it with **WITHERED MAIN / TOP BUDS** on the test bench (0 → 10 → 25 → 50 → 75 → 100%). Change any of it from `/cctest`; it saves to the config.
 
 ## Look-at strain name
 
