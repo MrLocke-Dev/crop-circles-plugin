@@ -42,9 +42,27 @@ func main() {
 		tmp = os.TempDir()
 	}
 	fmt.Println("==============================================")
-	fmt.Println("  Crop Circles - Workshop Icon Swap  v3")
+	fmt.Println("  Crop Circles - Workshop Icon Swap  v4")
 	fmt.Println("==============================================")
 	fmt.Println("Watching temp folder:", tmp)
+	autoNet := false
+	if isWindows() {
+		if isAdmin() {
+			autoNet = true
+			guardNetwork()
+			fmt.Println("Running as administrator: the app will turn your internet off and on for you.")
+		} else {
+			fmt.Print("\nLet the app turn your internet off/on for you? It needs administrator rights. (Y/n): ")
+			ans, _ := in.ReadString('\n')
+			if a := strings.ToLower(strings.TrimSpace(ans)); a == "" || a == "y" || a == "yes" {
+				if relaunchAsAdmin() {
+					fmt.Println("Reopening as administrator... (you can close this window)")
+					return
+				}
+				fmt.Println("Couldn't get administrator rights - you'll need to turn the internet off yourself.")
+			}
+		}
+	}
 
 	for {
 		fmt.Println()
@@ -80,11 +98,26 @@ func main() {
 		fmt.Printf("\nReady with: %s\n\n", label)
 		fmt.Println("1. In Rust: open the Workshop editor with your item (new, or your existing one to Update).")
 		fmt.Println("   Name for a new item:", label)
-		fmt.Println("2. DISCONNECT your internet.")
-		fmt.Println("3. Press Enter here, then click Submit / Update in Rust.")
-		fmt.Println("4. Wait for 'Both icons replaced', then RECONNECT your internet.")
+		if autoNet {
+			fmt.Println("2. Press Enter here: the app turns your internet OFF.")
+			fmt.Println("3. Then click Submit / Update in Rust.")
+			fmt.Println("4. The app swaps both icons and turns your internet back ON by itself.")
+		} else {
+			fmt.Println("2. DISCONNECT your internet.")
+			fmt.Println("3. Press Enter here, then click Submit / Update in Rust.")
+			fmt.Println("4. Wait for 'Both icons replaced', then RECONNECT your internet.")
+		}
 		in.ReadString('\n')
-		watch(tmp, img)
+		var safety *time.Timer
+		if autoNet && networkOff() {
+			safety = networkOnAfter(90 * time.Second)
+			fmt.Println("Internet is OFF. Click Submit / Update in Rust now.")
+		}
+		watch(tmp, img, autoNet)
+		if safety != nil {
+			safety.Stop()
+		}
+		networkOn()
 	}
 }
 
@@ -92,7 +125,7 @@ func main() {
 // "%TEMP%\Facepunch Studios LTD\Rust\<number>") for icon.png / icon_background.png files written
 // after it starts, and overwrites them with img. It also prints every new folder it sees, so a
 // failed run shows where Rust actually put its upload.
-func watch(tmp string, img []byte) {
+func watch(tmp string, img []byte, autoNet bool) {
 	start := time.Now()
 	before := map[string]bool{}
 	walk(tmp, 4, func(p string, d os.DirEntry) {
@@ -147,7 +180,13 @@ func watch(tmp string, img []byte) {
 		})
 		if len(swapped) >= 2 && !announced {
 			announced = true
-			fmt.Println("\n>>> Both icons replaced. RECONNECT your internet now so the upload can finish. <<<")
+			if autoNet {
+				fmt.Println("\n>>> Both icons replaced. Turning your internet back ON so the upload can finish. <<<")
+				time.Sleep(500 * time.Millisecond)
+				networkOn()
+			} else {
+				fmt.Println("\n>>> Both icons replaced. RECONNECT your internet now so the upload can finish. <<<")
+			}
 		}
 		if len(swapped) > 0 && time.Since(lastSwap) > 20*time.Second {
 			fmt.Println("\nDone. Check the item's picture on Steam and copy its Workshop ID")
