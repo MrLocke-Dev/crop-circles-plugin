@@ -23,7 +23,8 @@ def bag_body(c, px, pt, pb, hw):   # same grow bag as the Shop pictures, stitch 
 
 def icon(name, berry, clusters, bseed, leaves):
     LEAF[:] = leaves
-    s, c = surf(512, 512)
+    s, c = surf(1024, 1024)
+    c.translate(256, 300)                        # big canvas so no leaf is cut off
     pt, pb, hw = 414, 488, 92
     lift = 40                                    # canopy sits above the soil so the stem shows
     bag_body(c, 256, pt, pb, hw)
