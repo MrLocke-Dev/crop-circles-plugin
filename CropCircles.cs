@@ -62,6 +62,9 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, GrowableEntity> topBuds = new Dictionary<ulong, GrowableEntity>();
         private readonly Dictionary<ulong, GrowableEntity> strainPlants = new Dictionary<ulong, GrowableEntity>();
         private Timer labelTimer;
+        private Timer aimTimer;
+        private const string AimUi = "CropCircles.Aim";
+        private readonly Dictionary<ulong, ulong> aimShowing = new Dictionary<ulong, ulong>();
         private readonly HashSet<ulong> budIds = new HashSet<ulong>();
         private readonly HashSet<ulong> testPlants = new HashSet<ulong>();
         private readonly HashSet<ulong> shownThisSession = new HashSet<ulong>();
@@ -101,7 +104,7 @@ namespace Oxide.Plugins
             [JsonProperty("Discord invite")] public string Discord = "discord.gg/[YOUR-INVITE]";
             [JsonProperty("Store URL")] public string Store = "[YOUR-STORE-URL]";
 
-            [JsonProperty("Rules (title|description)")] public List<string> Rules = new List<string>
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Rules (title|description)")] public List<string> Rules = new List<string>
             {
                 "No cheats, scripts or macros|Instant permanent ban — ESP, recoil scripts, exploit tools.",
                 "Team limit: 5|No alliances or swapping members to dodge the limit.",
@@ -111,7 +114,7 @@ namespace Oxide.Plugins
                 "Admin decisions are final|Appeals go through Discord tickets, not global chat."
             };
 
-            [JsonProperty("Commands (command|description)")] public List<string> Commands = new List<string>
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Commands (command|description)")] public List<string> Commands = new List<string>
             {
                 "/info|Reopen this panel", "/shop|Open the clone shop", "/rules|Jump to the rules",
                 "/grow|Jump to the grow guide", "/wipe|Next wipe time in chat", "[/kit]|[Your kits plugin]",
@@ -124,32 +127,40 @@ namespace Oxide.Plugins
             [JsonProperty("Purchase cooldown (seconds)")] public float BuyCooldown = 1f;
 
             [JsonProperty("Coloured buds enabled")] public bool BudsEnabled = true;
-            [JsonProperty("Show buds at these stages")] public List<string> BudStages = new List<string> { "Ripe" };
-            [JsonProperty("Bud offset from plant base (x, y, z)")] public float[] BudOffset = { 0f, 0f, 0f };
-            [JsonProperty("Flip buds upside down")] public bool BudFlip = false;
-            [JsonProperty("Bud rotation (degrees, relative to the plant)")] public float BudYaw = 0f;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Show buds at these stages")] public List<string> BudStages = new List<string> { "Fruiting", "Ripe" };
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Bud offset from plant base (x, y, z)")] public float[] BudOffset = { 0.05f, 0.85f, 0f };
+            [JsonProperty("Flip buds upside down")] public bool BudFlip = true;
+            [JsonProperty("Bud rotation (degrees, relative to the plant)")] public float BudYaw = 90f;
             [JsonProperty("Top bud enabled")] public bool TopBudEnabled = true;
-            [JsonProperty("Top bud offset from plant base (x, y, z)")] public float[] TopBudOffset = { 0f, 0.75f, 0f };
-            [JsonProperty("Top bud growth stage (younger = smaller: Sapling, Mature, Fruiting, Ripe)")] public string TopBudStage = "Fruiting";
-            [JsonProperty("Top bud flip upside down")] public bool TopBudFlip = false;
-            [JsonProperty("Top bud extra turn (degrees, added to the main bud turn)")] public float TopBudYaw = 0f;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Top bud offset from plant base (x, y, z)")] public float[] TopBudOffset = { 0.05f, 1.1f, -0.05f };
+            [JsonProperty("Top bud growth stage (younger = smaller: Sapling, Mature, Fruiting, Ripe)")] public string TopBudStage = "Sapling";
+            [JsonProperty("Top bud flip upside down")] public bool TopBudFlip = true;
+            [JsonProperty("Top bud extra turn (degrees, added to the main bud turn)")] public float TopBudYaw = 45f;
             [JsonProperty("Top bud follows the main bud sideways position")] public bool TopFollowsMain = true;
             [JsonProperty("Floating strain labels enabled (uses ddraw: briefly flags non-admins as admin)")] public bool FloatingLabels = true;
             [JsonProperty("Floating label range (metres)")] public float LabelRange = 8f;
             [JsonProperty("Floating label refresh (seconds)")] public float LabelRefresh = 1f;
             [JsonProperty("Floating labels per player (nearest first)")] public int LabelsPerPlayer = 12;
             [JsonProperty("Floating label height above plant base (metres)")] public float LabelHeight = 1.4f;
-            [JsonProperty("Floating label text ({dots} {name} {genes} {stage})")] public string LabelFormat = "{dots} {name}";
+            [JsonProperty("Floating label text ({dots} {name} {genes} {stage})")] public string LabelFormat = "{dots}";
             [JsonProperty("Floating label uses colour tags (turn off if tags show as text)")] public bool LabelRichText = true;
+            [JsonProperty("Show strain name in the UI when looking at a strain plant")] public bool AimLabel = true;
+            [JsonProperty("Look-at label range (metres)")] public float AimRange = 4f;
+            [JsonProperty("Look-at label text ({name} {genes} {stage})")] public string AimFormat = "{name}  ·  {genes}";
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 0f, 91f };
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label size (width, height)")] public float[] AimSize = { 280f, 42f };
+            [JsonProperty("Look-at label solid background (to cover the word Hemp)")] public bool AimSolid = false;
+            [JsonProperty("Look-at label solid background colour")] public string AimSolidColour = "0.11 0.11 0.11 1";
             [JsonProperty("Maximum bud bushes on the server")] public int MaxBuds = 600;
             [JsonProperty("Match planted clones by genes when the item is gone")] public bool MatchByGenes = true;
             [JsonProperty("Harvest smoke puff enabled")] public bool HarvestPuff = true;
             [JsonProperty("Harvest puff effect prefab")] public string HarvestPuffPrefab = "assets/bundled/prefabs/fx/survey_explosion.prefab";
-            [JsonProperty("Berry bush prefab overrides (colour -> prefab path)")] public Dictionary<string, string> BerryOverrides = new Dictionary<string, string>();
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Berry bush prefab overrides (colour -> prefab path)")] public Dictionary<string, string> BerryOverrides = new Dictionary<string, string>();
             [JsonProperty("Hemp plant prefab override")] public string HempOverride = "";
 
             [JsonProperty("Freeze test bench plants at their stage")] public bool FreezeTestPlants = true;
 
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
             public List<Strain> Strains = new List<Strain>
             {
                 new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "clone_og_kush.png" },
@@ -176,11 +187,15 @@ namespace Oxide.Plugins
                     Puts($"Image base URL was still the placeholder; set it to {config.ImageBaseUrl}");
                 }
                 else if (!config.ImageBaseUrl.EndsWith("/")) config.ImageBaseUrl += "/";
-                if (config.BudOffset != null && config.BudOffset.Length == 3 && !config.BudFlip && Mathf.Approximately(config.BudOffset[1], 0.25f))
-                {
-                    config.BudOffset[1] = 0f; // old default -> new default (25cm lower)
-                    Puts("Bud height moved from the old default (0.25 m) to the new default (0 m).");
-                }
+                if (config.LabelFormat == "{dots} {name}") config.LabelFormat = "{dots}"; // names now live in the look-at UI
+                // Older versions appended default lists on every load; collapse any duplicates.
+                var before = config.Strains.Count + config.Rules.Count + config.Commands.Count + config.BudStages.Count;
+                config.Strains = config.Strains.Where(x => x != null && !string.IsNullOrEmpty(x.Key)).GroupBy(x => x.Key).Select(grp => grp.First()).ToList();
+                config.Rules = config.Rules.Distinct().ToList();
+                config.Commands = config.Commands.Distinct().ToList();
+                config.BudStages = config.BudStages.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var after = config.Strains.Count + config.Rules.Count + config.Commands.Count + config.BudStages.Count;
+                if (after < before) Puts($"Removed {before - after} duplicated entries from the config.");
             }
             catch (Exception e)
             {
@@ -234,6 +249,8 @@ namespace Oxide.Plugins
             buds.Clear();
             topBuds.Clear();
             labelTimer?.Destroy();
+            aimTimer?.Destroy();
+            foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, AimUi);
             budIds.Clear();
             SaveData();
         }
@@ -249,6 +266,7 @@ namespace Oxide.Plugins
 
         private void OnPlayerDisconnected(BasePlayer player)
         {
+            aimShowing.Remove(player.userID);
             shownThisSession.Remove(player.userID);
             openTab.Remove(player.userID);
             buyCooldown.Remove(player.userID);
@@ -598,6 +616,69 @@ namespace Oxide.Plugins
         {
             labelTimer?.Destroy();
             labelTimer = timer.Every(Mathf.Max(0.5f, config.LabelRefresh), DrawLabels);
+            aimTimer?.Destroy();
+            aimTimer = timer.Every(0.25f, UpdateAimLabels);
+        }
+
+        // Shows the strain name in the UI while a player's crosshair is on a strain plant (or its buds).
+        private void UpdateAimLabels()
+        {
+            foreach (var player in BasePlayer.activePlayerList)
+            {
+                if (player == null || !player.IsConnected) continue;
+                ulong showing;
+                aimShowing.TryGetValue(player.userID, out showing);
+
+                ulong target = 0;
+                Strain strain = null;
+                GrowableEntity plant = null;
+                if (config.AimLabel && strainPlants.Count > 0 && !player.IsSleeping() && !player.IsDead())
+                {
+                    RaycastHit hit;
+                    if (Physics.Raycast(player.eyes.HeadRay(), out hit, config.AimRange))
+                    {
+                        plant = hit.GetEntity() as GrowableEntity;
+                        if (plant?.net != null && budIds.Contains(plant.net.ID.Value)) plant = plant.GetParentEntity() as GrowableEntity;
+                        string key;
+                        if (plant?.net != null && data.PlantStrains.TryGetValue(plant.net.ID.Value, out key))
+                        {
+                            strain = StrainByKey(key);
+                            if (strain != null) target = plant.net.ID.Value;
+                        }
+                    }
+                }
+
+                if (target == showing) continue;
+                CuiHelper.DestroyUi(player, AimUi);
+                if (target == 0) { aimShowing.Remove(player.userID); continue; }
+                aimShowing[player.userID] = target;
+                DrawAimLabel(player, strain, plant);
+            }
+        }
+
+        private void DrawAimLabel(BasePlayer player, Strain strain, GrowableEntity plant)
+        {
+            string hex;
+            if (!BudSwatch.TryGetValue(strain.BudColour.ToLowerInvariant(), out hex)) hex = "#FFFFFF";
+            if (strain.BudColour.Equals("black", StringComparison.OrdinalIgnoreCase)) hex = "#8A5FB5";
+            var text = config.AimFormat.Replace("{name}", strain.Name).Replace("{genes}", strain.Genes).Replace("{stage}", plant.State.ToString());
+
+            float w = config.AimSize[0], h = config.AimSize[1], x = config.AimPos[0], y = config.AimPos[1];
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel
+            {
+                Image = { Color = config.AimSolid ? config.AimSolidColour : "0 0 0 0" },
+                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(x - w / 2)} {F(y - h / 2)}", OffsetMax = $"{F(x + w / 2)} {F(y + h / 2)}" }
+            }, "Overlay", AimUi);
+            if (!config.AimSolid) Img(c, AimUi, "balance.png", 0, 0, w, h, h);
+            var dot = Mathf.Min(28f, h);
+            c.Add(new CuiElement
+            {
+                Parent = AimUi, Name = CuiHelper.GetGuid(),
+                Components = { new CuiTextComponent { Text = "●", FontSize = (int)Mathf.Clamp(h * 0.48f, 10f, 22f), Font = FontBold, Align = TextAnchor.MiddleCenter, Color = HexToCui(hex) }, Rect(8, 0, dot, h, h) }
+            });
+            Txt(c, AimUi, text, (int)Mathf.Clamp(h * 0.36f, 10f, 18f), FontBold, TextAnchor.MiddleLeft, ColText, 10 + dot, 0, w - dot - 14, h, h);
+            CuiHelper.AddUi(player, c);
         }
 
         private void DrawLabels()
@@ -1169,7 +1250,7 @@ namespace Oxide.Plugins
         {
             CuiHelper.DestroyUi(player, TestUi);
             // Rust scales CUI to a 1280x720 layout: keep this panel on the right half so the crosshair stays clear.
-            const float w = 600f, h = 618f;
+            const float w = 600f, h = 656f;
             const string g = "0.22 0.18 0.28 1";
             const string purple = "0.45 0.3 0.7 1";
             var c = new CuiElementContainer();
@@ -1256,6 +1337,17 @@ namespace Oxide.Plugins
             Btn(c, TestUi, "cropcircles.test.labels up", 372, top + 18, 38, 28, h, "UP", g, 9);
             Btn(c, TestUi, "cropcircles.test.labels down", 414, top + 18, 36, 28, h, "DN", g, 9);
             Btn(c, TestUi, "cropcircles.test.clear", 454, top + 18, 130, 28, h, "REMOVE TEST PLANTS", "0.45 0.14 0.18 1", 9);
+
+            Txt(c, TestUi, $"NAME LABEL (look at a plant) · pos {F(config.AimPos[0])}, {F(config.AimPos[1])} · size {F(config.AimSize[0])}×{F(config.AimSize[1])}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top + 50, w - 32, 16, h);
+            Btn(c, TestUi, "cropcircles.test.aimui left", 16, top + 68, 52, 28, h, "LEFT", g, 9);
+            Btn(c, TestUi, "cropcircles.test.aimui right", 72, top + 68, 52, 28, h, "RIGHT", g, 9);
+            Btn(c, TestUi, "cropcircles.test.aimui up", 128, top + 68, 44, 28, h, "UP", g, 9);
+            Btn(c, TestUi, "cropcircles.test.aimui down", 176, top + 68, 52, 28, h, "DOWN", g, 9);
+            Btn(c, TestUi, "cropcircles.test.aimui wider", 232, top + 68, 56, 28, h, "WIDER", g, 9);
+            Btn(c, TestUi, "cropcircles.test.aimui narrower", 292, top + 68, 76, 28, h, "NARROWER", g, 9);
+            Btn(c, TestUi, "cropcircles.test.aimui taller", 372, top + 68, 56, 28, h, "TALLER", g, 9);
+            Btn(c, TestUi, "cropcircles.test.aimui shorter", 432, top + 68, 64, 28, h, "SHORTER", g, 9);
+            Btn(c, TestUi, "cropcircles.test.aimui solid", 500, top + 68, 84, 28, h, config.AimSolid ? "SOLID: ON" : "SOLID: OFF", purple, 9);
 
             CuiHelper.AddUi(player, c);
             openTest.Add(player.userID);
@@ -1451,6 +1543,29 @@ namespace Oxide.Plugins
                 case "down": config.LabelHeight -= 0.1f; break;
             }
             SaveConfig();
+            DrawTest(player);
+        }
+
+        [ConsoleCommand("cropcircles.test.aimui")]
+        private void CmdTestAimUi(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            switch (arg.GetString(0))
+            {
+                case "left": config.AimPos[0] -= 5f; break;
+                case "right": config.AimPos[0] += 5f; break;
+                case "up": config.AimPos[1] += 5f; break;
+                case "down": config.AimPos[1] -= 5f; break;
+                case "wider": config.AimSize[0] += 10f; break;
+                case "narrower": config.AimSize[0] = Mathf.Max(60f, config.AimSize[0] - 10f); break;
+                case "taller": config.AimSize[1] += 2f; break;
+                case "shorter": config.AimSize[1] = Mathf.Max(16f, config.AimSize[1] - 2f); break;
+                case "solid": config.AimSolid = !config.AimSolid; break;
+            }
+            SaveConfig();
+            aimShowing.Clear(); // force a redraw with the new layout
+            foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, AimUi);
             DrawTest(player);
         }
 
