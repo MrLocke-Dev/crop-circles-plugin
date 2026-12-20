@@ -635,17 +635,12 @@ namespace Oxide.Plugins
                 GrowableEntity plant = null;
                 if (config.AimLabel && strainPlants.Count > 0 && !player.IsSleeping() && !player.IsDead())
                 {
-                    RaycastHit hit;
-                    if (Physics.Raycast(player.eyes.HeadRay(), out hit, config.AimRange))
+                    plant = PlantInView(player);
+                    string key;
+                    if (plant?.net != null && data.PlantStrains.TryGetValue(plant.net.ID.Value, out key))
                     {
-                        plant = hit.GetEntity() as GrowableEntity;
-                        if (plant?.net != null && budIds.Contains(plant.net.ID.Value)) plant = plant.GetParentEntity() as GrowableEntity;
-                        string key;
-                        if (plant?.net != null && data.PlantStrains.TryGetValue(plant.net.ID.Value, out key))
-                        {
-                            strain = StrainByKey(key);
-                            if (strain != null) target = plant.net.ID.Value;
-                        }
+                        strain = StrainByKey(key);
+                        if (strain != null) target = plant.net.ID.Value;
                     }
                 }
 
@@ -655,6 +650,44 @@ namespace Oxide.Plugins
                 aimShowing[player.userID] = target;
                 DrawAimLabel(player, strain, plant);
             }
+        }
+
+        // Finds the strain plant the player is looking at without physics: plant colliders are unreliable for raycasts,
+        // so treat each plant as a short vertical post (base to 1.8 m) and pick the nearest one the view line passes close to.
+        private GrowableEntity PlantInView(BasePlayer player)
+        {
+            var origin = player.eyes.position;
+            var dir = player.eyes.HeadForward().normalized;
+            var maxDist = config.AimRange + 1f;
+            GrowableEntity best = null;
+            var bestT = float.MaxValue;
+
+            foreach (var plant in strainPlants.Values)
+            {
+                if (plant == null || plant.IsDestroyed) continue;
+                var a = plant.transform.position;
+                if ((a - origin).sqrMagnitude > maxDist * maxDist) continue;
+
+                // closest approach between the view ray and the segment a..a+1.8m up
+                var b = a + Vector3.up * 1.8f;
+                var seg = b - a;
+                var w0 = origin - a;
+                float bb = Vector3.Dot(dir, seg), cc = Vector3.Dot(seg, seg), dd = Vector3.Dot(dir, w0), ee = Vector3.Dot(seg, w0);
+                var denom = cc - bb * bb; // dir is unit length
+                float t, u;
+                if (denom < 1e-5f) { t = 0f; u = Mathf.Clamp01(ee / cc); }
+                else
+                {
+                    u = Mathf.Clamp01((ee - bb * dd) / denom);
+                    t = Vector3.Dot(a + seg * u - origin, dir);
+                }
+                if (t < 0.2f || t > config.AimRange) continue;
+                var gap = Vector3.Distance(origin + dir * t, a + seg * u);
+                if (gap > 0.45f || t >= bestT) continue;
+                bestT = t;
+                best = plant;
+            }
+            return best;
         }
 
         private void DrawAimLabel(BasePlayer player, Strain strain, GrowableEntity plant)
@@ -670,7 +703,7 @@ namespace Oxide.Plugins
             {
                 Image = { Color = config.AimSolid ? config.AimSolidColour : "0 0 0 0" },
                 RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(x - w / 2)} {F(y - h / 2)}", OffsetMax = $"{F(x + w / 2)} {F(y + h / 2)}" }
-            }, "Overlay", AimUi);
+            }, "Overall", AimUi);
             if (!config.AimSolid) Img(c, AimUi, "balance.png", 0, 0, w, h, h);
             var dot = Mathf.Min(30f, h);
             c.Add(new CuiElement
