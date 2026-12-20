@@ -18,8 +18,8 @@ https://claude.ai/artifact/Ldnq6CEkVtHtiPyTmxai3J) and this plugin must match at
 
 ## Send the plugin file after every change
 
-After every change to `CropCircles.cs`, send the user the updated file straight away so they can drop it on
-their server. Do this every time, without being asked.
+After EVERY change of any kind (code, pictures, canvas, config text), send the user the latest `CropCircles.cs`
+straight away, even if the file itself didn't change. Do this every time, without being asked.
 
 ## No see-through surfaces
 
