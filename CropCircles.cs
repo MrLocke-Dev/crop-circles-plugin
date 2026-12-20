@@ -1352,7 +1352,7 @@ namespace Oxide.Plugins
             Txt(c, ContentUi, "Harvest day", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 30, 16, 520, 40, ContentH);
             Txt(c, ContentUi, "NEXT WIPE · MAP + BLUEPRINTS", 10, FontBold, TextAnchor.UpperLeft, ColGold, 30, 62, 400, 16, ContentH);
             var t = NextWipe();
-            Txt(c, ContentUi, t.HasValue ? t.Value.ToString("dddd d MMMM yyyy · HH:mm", CultureInfo.InvariantCulture) + " GMT" : config.NextWipeUtc,
+            Txt(c, ContentUi, t.HasValue ? t.Value.ToString("dddd d MMMM · HH:mm", CultureInfo.InvariantCulture) + " GMT" : config.NextWipeUtc,
                 22, FontBold, TextAnchor.UpperLeft, ColText, 30, 80, 600, 30, ContentH);
             if (t.HasValue)
             {
