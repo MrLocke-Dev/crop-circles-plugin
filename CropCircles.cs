@@ -124,6 +124,7 @@ namespace Oxide.Plugins
             [JsonProperty("Team limit label")] public string TeamLimit = "5";
             [JsonProperty("Next wipe (UTC, ISO 8601)")] public string NextWipeUtc = "2027-01-07T19:00:00Z";
             [JsonProperty("Map label")] public string MapLabel = "[MAP SIZE] · [SEED]";
+            [JsonProperty("Website (shown in the footer)")] public string Website = "www.cropcirclerust.co.uk";
             [JsonProperty("Discord invite")] public string Discord = "discord.gg/[YOUR-INVITE]";
             [JsonProperty("Store URL")] public string Store = "[YOUR-STORE-URL]";
 
@@ -1195,15 +1196,15 @@ namespace Oxide.Plugins
             Img(c, FrameUi, "close.png", 962, 24, 46, 46, PanelH);
             Btn(c, FrameUi, "cropcircles.ui.close", 962, 24, 46, 46, PanelH);
 
-            // footer: Discord invite in a read-only box (CUI can't open links, so players select and copy it)
-            if (!string.IsNullOrEmpty(config.Discord))
+            // footer: website in a read-only box (CUI can't open links, so players select and copy it)
+            if (!string.IsNullOrEmpty(config.Website))
             {
-                Txt(c, FrameUi, "Discord", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 318, 552, 56, 34, PanelH);
+                Txt(c, FrameUi, "Website", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 318, 552, 56, 34, PanelH);
                 Img(c, FrameUi, "field.png", 386, 552, 240, 34, PanelH);
-                ReadOnlyField(c, config.Discord, 386, 552, 240, 34);
+                ReadOnlyField(c, config.Website, 386, 552, 240, 34);
                 Img(c, FrameUi, "buy.png", 638, 553, 84, 32, PanelH);
                 Txt(c, FrameUi, "COPY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 638, 553, 84, 32, PanelH);
-                Btn(c, FrameUi, "cropcircles.ui.discord", 638, 553, 84, 32, PanelH);
+                Btn(c, FrameUi, "cropcircles.ui.website", 638, 553, 84, 32, PanelH);
             }
 
             CuiHelper.AddUi(player, c);
@@ -1435,15 +1436,15 @@ namespace Oxide.Plugins
             DrawNavAndContent(player, tab);
         }
 
-        // Rust gives servers no way to write to a player's clipboard, so COPY puts the invite where it can be copied:
+        // Rust gives servers no way to write to a player's clipboard, so COPY puts the link where it can be copied:
         // in chat, and as a plain line in the F1 console.
-        [ConsoleCommand("cropcircles.ui.discord")]
-        private void CmdDiscord(ConsoleSystem.Arg arg)
+        [ConsoleCommand("cropcircles.ui.website")]
+        private void CmdWebsite(ConsoleSystem.Arg arg)
         {
             var player = arg.Player();
-            if (player == null || string.IsNullOrEmpty(config.Discord)) return;
-            player.ChatMessage($"Discord: <color=#9BE33A>{config.Discord}</color>  (click the box in the panel and press Ctrl+C to copy)");
-            player.ConsoleMessage(config.Discord);
+            if (player == null || string.IsNullOrEmpty(config.Website)) return;
+            player.ChatMessage($"Website: <color=#9BE33A>{config.Website}</color>  (click the box in the panel and press Ctrl+C to copy)");
+            player.ConsoleMessage(config.Website);
         }
 
         [ConsoleCommand("cropcircles.ui.close")]
