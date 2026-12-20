@@ -51,6 +51,7 @@ The plugin asks the Hemp Clone and berry clone items which plant they grow into,
 | **BUDS OFF / ON** | Removes or brings back every bud bush instantly. |
 | **FLIP BUDS** | Turns the bud bush upside down so its berries hang down into the hemp from above. Moves it near the top of the plant to start. |
 | **UP / DOWN 5cm, UP / DOWN 25cm** | Moves the buds up or down inside the plant, live. Saved to the config. |
+| **TOP BUD row** | A second, smaller berry bush near the top of the plant. Rust can't shrink objects, so "smaller" means a younger growth stage: **SIZE: NEXT STAGE** cycles Sapling → Mature → Fruiting → Ripe. Also has its own height buttons, flip and on/off. |
 | **LEFT / RIGHT / FORWARD / BACK 5cm, TURN 45°** | Nudges the buds sideways or turns them, relative to the plant, to centre them. **RESET SIDEWAYS** puts them back in the middle. |
 | **RESPAWN** | Rebuilds all buds, e.g. after changing a colour in the config. |
 | **BUDS FROM FRUITING** | Switches between buds at Ripe only, and at Fruiting + Ripe. |

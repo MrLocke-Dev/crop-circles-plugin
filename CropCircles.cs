@@ -59,6 +59,7 @@ namespace Oxide.Plugins
 
         // plant net id -> bud bush, and the reverse set for fast hook checks
         private readonly Dictionary<ulong, GrowableEntity> buds = new Dictionary<ulong, GrowableEntity>();
+        private readonly Dictionary<ulong, GrowableEntity> topBuds = new Dictionary<ulong, GrowableEntity>();
         private readonly HashSet<ulong> budIds = new HashSet<ulong>();
         private readonly HashSet<ulong> testPlants = new HashSet<ulong>();
         private readonly HashSet<ulong> shownThisSession = new HashSet<ulong>();
@@ -122,9 +123,13 @@ namespace Oxide.Plugins
 
             [JsonProperty("Coloured buds enabled")] public bool BudsEnabled = true;
             [JsonProperty("Show buds at these stages")] public List<string> BudStages = new List<string> { "Ripe" };
-            [JsonProperty("Bud offset from plant base (x, y, z)")] public float[] BudOffset = { 0f, 0.25f, 0f };
+            [JsonProperty("Bud offset from plant base (x, y, z)")] public float[] BudOffset = { 0f, 0f, 0f };
             [JsonProperty("Flip buds upside down")] public bool BudFlip = false;
             [JsonProperty("Bud rotation (degrees, relative to the plant)")] public float BudYaw = 0f;
+            [JsonProperty("Top bud enabled")] public bool TopBudEnabled = true;
+            [JsonProperty("Top bud offset from plant base (x, y, z)")] public float[] TopBudOffset = { 0f, 0.75f, 0f };
+            [JsonProperty("Top bud growth stage (younger = smaller: Sapling, Mature, Fruiting, Ripe)")] public string TopBudStage = "Fruiting";
+            [JsonProperty("Top bud flip upside down")] public bool TopBudFlip = false;
             [JsonProperty("Maximum bud bushes on the server")] public int MaxBuds = 600;
             [JsonProperty("Match planted clones by genes when the item is gone")] public bool MatchByGenes = true;
             [JsonProperty("Harvest smoke puff enabled")] public bool HarvestPuff = true;
@@ -160,6 +165,11 @@ namespace Oxide.Plugins
                     Puts($"Image base URL was still the placeholder; set it to {config.ImageBaseUrl}");
                 }
                 else if (!config.ImageBaseUrl.EndsWith("/")) config.ImageBaseUrl += "/";
+                if (config.BudOffset != null && config.BudOffset.Length == 3 && !config.BudFlip && Mathf.Approximately(config.BudOffset[1], 0.25f))
+                {
+                    config.BudOffset[1] = 0f; // old default -> new default (25cm lower)
+                    Puts("Bud height moved from the old default (0.25 m) to the new default (0 m).");
+                }
             }
             catch (Exception e)
             {
@@ -208,8 +218,9 @@ namespace Oxide.Plugins
                 CuiHelper.DestroyUi(p, RootUi);
                 CuiHelper.DestroyUi(p, TestUi);
             }
-            foreach (var bush in buds.Values.ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
+            foreach (var bush in buds.Values.Concat(topBuds.Values).ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
             buds.Clear();
+            topBuds.Clear();
             budIds.Clear();
             SaveData();
         }
@@ -434,6 +445,8 @@ namespace Oxide.Plugins
             return config.BudsEnabled && config.BudStages.Any(s => string.Equals(s, plant.State.ToString(), StringComparison.OrdinalIgnoreCase));
         }
 
+        private int BushCount => buds.Count + topBuds.Count;
+
         private void UpdateBuds(GrowableEntity plant)
         {
             if (plant == null || plant.net == null) return;
@@ -442,51 +455,68 @@ namespace Oxide.Plugins
             if (!data.PlantStrains.TryGetValue(id, out key)) return;
             var strain = StrainByKey(key);
 
-            GrowableEntity existing;
-            buds.TryGetValue(id, out existing);
-            var want = strain != null && ShouldShowBuds(plant);
-
-            if (!want)
+            if (strain == null || !ShouldShowBuds(plant))
             {
                 RemoveBuds(id);
                 return;
             }
-            if (existing != null && !existing.IsDestroyed) return;
-            if (buds.Count >= config.MaxBuds) return;
 
             string prefab;
             if (!berryPrefabs.TryGetValue(strain.BudColour.ToLowerInvariant(), out prefab)) return;
+
+            EnsureBush(buds, id, plant, prefab, config.BudOffset, config.BudFlip, PlantProperties.State.Ripe);
+
+            if (config.TopBudEnabled)
+            {
+                PlantProperties.State topStage;
+                if (!Enum.TryParse(config.TopBudStage, true, out topStage)) topStage = PlantProperties.State.Fruiting;
+                EnsureBush(topBuds, id, plant, prefab, config.TopBudOffset, config.TopBudFlip, topStage);
+            }
+            else KillBush(topBuds, id);
+        }
+
+        private void EnsureBush(Dictionary<ulong, GrowableEntity> map, ulong plantId, GrowableEntity plant, string prefab, float[] offset, bool flip, PlantProperties.State stage)
+        {
+            GrowableEntity existing;
+            if (map.TryGetValue(plantId, out existing) && existing != null && !existing.IsDestroyed) return;
+            if (BushCount >= config.MaxBuds) return;
 
             var bush = GameManager.server.CreateEntity(prefab, plant.transform.position) as GrowableEntity;
             if (bush == null) return;
             bush.enableSaving = false;
             bush.SetParent(plant, false, false);
-            bush.transform.localPosition = new Vector3(config.BudOffset[0], config.BudOffset[1], config.BudOffset[2]);
-            bush.transform.localRotation = Quaternion.Euler(config.BudFlip ? 180f : 0f, config.BudYaw, 0f);
+            bush.transform.localPosition = new Vector3(offset[0], offset[1], offset[2]);
+            bush.transform.localRotation = Quaternion.Euler(flip ? 180f : 0f, config.BudYaw, 0f);
             bush.Spawn();
 
             budIds.Add(bush.net.ID.Value);
-            buds[id] = bush;
+            map[plantId] = bush;
 
             bypassStateHook = true;
-            try { bush.ChangeState(PlantProperties.State.Ripe, false); }
+            try { bush.ChangeState(stage, false); }
             finally { bypassStateHook = false; }
             bush.SendNetworkUpdate();
         }
 
-        private void RemoveBuds(ulong plantId)
+        private void KillBush(Dictionary<ulong, GrowableEntity> map, ulong plantId)
         {
             GrowableEntity bush;
-            if (!buds.TryGetValue(plantId, out bush)) return;
-            buds.Remove(plantId);
+            if (!map.TryGetValue(plantId, out bush)) return;
+            map.Remove(plantId);
             if (bush == null) return;
             if (bush.net != null) budIds.Remove(bush.net.ID.Value);
             if (!bush.IsDestroyed) bush.Kill();
         }
 
+        private void RemoveBuds(ulong plantId)
+        {
+            KillBush(buds, plantId);
+            KillBush(topBuds, plantId);
+        }
+
         private void RebuildAllBuds()
         {
-            foreach (var id in buds.Keys.ToList()) RemoveBuds(id);
+            foreach (var id in buds.Keys.Concat(topBuds.Keys).Distinct().ToList()) RemoveBuds(id);
             var alive = new HashSet<ulong>();
             foreach (var plant in BaseNetworkable.serverEntities.OfType<GrowableEntity>().ToList())
             {
@@ -533,6 +563,7 @@ namespace Oxide.Plugins
             if (budIds.Remove(id))
             {
                 foreach (var pair in buds.Where(p => p.Value == entity).ToList()) buds.Remove(pair.Key);
+                foreach (var pair in topBuds.Where(p => p.Value == entity).ToList()) topBuds.Remove(pair.Key);
                 return;
             }
             testPlants.Remove(id);
@@ -1043,12 +1074,12 @@ namespace Oxide.Plugins
         private void DrawTest(BasePlayer player)
         {
             CuiHelper.DestroyUi(player, TestUi);
-            const float w = 940f, h = 660f;
+            const float w = 940f, h = 724f;
             var c = new CuiElementContainer();
             c.Add(new CuiPanel
             {
                 Image = { Color = "0.07 0.06 0.09 0.97" },
-                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-470 -330", OffsetMax = "470 330" },
+                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-470 -362", OffsetMax = "470 362" },
                 CursorEnabled = true
             }, "Overlay", TestUi);
 
@@ -1057,7 +1088,7 @@ namespace Oxide.Plugins
 
             var status = $"Hemp prefab: {(hempPrefab != null ? "<color=#9BE33A>found</color>" : "<color=#FF8A8A>MISSING</color>")}   ·   " +
                          $"Buds: {(config.BudsEnabled ? "<color=#9BE33A>ON</color>" : "<color=#FF8A8A>OFF</color>")} at {string.Join(", ", config.BudStages.ToArray())}   ·   " +
-                         $"Bud offset X/Y/Z: {F(config.BudOffset[0])} / {F(config.BudOffset[1])} / {F(config.BudOffset[2])} m, turn {F(config.BudYaw)}°{(config.BudFlip ? ", flipped" : "")}   ·   Live bud bushes: {buds.Count}/{config.MaxBuds}   ·   Test plants frozen: {(config.FreezeTestPlants ? "yes" : "no")}";
+                         $"Bud offset X/Y/Z: {F(config.BudOffset[0])} / {F(config.BudOffset[1])} / {F(config.BudOffset[2])} m, turn {F(config.BudYaw)}°{(config.BudFlip ? ", flipped" : "")}   ·   Live bud bushes: {BushCount}/{config.MaxBuds}   ·   Test plants frozen: {(config.FreezeTestPlants ? "yes" : "no")}";
             Txt(c, TestUi, status, 12, FontRegular, TextAnchor.MiddleLeft, ColSoft, 20, 50, 900, 20, h);
 
             Txt(c, TestUi, "STRAIN", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 44, 80, 150, 18, h);
@@ -1109,6 +1140,15 @@ namespace Oxide.Plugins
             Btn(c, TestUi, "cropcircles.test.buds back", 312, 616, 90, 32, h, "BACK 5cm", g, 10);
             Btn(c, TestUi, "cropcircles.test.buds turn", 406, 616, 100, 32, h, "TURN 45°", g, 10);
             Btn(c, TestUi, "cropcircles.test.buds centre", 510, 616, 130, 32, h, "RESET SIDEWAYS", g, 10);
+
+            Txt(c, TestUi, $"TOP BUD (SMALLER) · {(config.TopBudEnabled ? "ON" : "OFF")} · height {F(config.TopBudOffset[1])} m · stage {config.TopBudStage}{(config.TopBudFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 20, 660, 700, 18, h);
+            Btn(c, TestUi, "cropcircles.test.top toggle", 20, 680, 90, 32, h, config.TopBudEnabled ? "TOP OFF" : "TOP ON", g, 10);
+            Btn(c, TestUi, "cropcircles.test.top up", 114, 680, 70, 32, h, "UP 5cm", g, 10);
+            Btn(c, TestUi, "cropcircles.test.top down", 188, 680, 76, 32, h, "DOWN 5cm", g, 10);
+            Btn(c, TestUi, "cropcircles.test.top up25", 268, 680, 76, 32, h, "UP 25cm", g, 10);
+            Btn(c, TestUi, "cropcircles.test.top down25", 348, 680, 84, 32, h, "DOWN 25cm", g, 10);
+            Btn(c, TestUi, "cropcircles.test.top stage", 436, 680, 150, 32, h, "SIZE: NEXT STAGE", "0.45 0.3 0.7 1", 10);
+            Btn(c, TestUi, "cropcircles.test.top flip", 590, 680, 110, 32, h, config.TopBudFlip ? "UNFLIP TOP" : "FLIP TOP", g, 10);
 
             CuiHelper.AddUi(player, c);
             openTest.Add(player.userID);
@@ -1252,6 +1292,31 @@ namespace Oxide.Plugins
                     break;
                 case "stages":
                     config.BudStages = config.BudStages.Contains("Fruiting") ? new List<string> { "Ripe" } : new List<string> { "Fruiting", "Ripe" };
+                    break;
+            }
+            SaveConfig();
+            RebuildAllBuds();
+            DrawTest(player);
+        }
+
+        private static readonly string[] TopStages = { "Sapling", "Mature", "Fruiting", "Ripe" };
+
+        [ConsoleCommand("cropcircles.test.top")]
+        private void CmdTestTop(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            switch (arg.GetString(0))
+            {
+                case "toggle": config.TopBudEnabled = !config.TopBudEnabled; break;
+                case "up": config.TopBudOffset[1] += 0.05f; break;
+                case "down": config.TopBudOffset[1] -= 0.05f; break;
+                case "up25": config.TopBudOffset[1] += 0.25f; break;
+                case "down25": config.TopBudOffset[1] -= 0.25f; break;
+                case "flip": config.TopBudFlip = !config.TopBudFlip; break;
+                case "stage":
+                    var i = Array.FindIndex(TopStages, x => string.Equals(x, config.TopBudStage, StringComparison.OrdinalIgnoreCase));
+                    config.TopBudStage = TopStages[(i + 1) % TopStages.Length];
                     break;
             }
             SaveConfig();
