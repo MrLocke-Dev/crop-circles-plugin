@@ -41,6 +41,8 @@ The plugin asks the Hemp Clone and berry clone items which plant they grow into,
 
 ## 3. Test bench: `/cctest`
 
+The bench sits on the right half of the screen so the plant under your crosshair stays visible.
+
 | Control | What it does |
 |---|---|
 | **GIVE 5** | Puts a pack of 5 clones of that strain in your inventory, free. Use this to test real planting in a planter. |

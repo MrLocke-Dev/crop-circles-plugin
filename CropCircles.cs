@@ -1074,81 +1074,83 @@ namespace Oxide.Plugins
         private void DrawTest(BasePlayer player)
         {
             CuiHelper.DestroyUi(player, TestUi);
-            const float w = 940f, h = 724f;
+            // Rust scales CUI to a 1280x720 layout: keep this panel on the right half so the crosshair stays clear.
+            const float w = 600f, h = 586f;
+            const string g = "0.22 0.18 0.28 1";
+            const string purple = "0.45 0.3 0.7 1";
             var c = new CuiElementContainer();
             c.Add(new CuiPanel
             {
-                Image = { Color = "0.07 0.06 0.09 0.97" },
-                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-470 -362", OffsetMax = "470 362" },
+                Image = { Color = "0.07 0.06 0.09 0.94" },
+                RectTransform = { AnchorMin = "1 0.5", AnchorMax = "1 0.5", OffsetMin = $"{F(-w - 10)} {F(-h / 2)}", OffsetMax = $"-10 {F(h / 2)}" },
                 CursorEnabled = true
             }, "Overlay", TestUi);
 
-            Txt(c, TestUi, "Crop Circles · strain test bench", 22, FontBold, TextAnchor.MiddleLeft, ColNeon, 20, 14, 600, 32, h);
-            Btn(c, TestUi, "cropcircles.test.close", w - 56, 14, 36, 32, h, "X", "0.35 0.12 0.15 1", 14);
+            Txt(c, TestUi, "Strain test bench", 18, FontBold, TextAnchor.MiddleLeft, ColNeon, 16, 8, 400, 28, h);
+            Btn(c, TestUi, "cropcircles.test.close", w - 44, 8, 30, 28, h, "X", "0.35 0.12 0.15 1", 13);
 
-            var status = $"Hemp prefab: {(hempPrefab != null ? "<color=#9BE33A>found</color>" : "<color=#FF8A8A>MISSING</color>")}   ·   " +
-                         $"Buds: {(config.BudsEnabled ? "<color=#9BE33A>ON</color>" : "<color=#FF8A8A>OFF</color>")} at {string.Join(", ", config.BudStages.ToArray())}   ·   " +
-                         $"Bud offset X/Y/Z: {F(config.BudOffset[0])} / {F(config.BudOffset[1])} / {F(config.BudOffset[2])} m, turn {F(config.BudYaw)}°{(config.BudFlip ? ", flipped" : "")}   ·   Live bud bushes: {BushCount}/{config.MaxBuds}   ·   Test plants frozen: {(config.FreezeTestPlants ? "yes" : "no")}";
-            Txt(c, TestUi, status, 12, FontRegular, TextAnchor.MiddleLeft, ColSoft, 20, 50, 900, 20, h);
+            var budsOk = config.Strains.Count(x => berryPrefabs.ContainsKey(x.BudColour.ToLowerInvariant()));
+            var status = $"Hemp: {(hempPrefab != null ? "<color=#9BE33A>found</color>" : "<color=#FF8A8A>MISSING</color>")} · " +
+                         $"Bud prefabs: {(budsOk == config.Strains.Count ? "<color=#9BE33A>" : "<color=#FF8A8A>")}{budsOk}/{config.Strains.Count}</color> · " +
+                         $"Buds {(config.BudsEnabled ? "<color=#9BE33A>ON</color>" : "<color=#FF8A8A>OFF</color>")} at {string.Join(", ", config.BudStages.ToArray())} · " +
+                         $"Bushes {BushCount}/{config.MaxBuds} · Tests {(config.FreezeTestPlants ? "frozen" : "growing")}\n" +
+                         $"Main bud X/Y/Z {F(config.BudOffset[0])} / {F(config.BudOffset[1])} / {F(config.BudOffset[2])} m · turn {F(config.BudYaw)}°{(config.BudFlip ? " · flipped" : "")}";
+            Txt(c, TestUi, status, 11, FontRegular, TextAnchor.UpperLeft, ColSoft, 16, 40, w - 32, 32, h);
 
-            Txt(c, TestUi, "STRAIN", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 44, 80, 150, 18, h);
-            Txt(c, TestUi, "GENES", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 200, 80, 80, 18, h);
-            Txt(c, TestUi, "BUD PREFAB", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 286, 80, 90, 18, h);
-            Txt(c, TestUi, "GIVE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 382, 80, 80, 18, h);
-            Txt(c, TestUi, "SPAWN A PLANT WHERE YOU'RE LOOKING, AT STAGE…", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 472, 80, 450, 18, h);
-
+            Txt(c, TestUi, "GIVE CLONES · OR SPAWN A PLANT WHERE YOU'RE LOOKING AT A STAGE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, 76, w - 32, 16, h);
             for (var i = 0; i < config.Strains.Count && i < 8; i++)
             {
                 var s = config.Strains[i];
-                var y = 104f + i * 50f;
-                c.Add(new CuiPanel { Image = { Color = i % 2 == 0 ? "1 1 1 0.03" : "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"12 {F(h - y - 44)}", OffsetMax = $"{F(w - 12)} {F(h - y)}" } }, TestUi);
+                var y = 96f + i * 38f;
                 string sw;
                 BudSwatch.TryGetValue(s.BudColour.ToLowerInvariant(), out sw);
-                c.Add(new CuiPanel { Image = { Color = HexToCui(sw ?? "#FFFFFF") }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"20 {F(h - y - 29)}", OffsetMax = $"34 {F(h - y - 15)}" } }, TestUi);
-                Txt(c, TestUi, s.Name, 14, FontBold, TextAnchor.MiddleLeft, ColText, 44, y, 150, 44, h);
-                Txt(c, TestUi, s.Genes, 13, FontMono, TextAnchor.MiddleLeft, ColNeon, 200, y, 80, 44, h);
-                var found = berryPrefabs.ContainsKey(s.BudColour.ToLowerInvariant());
-                Txt(c, TestUi, found ? s.BudColour + " ok" : s.BudColour + " MISSING", 12, FontRegular, TextAnchor.MiddleLeft, found ? ColNeon : ColBad, 286, y, 90, 44, h);
-                Btn(c, TestUi, "cropcircles.test.give " + s.Key, 382, y + 6, 80, 32, h, $"GIVE {config.PackSize}", "0.61 0.89 0.23 1", 12, ColOnGreen);
+                c.Add(new CuiPanel { Image = { Color = HexToCui(sw ?? "#FFFFFF") }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"16 {F(h - y - 24)}", OffsetMax = $"28 {F(h - y - 12)}" } }, TestUi);
+                Txt(c, TestUi, s.Name, 12, FontBold, TextAnchor.MiddleLeft, ColText, 34, y, 114, 34, h);
+                Btn(c, TestUi, "cropcircles.test.give " + s.Key, 150, y + 3, 62, 28, h, $"GIVE {config.PackSize}", "0.61 0.89 0.23 1", 10, ColOnGreen);
                 for (var k = 0; k < TestStages.Length; k++)
-                    Btn(c, TestUi, $"cropcircles.test.spawn {s.Key} {TestStages[k]}", 472 + k * 74, y + 6, 70, 32, h, TestStages[k].ToString().ToUpperInvariant(), "0.22 0.18 0.28 1", 10);
+                    Btn(c, TestUi, $"cropcircles.test.spawn {s.Key} {TestStages[k]}", 218 + k * 62, y + 3, 59, 28, h, TestStages[k].ToString().ToUpperInvariant(), g, 9);
             }
 
-            Txt(c, TestUi, "PLANT YOU'RE LOOKING AT · SET STAGE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 20, 470, 400, 18, h);
+            var top = 96f + Math.Min(config.Strains.Count, 8) * 38f + 6f;
+
+            Txt(c, TestUi, "PLANT YOU'RE LOOKING AT · SET STAGE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
             for (var k = 0; k < TestStages.Length; k++)
-                Btn(c, TestUi, "cropcircles.test.aim " + TestStages[k], 20 + k * 84, 492, 80, 32, h, TestStages[k].ToString().ToUpperInvariant(), "0.22 0.18 0.28 1", 10);
-            Btn(c, TestUi, "cropcircles.test.aim info", 528, 492, 120, 32, h, "WHAT IS THIS?", "0.22 0.18 0.28 1", 10);
-            Btn(c, TestUi, "cropcircles.test.puff", 654, 492, 120, 32, h, "PLAY HARVEST PUFF", "0.22 0.18 0.28 1", 10);
+                Btn(c, TestUi, "cropcircles.test.aim " + TestStages[k], 16 + k * 62, top + 18, 59, 28, h, TestStages[k].ToString().ToUpperInvariant(), g, 9);
+            Btn(c, TestUi, "cropcircles.test.aim info", 392, top + 18, 96, 28, h, "WHAT IS THIS?", g, 9);
+            Btn(c, TestUi, "cropcircles.test.puff", 492, top + 18, 92, 28, h, "PLAY PUFF", g, 9);
 
-            Txt(c, TestUi, "BUDS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 20, 534, 200, 18, h);
-            const string g = "0.22 0.18 0.28 1";
-            Btn(c, TestUi, "cropcircles.test.buds toggle", 20, 554, 86, 32, h, config.BudsEnabled ? "BUDS OFF" : "BUDS ON", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds flip", 110, 554, 92, 32, h, config.BudFlip ? "UNFLIP BUDS" : "FLIP BUDS", "0.45 0.3 0.7 1", 10);
-            Btn(c, TestUi, "cropcircles.test.buds up", 206, 554, 64, 32, h, "UP 5cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds down", 274, 554, 72, 32, h, "DOWN 5cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds up25", 350, 554, 70, 32, h, "UP 25cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds down25", 424, 554, 80, 32, h, "DOWN 25cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds respawn", 508, 554, 74, 32, h, "RESPAWN", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds stages", 586, 554, 112, 32, h, config.BudStages.Contains("Fruiting") ? "RIPE ONLY" : "FRUITING + RIPE", g, 10);
-            Btn(c, TestUi, "cropcircles.test.freeze", 702, 554, 96, 32, h, config.FreezeTestPlants ? "UNFREEZE" : "FREEZE", g, 10);
-            Btn(c, TestUi, "cropcircles.test.clear", 802, 554, 118, 32, h, "CLEAR TESTS", "0.45 0.14 0.18 1", 10);
+            top += 54f;
+            Txt(c, TestUi, "MAIN BUDS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
+            Btn(c, TestUi, "cropcircles.test.buds toggle", 16, top + 18, 76, 28, h, config.BudsEnabled ? "BUDS OFF" : "BUDS ON", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds flip", 96, top + 18, 76, 28, h, config.BudFlip ? "UNFLIP" : "FLIP", purple, 9);
+            Btn(c, TestUi, "cropcircles.test.buds up", 176, top + 18, 60, 28, h, "UP 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds down", 240, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds up25", 310, top + 18, 64, 28, h, "UP 25cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds down25", 378, top + 18, 72, 28, h, "DOWN 25cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds respawn", 454, top + 18, 130, 28, h, "RESPAWN ALL BUDS", g, 9);
 
-            Txt(c, TestUi, "BUD POSITION · SIDEWAYS AND TURN (RELATIVE TO THE PLANT)", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 20, 596, 500, 18, h);
-            Btn(c, TestUi, "cropcircles.test.buds left", 20, 616, 90, 32, h, "LEFT 5cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds right", 114, 616, 90, 32, h, "RIGHT 5cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds fwd", 208, 616, 100, 32, h, "FORWARD 5cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds back", 312, 616, 90, 32, h, "BACK 5cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds turn", 406, 616, 100, 32, h, "TURN 45°", g, 10);
-            Btn(c, TestUi, "cropcircles.test.buds centre", 510, 616, 130, 32, h, "RESET SIDEWAYS", g, 10);
+            Btn(c, TestUi, "cropcircles.test.buds left", 16, top + 50, 70, 28, h, "LEFT 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds right", 90, top + 50, 70, 28, h, "RIGHT 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds fwd", 164, top + 50, 80, 28, h, "FORWARD 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds back", 248, top + 50, 70, 28, h, "BACK 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds turn", 322, top + 50, 70, 28, h, "TURN 45°", g, 9);
+            Btn(c, TestUi, "cropcircles.test.buds centre", 396, top + 50, 188, 28, h, "RESET SIDEWAYS + TURN", g, 9);
 
-            Txt(c, TestUi, $"TOP BUD (SMALLER) · {(config.TopBudEnabled ? "ON" : "OFF")} · height {F(config.TopBudOffset[1])} m · stage {config.TopBudStage}{(config.TopBudFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 20, 660, 700, 18, h);
-            Btn(c, TestUi, "cropcircles.test.top toggle", 20, 680, 90, 32, h, config.TopBudEnabled ? "TOP OFF" : "TOP ON", g, 10);
-            Btn(c, TestUi, "cropcircles.test.top up", 114, 680, 70, 32, h, "UP 5cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.top down", 188, 680, 76, 32, h, "DOWN 5cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.top up25", 268, 680, 76, 32, h, "UP 25cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.top down25", 348, 680, 84, 32, h, "DOWN 25cm", g, 10);
-            Btn(c, TestUi, "cropcircles.test.top stage", 436, 680, 150, 32, h, "SIZE: NEXT STAGE", "0.45 0.3 0.7 1", 10);
-            Btn(c, TestUi, "cropcircles.test.top flip", 590, 680, 110, 32, h, config.TopBudFlip ? "UNFLIP TOP" : "FLIP TOP", g, 10);
+            top += 86f;
+            Txt(c, TestUi, $"TOP BUD (SMALLER) · {(config.TopBudEnabled ? "ON" : "OFF")} · height {F(config.TopBudOffset[1])} m · stage {config.TopBudStage}{(config.TopBudFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
+            Btn(c, TestUi, "cropcircles.test.top toggle", 16, top + 18, 70, 28, h, config.TopBudEnabled ? "TOP OFF" : "TOP ON", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top up", 90, top + 18, 60, 28, h, "UP 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top down", 154, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top up25", 224, top + 18, 64, 28, h, "UP 25cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top down25", 292, top + 18, 72, 28, h, "DOWN 25cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top stage", 368, top + 18, 136, 28, h, "SIZE: NEXT STAGE", purple, 9);
+            Btn(c, TestUi, "cropcircles.test.top flip", 508, top + 18, 76, 28, h, config.TopBudFlip ? "UNFLIP" : "FLIP", g, 9);
+
+            top += 54f;
+            Txt(c, TestUi, "TEST PLANTS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
+            Btn(c, TestUi, "cropcircles.test.buds stages", 16, top + 18, 130, 28, h, config.BudStages.Contains("Fruiting") ? "BUDS AT RIPE ONLY" : "BUDS FRUITING + RIPE", g, 9);
+            Btn(c, TestUi, "cropcircles.test.freeze", 150, top + 18, 110, 28, h, config.FreezeTestPlants ? "LET THEM GROW" : "FREEZE STAGES", g, 9);
+            Btn(c, TestUi, "cropcircles.test.clear", 454, top + 18, 130, 28, h, "REMOVE TEST PLANTS", "0.45 0.14 0.18 1", 9);
 
             CuiHelper.AddUi(player, c);
             openTest.Add(player.userID);
