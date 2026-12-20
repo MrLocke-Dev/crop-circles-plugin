@@ -1195,6 +1195,14 @@ namespace Oxide.Plugins
             Img(c, FrameUi, "close.png", 962, 24, 46, 46, PanelH);
             Btn(c, FrameUi, "cropcircles.ui.close", 962, 24, 46, 46, PanelH);
 
+            // footer: Discord invite in a read-only box (CUI can't open links, so players select and copy it)
+            if (!string.IsNullOrEmpty(config.Discord))
+            {
+                Txt(c, FrameUi, "Discord", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 36, 552, 60, 34, PanelH);
+                Img(c, FrameUi, "field.png", 96, 552, 240, 34, PanelH);
+                ReadOnlyField(c, config.Discord, 96, 552, 240, 34);
+            }
+
             CuiHelper.AddUi(player, c);
             DrawNavAndContent(player, tab);
         }
