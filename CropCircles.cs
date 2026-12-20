@@ -1201,6 +1201,9 @@ namespace Oxide.Plugins
                 Txt(c, FrameUi, "Discord", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 36, 552, 60, 34, PanelH);
                 Img(c, FrameUi, "field.png", 96, 552, 240, 34, PanelH);
                 ReadOnlyField(c, config.Discord, 96, 552, 240, 34);
+                Img(c, FrameUi, "buy.png", 344, 553, 72, 32, PanelH);
+                Txt(c, FrameUi, "COPY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 344, 553, 72, 32, PanelH);
+                Btn(c, FrameUi, "cropcircles.ui.discord", 344, 553, 72, 32, PanelH);
             }
 
             CuiHelper.AddUi(player, c);
@@ -1430,6 +1433,17 @@ namespace Oxide.Plugins
             if (!openTab.TryGetValue(player.userID, out current)) { OpenWelcome(player, tab); return; }
             openTab[player.userID] = tab;
             DrawNavAndContent(player, tab);
+        }
+
+        // Rust gives servers no way to write to a player's clipboard, so COPY puts the invite where it can be copied:
+        // in chat, and as a plain line in the F1 console.
+        [ConsoleCommand("cropcircles.ui.discord")]
+        private void CmdDiscord(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || string.IsNullOrEmpty(config.Discord)) return;
+            player.ChatMessage($"Discord: <color=#9BE33A>{config.Discord}</color>  (click the box in the panel and press Ctrl+C to copy)");
+            player.ConsoleMessage(config.Discord);
         }
 
         [ConsoleCommand("cropcircles.ui.close")]
