@@ -60,6 +60,7 @@ namespace Oxide.Plugins
         // plant net id -> bud bush, and the reverse set for fast hook checks
         private readonly Dictionary<ulong, GrowableEntity> buds = new Dictionary<ulong, GrowableEntity>();
         private readonly Dictionary<ulong, GrowableEntity> topBuds = new Dictionary<ulong, GrowableEntity>();
+        private readonly Dictionary<ulong, GrowableEntity> dryOverlays = new Dictionary<ulong, GrowableEntity>();
         private readonly Dictionary<ulong, GrowableEntity> strainPlants = new Dictionary<ulong, GrowableEntity>();
         private Timer aimTimer;
         private const string AimUi = "CropCircles.Aim";
@@ -88,7 +89,7 @@ namespace Oxide.Plugins
             [JsonProperty("Bud colour (red, blue, green, yellow, white, black)")] public string BudColour;
             [JsonProperty("Clone image file")] public string Image;
             [JsonProperty("Clone item skin id (0 = none)")] public ulong SkinId;
-            [JsonProperty("Withered buds (Off, Main, Top, Both)")] public string Withered = "Off";
+            [JsonProperty("Dry-looking plant")] public bool DryPlant = false;
         }
 
         private class Configuration
@@ -276,9 +277,10 @@ namespace Oxide.Plugins
                 CuiHelper.DestroyUi(p, RootUi);
                 CuiHelper.DestroyUi(p, TestUi);
             }
-            foreach (var bush in buds.Values.Concat(topBuds.Values).ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
+            foreach (var bush in buds.Values.Concat(topBuds.Values).Concat(dryOverlays.Values).ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
             buds.Clear();
             topBuds.Clear();
+            dryOverlays.Clear();
             aimTimer?.Destroy();
             foreach (var p in BasePlayer.activePlayerList) DestroyAimLabel(p, true);
             budIds.Clear();
@@ -517,7 +519,7 @@ namespace Oxide.Plugins
             return config.BudsEnabled && config.BudStages.Any(s => string.Equals(s, plant.State.ToString(), StringComparison.OrdinalIgnoreCase));
         }
 
-        private int BushCount => buds.Count + topBuds.Count;
+        private int BushCount => buds.Count + topBuds.Count + dryOverlays.Count;
 
         private void UpdateBuds(GrowableEntity plant)
         {
@@ -527,20 +529,25 @@ namespace Oxide.Plugins
             if (!data.PlantStrains.TryGetValue(id, out key)) return;
             var strain = StrainByKey(key);
 
+            // Dry look: a decorative hemp frozen at Dying, tucked inside the real plant (which keeps growing normally).
+            if (strain != null && strain.DryPlant && hempPrefab != null && plant.State != PlantProperties.State.Seed)
+                EnsureBush(dryOverlays, id, plant, hempPrefab, new[] { 0f, 0f, 0f }, false, PlantProperties.State.Dying, 37f, strain);
+            else KillBush(dryOverlays, id);
+
             var full = strain != null && ShouldShowBuds(plant);
             var topOnly = strain != null && !full && config.BudsEnabled && config.TopBudEnabled && config.TopOnlyStages != null
                           && config.TopOnlyStages.Any(x => string.Equals(x, plant.State.ToString(), StringComparison.OrdinalIgnoreCase));
             if (!full && !topOnly)
             {
-                RemoveBuds(id);
+                KillBush(buds, id);
+                KillBush(topBuds, id);
                 return;
             }
 
             string prefab;
             if (!berryPrefabs.TryGetValue(strain.BudColour.ToLowerInvariant(), out prefab)) return;
 
-            var wither = (strain.Withered ?? "Off").ToLowerInvariant();
-            var mainStage = wither == "main" || wither == "both" ? PlantProperties.State.Dying : PlantProperties.State.Ripe;
+            var mainStage = PlantProperties.State.Ripe;
             if (full) EnsureBush(buds, id, plant, prefab, config.BudOffset, config.BudFlip, mainStage, config.BudYaw, strain);
             else KillBush(buds, id);
 
@@ -550,7 +557,6 @@ namespace Oxide.Plugins
                 var stageName = topOnly ? config.MatureTopStage : config.TopBudStage;
                 PlantProperties.State topStage;
                 if (!Enum.TryParse(stageName, true, out topStage)) topStage = PlantProperties.State.Fruiting;
-                if (wither == "top" || wither == "both") topStage = PlantProperties.State.Dying;
                 var topOffset = config.TopFollowsMain
                     ? new[] { config.BudOffset[0] + src[0], src[1], config.BudOffset[2] + src[2] }
                     : src;
@@ -612,11 +618,12 @@ namespace Oxide.Plugins
         {
             KillBush(buds, plantId);
             KillBush(topBuds, plantId);
+            KillBush(dryOverlays, plantId);
         }
 
         private void RebuildAllBuds()
         {
-            foreach (var id in buds.Keys.Concat(topBuds.Keys).Distinct().ToList()) RemoveBuds(id);
+            foreach (var id in buds.Keys.Concat(topBuds.Keys).Concat(dryOverlays.Keys).Distinct().ToList()) RemoveBuds(id);
             var alive = new HashSet<ulong>();
             foreach (var plant in BaseNetworkable.serverEntities.OfType<GrowableEntity>().ToList())
             {
@@ -665,6 +672,7 @@ namespace Oxide.Plugins
             {
                 foreach (var pair in buds.Where(p => p.Value == entity).ToList()) buds.Remove(pair.Key);
                 foreach (var pair in topBuds.Where(p => p.Value == entity).ToList()) topBuds.Remove(pair.Key);
+                foreach (var pair in dryOverlays.Where(p => p.Value == entity).ToList()) dryOverlays.Remove(pair.Key);
                 return;
             }
             testPlants.Remove(id);
@@ -1390,7 +1398,7 @@ namespace Oxide.Plugins
                          $"Main bud X/Y/Z {F(config.BudOffset[0])} / {F(config.BudOffset[1])} / {F(config.BudOffset[2])} m · turn {F(config.BudYaw)}°{(config.BudFlip ? " · flipped" : "")}";
             Txt(c, TestUi, status, 11, FontRegular, TextAnchor.UpperLeft, ColSoft, 16, 40, w - 32, 32, h);
 
-            Txt(c, TestUi, "GIVE CLONES · WITHERED LOOK PER STRAIN · SPAWN A PLANT WHERE YOU'RE LOOKING AT A STAGE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, 76, w - 32, 16, h);
+            Txt(c, TestUi, "GIVE CLONES · DRY-LOOKING PLANT PER STRAIN · SPAWN A PLANT WHERE YOU'RE LOOKING AT A STAGE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, 76, w - 32, 16, h);
             for (var i = 0; i < config.Strains.Count && i < 8; i++)
             {
                 var s = config.Strains[i];
@@ -1400,8 +1408,7 @@ namespace Oxide.Plugins
                 c.Add(new CuiPanel { Image = { Color = HexToCui(sw ?? "#FFFFFF") }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"16 {F(h - y - 22)}", OffsetMax = $"28 {F(h - y - 10)}" } }, TestUi);
                 Txt(c, TestUi, s.Name, 11, FontBold, TextAnchor.MiddleLeft, ColText, 34, y, 100, 32, h);
                 Btn(c, TestUi, "cropcircles.test.give " + s.Key, 136, y + 2, 56, 28, h, $"GIVE {config.PackSize}", "0.61 0.89 0.23 1", 9, ColOnGreen);
-                var wm = (s.Withered ?? "Off").ToUpperInvariant();
-                Btn(c, TestUi, "cropcircles.test.wither " + s.Key, 196, y + 2, 66, 28, h, wm == "OFF" ? "FRESH" : "DRY " + wm, wm == "OFF" ? g : "0.42 0.3 0.16 1", 9);
+                Btn(c, TestUi, "cropcircles.test.wither " + s.Key, 196, y + 2, 66, 28, h, s.DryPlant ? "DRY PLANT" : "FRESH", s.DryPlant ? "0.42 0.3 0.16 1" : g, 9);
                 for (var k = 0; k < TestStages.Length; k++)
                     Btn(c, TestUi, $"cropcircles.test.spawn {s.Key} {TestStages[k]}", 266 + k * 54, y + 2, 52, 28, h, TestStages[k].ToString().ToUpperInvariant(), g, 9);
             }
@@ -1716,16 +1723,13 @@ namespace Oxide.Plugins
             DrawTest(player);
         }
 
-        private static readonly string[] WitherModes = { "Off", "Main", "Top", "Both" };
-
         [ConsoleCommand("cropcircles.test.wither")]
         private void CmdTestWither(ConsoleSystem.Arg arg)
         {
             var player = AdminFrom(arg);
             var strain = StrainByKey(arg.GetString(0));
             if (player == null || strain == null) return;
-            var i = Array.FindIndex(WitherModes, m => string.Equals(m, strain.Withered, StringComparison.OrdinalIgnoreCase));
-            strain.Withered = WitherModes[(i + 1) % WitherModes.Length];
+            strain.DryPlant = !strain.DryPlant;
             SaveConfig();
             RebuildAllBuds();
             DrawTest(player);
