@@ -1195,9 +1195,6 @@ namespace Oxide.Plugins
             Img(c, FrameUi, "close.png", 962, 24, 46, 46, PanelH);
             Btn(c, FrameUi, "cropcircles.ui.close", 962, 24, 46, 46, PanelH);
 
-            // footer
-            Txt(c, FrameUi, $"Next wipe  <color=#F3EFFA><b>{NextWipeShort()}</b></color>", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 36, 552, 400, 34, PanelH);
-
             CuiHelper.AddUi(player, c);
             DrawNavAndContent(player, tab);
         }
