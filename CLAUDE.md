@@ -20,3 +20,14 @@ https://claude.ai/artifact/Ldnq6CEkVtHtiPyTmxai3J) and this plugin must match at
 
 After every change to `CropCircles.cs`, send the user the updated file straight away so they can drop it on
 their server. Do this every time, without being asked.
+
+## No see-through surfaces
+
+Rust's UI mixes semi-transparent pictures in a different colour space from a web page, so a card that is white at
+4% opacity looks dark on the canvas but light grey in game. Every surface PNG (cards, tabs, chips, boxes) is baked
+solid: its colour is blended onto the panel background first (`gen/bake_opaque.py` does this). Only the rounded
+corners may be transparent. Text and icons keep their own colour.
+
+## No letter spacing on the canvas
+
+Rust's UI has no letter spacing, so the canvas never uses CSS `letter-spacing`.
