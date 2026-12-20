@@ -587,7 +587,8 @@ namespace Oxide.Plugins
                     }
                     var bytes = www.downloadHandler.data;
                     if (bytes == null || bytes.Length == 0) continue;
-                    iconCrc[job.Key] = FileStorage.server.Store(bytes, FileStorage.Type.png, CommunityEntity.ServerInstance.net.ID);
+                    var crc = StorePng(bytes);
+                    if (crc != 0) iconCrc[job.Key] = crc;
                 }
             }
             Puts($"Loaded {iconCrc.Count} clone inventory icons.");
@@ -605,6 +606,54 @@ namespace Oxide.Plugins
             {
                 item.itemImageId = crc;
                 item.MarkDirty();
+            }
+        }
+
+        // FileStorage.Store's arguments differ between Rust versions, so find the version this server has and fill
+        // in every argument it asks for (the PNG, its type, the owning entity, then defaults for anything newer).
+        private System.Reflection.MethodInfo storeMethod;
+        private bool storeReported;
+
+        private uint StorePng(byte[] bytes)
+        {
+            if (storeMethod == null)
+            {
+                foreach (var m in typeof(FileStorage).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                {
+                    if (m.Name != "Store") continue;
+                    var ps = m.GetParameters();
+                    if (ps.Length >= 3 && ps[0].ParameterType == typeof(byte[]) && ps[1].ParameterType == typeof(FileStorage.Type)) { storeMethod = m; break; }
+                }
+            }
+            if (storeMethod == null)
+            {
+                if (!storeReported)
+                {
+                    storeReported = true;
+                    var found = typeof(FileStorage).GetMethods().Where(m => m.Name == "Store").Select(m => m.ToString());
+                    PrintError("Couldn't find a usable FileStorage.Store. Found: " + string.Join(" | ", found));
+                }
+                return 0;
+            }
+            var pars = storeMethod.GetParameters();
+            var args = new object[pars.Length];
+            args[0] = bytes;
+            args[1] = FileStorage.Type.png;
+            for (var i = 2; i < pars.Length; i++)
+            {
+                var t = pars[i].ParameterType;
+                if (t == typeof(NetworkableId)) args[i] = CommunityEntity.ServerInstance.net.ID;
+                else if (pars[i].HasDefaultValue) args[i] = pars[i].DefaultValue;
+                else args[i] = t.IsValueType ? Activator.CreateInstance(t) : null;
+            }
+            try
+            {
+                return Convert.ToUInt32(storeMethod.Invoke(FileStorage.server, args));
+            }
+            catch (Exception ex)
+            {
+                if (!storeReported) { storeReported = true; PrintError($"Storing an icon failed ({storeMethod}): {ex.InnerException?.Message ?? ex.Message}"); }
+                return 0;
             }
         }
 
