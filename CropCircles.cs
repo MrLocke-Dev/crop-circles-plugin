@@ -114,7 +114,7 @@ namespace Oxide.Plugins
 
         private class Configuration
         {
-            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 6)
+            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 7)
             [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
             [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
             [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
@@ -202,16 +202,16 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
             public List<Strain> Strains = new List<Strain>
             {
-                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "clone_og_kush.png" },
-                new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 100, BudColour = "blue", Image = "clone_blue_dream.png" },
-                new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 100, BudColour = "black", Image = "clone_purple_haze.png" },
-                new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 100, BudColour = "red", Image = "clone_northern_lights.png" },
-                new Strain { Key = "sd", Name = "Sour Diesel", Type = "Sativa", Genes = "GGYYYY", Description = "Big yields, quick turnaround.", Price = 100, BudColour = "yellow", Image = "clone_sour_diesel.png" },
-                new Strain { Key = "ww", Name = "White Widow", Type = "Hybrid", Genes = "GYYYYH", Description = "Max yield with a hardy gene.", Price = 100, BudColour = "white", Image = "clone_white_widow.png" }
+                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "strain_og_kush.png" },
+                new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 100, BudColour = "blue", Image = "strain_blue_dream.png" },
+                new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 100, BudColour = "black", Image = "strain_purple_haze.png" },
+                new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 100, BudColour = "red", Image = "strain_northern_lights.png" },
+                new Strain { Key = "sd", Name = "Sour Diesel", Type = "Sativa", Genes = "GGYYYY", Description = "Big yields, quick turnaround.", Price = 100, BudColour = "yellow", Image = "strain_sour_diesel.png" },
+                new Strain { Key = "ww", Name = "White Widow", Type = "Hybrid", Genes = "GYYYYH", Description = "Max yield with a hardy gene.", Price = 100, BudColour = "white", Image = "strain_white_widow.png" }
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 6 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 7 };
 
         protected override void LoadConfig()
         {
@@ -266,6 +266,12 @@ namespace Oxide.Plugins
                     config.FruitingTop = new StageTop { Show = true, Offset = (float[])config.TopBudOffset.Clone(), Turn = config.TopBudYaw, Size = config.TopBudStage, Flip = config.TopBudFlip };
                 }
                 if (config.ConfigVersion < 5) config.ConfigVersion = 5;
+                if (config.ConfigVersion < 7)
+                {
+                    // Version 7: strain pictures are now photos of the real in-game plants.
+                    foreach (var st in config.Strains)
+                        if (!string.IsNullOrEmpty(st.Image) && st.Image.StartsWith("clone_")) st.Image = "strain_" + st.Image.Substring("clone_".Length);
+                }
                 if (config.ConfigVersion < 6)
                 {
                     // Version 6: the label controls were removed from the test bench, so put the label back on Rust's title bar.
@@ -275,6 +281,11 @@ namespace Oxide.Plugins
                     config.AimSolid = true;
                     config.ConfigVersion = 6;
                     Puts("Config updated to version 6: strain name label reset over Rust's plant panel title.");
+                }
+                if (config.ConfigVersion < 7)
+                {
+                    config.ConfigVersion = 7;
+                    Puts("Config updated to version 7: strain pictures now use photos of the real plants.");
                 }
                 if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
                 foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };

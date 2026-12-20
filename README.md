@@ -77,6 +77,20 @@ Out of the box the main buds are flipped upside down at 0.85 m (0.05 m to the si
 
 Each strain can have a **dry-looking plant** (`Dry-looking plant` per strain, or the **FRESH / DRY PLANT** button on the test bench). Rust can't recolour the real plant, so the plugin tucks a decorative hemp frozen at the Dying stage inside it; the real plant keeps growing and harvesting normally, with dried brown leaves mixed through it. Rust only has one full-size Dying model, so the dry plant is sunk into the soil by a different amount at each stage to match the real plant's size. Tune it on the test bench's **DRY PLANT** page: pick a stage, use **SPAWN TEST PLANT AT THIS STAGE**, then move it **UP / DOWN / LEFT / RIGHT / FORWARD / BACK**, **TURN** it, or **HIDE** it at that stage. Change any of it from `/cctest`; it saves to the config.
 
+## Strain pictures
+
+The shop cards and the strain name bar use photos of the real in-game plants (`images/strain_*.png`).
+
+### Inventory icons (needs one manual step)
+
+Rust only shows a custom picture on an inventory item through a **Steam Workshop skin**, and a server can't create those. Uploading needs your Steam account, so you have to do this part yourself:
+
+1. Upload each picture in `workshop/` (512×512, one per strain) to the Rust Steam Workshop as a skin.
+2. Copy each Workshop item ID.
+3. Paste it into that strain's `Clone item skin id` in `CropCircles.json`, then reload.
+
+From then on, every clone pack the shop or `/cctest` gives out shows that strain's photo. Test one first: Rust only shows Workshop skins on some items, and I haven't confirmed that hemp clones are one of them.
+
 ## Look-at strain name
 
 When a player's crosshair is on a strain plant (or its buds), a small label appears just above the crosshair with a dot in the strain's colour and its name and genes. It uses normal UI, so it needs no special flags. Rust's own plant panel (the one that says **Hemp**) is drawn by the game and can't be renamed by a server. To cover that word with the strain name, change `Look-at label position from screen centre` and `Look-at label size` in the config (the defaults are measured to sit over the title at 1920×1080). The same label shows when your crosshair lands on a bud bush, so it also covers the berry panel's title, and the bud bushes carry the strain's genes so that panel's genes are right too. By default it sits exactly over the title bar of Rust's plant panel (measured at 1920×1080) with a solid background, so the panel reads e.g. **● BLUE DREAM** instead of HEMP or BLACK BERRY. Turn it off or change the wording with `Show strain name in the UI when looking at a strain plant` and `Look-at label text`.
