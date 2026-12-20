@@ -660,52 +660,70 @@ namespace Oxide.Plugins
             item.MarkDirty();
         }
 
-        // FileStorage.Store's arguments differ between Rust versions, so find the version this server has and fill
-        // in every argument it asks for (the PNG, its type, the owning entity, then defaults for anything newer).
-        private System.Reflection.MethodInfo storeMethod;
+        // Storing a picture so the game can fetch it. When the game shows a stored PNG it asks for slot
+        // (entity, part = the picture's CRC), so the picture is filed under its own CRC (Rust's StoreByCrc), plus a
+        // copy in part 0 for older lookups. Arguments are filled by type, because their order differs between Rust
+        // versions (this server: Store(NetworkableId, UInt64 part, Type, Byte[])).
         private bool storeReported;
 
         private uint StorePng(byte[] bytes)
         {
-            if (storeMethod == null)
+            var methods = typeof(FileStorage).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            Func<string, System.Reflection.MethodInfo> find = name => methods.FirstOrDefault(m => m.Name == name
+                && m.GetParameters().Any(p => p.ParameterType == typeof(byte[])) && m.GetParameters().Any(p => p.ParameterType == typeof(FileStorage.Type)));
+            var byCrc = find("StoreByCrc");
+            var store = find("Store");
+            try
             {
-                foreach (var m in typeof(FileStorage).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                uint crc = 0;
+                if (byCrc != null) crc = Convert.ToUInt32(byCrc.Invoke(FileStorage.server, StoreArgs(byCrc, bytes, 0UL)));
+                if (store != null)
                 {
-                    if (m.Name != "Store") continue;
-                    var ps = m.GetParameters();
-                    if (ps.Any(p => p.ParameterType == typeof(byte[])) && ps.Any(p => p.ParameterType == typeof(FileStorage.Type))) { storeMethod = m; break; }
+                    if (crc == 0) crc = Convert.ToUInt32(store.Invoke(FileStorage.server, StoreArgs(store, bytes, Crc32(bytes))));
+                    store.Invoke(FileStorage.server, StoreArgs(store, bytes, 0UL));   // second copy in part 0
                 }
-            }
-            if (storeMethod == null)
-            {
-                if (!storeReported)
+                if (crc == 0 && !storeReported)
                 {
                     storeReported = true;
-                    var found = typeof(FileStorage).GetMethods().Where(m => m.Name == "Store").Select(m => m.ToString());
-                    PrintError("Couldn't find a usable FileStorage.Store. Found: " + string.Join(" | ", found));
+                    PrintError("Couldn't store icons. FileStorage has: " + string.Join(" | ", methods.Where(m => m.Name.StartsWith("Store")).Select(m => m.ToString())));
                 }
+                return crc;
+            }
+            catch (Exception ex)
+            {
+                if (!storeReported) { storeReported = true; PrintError($"Storing an icon failed: {ex.InnerException?.Message ?? ex.Message}"); }
                 return 0;
             }
-            var pars = storeMethod.GetParameters();
+        }
+
+        private static object[] StoreArgs(System.Reflection.MethodInfo m, byte[] bytes, ulong part)
+        {
+            var pars = m.GetParameters();
             var args = new object[pars.Length];
-            for (var i = 0; i < pars.Length; i++)   // fill each argument by its type, whatever order this version uses
+            for (var i = 0; i < pars.Length; i++)
             {
                 var t = pars[i].ParameterType;
                 if (t == typeof(byte[])) args[i] = bytes;
                 else if (t == typeof(FileStorage.Type)) args[i] = FileStorage.Type.png;
                 else if (t == typeof(NetworkableId)) args[i] = CommunityEntity.ServerInstance.net.ID;
+                else if (t == typeof(ulong)) args[i] = part;
+                else if (t == typeof(uint)) args[i] = (uint)part;
                 else if (pars[i].HasDefaultValue) args[i] = pars[i].DefaultValue;
                 else args[i] = t.IsValueType ? Activator.CreateInstance(t) : null;
             }
-            try
+            return args;
+        }
+
+        // Standard CRC-32 (the picture ID this Rust version gives a PNG), used only if there's no StoreByCrc.
+        private static uint Crc32(byte[] data)
+        {
+            uint crc = 0xFFFFFFFF;
+            foreach (var b in data)
             {
-                return Convert.ToUInt32(storeMethod.Invoke(FileStorage.server, args));
+                crc ^= b;
+                for (var k = 0; k < 8; k++) crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
             }
-            catch (Exception ex)
-            {
-                if (!storeReported) { storeReported = true; PrintError($"Storing an icon failed ({storeMethod}): {ex.InnerException?.Message ?? ex.Message}"); }
-                return 0;
-            }
+            return ~crc;
         }
 
         private CuiRawImageComponent Raw(string file, string color = "1 1 1 1")
