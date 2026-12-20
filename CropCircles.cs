@@ -377,13 +377,11 @@ namespace Oxide.Plugins
 
         private void Unload()
         {
-            foreach (var t in measuring.Values) t?.Destroy();
             foreach (var p in BasePlayer.activePlayerList)
             {
                 CuiHelper.DestroyUi(p, RootUi);
                 CuiHelper.DestroyUi(p, TestUi);
                 CuiHelper.DestroyUi(p, PreloadUi);
-                CuiHelper.DestroyUi(p, MeasureUi);
                 CuiHelper.DestroyUi(p, PreloadIconsUi);
             }
             foreach (var bush in buds.Values.Concat(topBuds.Values).Concat(dryOverlays.Values).ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
@@ -1102,30 +1100,43 @@ namespace Oxide.Plugins
                 }
             }
             // Fallback when plant colliders don't register: a slim post that hugs the visible plant.
-            // The soil the plant sits in doesn't count as "in the way": Rust's own panel stays open with the crosshair on it.
-            var p = PlantInView(player, showing);
-            if (p == null) return null;
-            if ((p.transform.position - player.eyes.position).magnitude <= blockedAt + 0.3f) return p;
-            if (blockedAt < float.MaxValue && Vector3.Distance(blockedPoint, p.transform.position) <= 0.7f) return p;
-            return null;
+            // Like Rust's own prompt: the plant counts only if the crosshair line reaches it before the soil, planter
+            // or anything else solid. Otherwise Rust shows PICKUP / OPEN and keeps its plant panel shut.
+            float at;
+            var p = PlantInView(player, showing, out at);
+            if (p == null || at > blockedAt + 0.03f) return null;
+            return p;
         }
 
         // Finds the strain plant the player is looking at without physics: plant colliders are unreliable for raycasts,
         // so treat each plant as a short vertical post (base to 1.25 m) and pick the nearest one the view line passes close to.
-        // How tall the plant really is at each stage, so the view line passing over a small seedling doesn't count.
+        // The plant's real size at each stage (height of the leaves, how far they spread from the stem), so the label
+        // only shows with the crosshair actually on the plant, as Rust's own prompt does.
         private static float PlantHeight(GrowableEntity plant)
         {
             switch (plant.State)
             {
-                case PlantProperties.State.Seed: return 0.3f;
-                case PlantProperties.State.Seedling: return 0.45f;
-                case PlantProperties.State.Sapling: return 0.75f;
-                default: return 1.25f;
+                case PlantProperties.State.Seed: return 0.18f;
+                case PlantProperties.State.Seedling: return 0.3f;
+                case PlantProperties.State.Sapling: return 0.6f;
+                default: return 1.2f;
             }
         }
 
-        private GrowableEntity PlantInView(BasePlayer player, ulong showing = 0)
+        private static float PlantSpread(GrowableEntity plant)
         {
+            switch (plant.State)
+            {
+                case PlantProperties.State.Seed: return 0.16f;
+                case PlantProperties.State.Seedling: return 0.2f;
+                case PlantProperties.State.Sapling: return 0.3f;
+                default: return 0.45f;
+            }
+        }
+
+        private GrowableEntity PlantInView(BasePlayer player, ulong showing, out float at)
+        {
+            at = float.MaxValue;
             var origin = player.eyes.position;
             var dir = player.eyes.HeadForward().normalized;
             var maxDist = config.AimRange + 1f;
@@ -1162,14 +1173,12 @@ namespace Oxide.Plugins
                 if (t < 0.2f || t > config.AimRange) continue;
                 var gap = Vector3.Distance(origin + dir * t, a + seg * u);
                 // a little more slack for the plant already labelled, so the label doesn't flicker at the edge
-                // Rust opens its plant panel well to the side of a plant, so be as forgiving, and pick the plant
-                // nearest the crosshair (not the nearest to the player) so neighbours in a planter don't mix up.
-                var slack = Mathf.Max(0.4f, t * 0.17f);
-                if (plant.net != null && plant.net.ID.Value == showing) slack += 0.12f;
-                var score = gap - (plant.net != null && plant.net.ID.Value == showing ? 0.08f : 0f);
-                if (gap > slack || score >= bestGap) continue;
-                bestGap = score;
+                // On the plant = within its leaf spread. A little extra for the plant already labelled, so it doesn't flicker.
+                var slack = PlantSpread(plant) + (plant.net != null && plant.net.ID.Value == showing ? 0.04f : 0f);
+                if (gap > slack || gap >= bestGap) continue;
+                bestGap = gap;
                 best = plant;
+                at = t;
             }
             return best;
         }
@@ -1826,85 +1835,6 @@ namespace Oxide.Plugins
         // /ccicontest [strain]: gives one strain clone and 5 sticks carrying the same picture, then reports what the
         // server set. If the sticks show it but the clone doesn't, Rust ignores pictures on clones; if neither does,
         // the picture isn't reaching the game.
-        // ---- Panel measuring (admin) ----
-        // Rust's plant panel opens in the player's own game and the server is never told. To copy it exactly, an admin
-        // aims around plants holding R whenever Rust's panel is showing; every 0.1 s this records where the aim is
-        // relative to each nearby plant's own hit shape. The log shows exactly where the panel turns on and off.
-        private readonly Dictionary<ulong, Timer> measuring = new Dictionary<ulong, Timer>();
-        private const string MeasureUi = "CropCircles.Measure";
-
-        [ChatCommand("ccmeasure")]
-        private void ChatMeasure(BasePlayer player, string command, string[] args)
-        {
-            if (!IsAdmin(player)) return;
-            Timer t;
-            if (measuring.TryGetValue(player.userID, out t))
-            {
-                t?.Destroy(); measuring.Remove(player.userID);
-                CuiHelper.DestroyUi(player, MeasureUi);
-                player.ChatMessage("Measuring stopped. Send me today's cropcircles_panel file from oxide/logs/CropCircles (on Carbon: carbon/logs).");
-                return;
-            }
-            var logged = new HashSet<ulong>();
-            LogToFile("panel", $"--- start {DateTime.Now:HH:mm:ss} --- columns: time | plant | stage | held R | eye-to-plant m | aim gap to hit shape m | aim gap to stem m | ray hits plant | aim height above plant base m", this);
-            var held = false;
-            measuring[player.userID] = timer.Every(0.1f, () =>
-            {
-                if (player == null || !player.IsConnected) return;
-                var now = player.serverInput.IsDown(BUTTON.RELOAD);
-                if (now != held)
-                {
-                    held = now;
-                    CuiHelper.DestroyUi(player, MeasureUi);
-                    var c = new CuiElementContainer();
-                    c.Add(new CuiLabel
-                    {
-                        Text = { Text = held ? "MEASURING · PANEL ON" : "MEASURING · hold R while Rust's plant panel shows", FontSize = 13, Align = TextAnchor.MiddleCenter, Color = held ? "0.55 0.85 0.3 1" : "1 1 1 0.8" },
-                        RectTransform = { AnchorMin = "0.5 1", AnchorMax = "0.5 1", OffsetMin = "-260 -120", OffsetMax = "260 -96" }
-                    }, "Overlay", MeasureUi);
-                    CuiHelper.AddUi(player, c);
-                }
-                var origin = player.eyes.position;
-                var dir = player.eyes.HeadForward().normalized;
-                var near = new List<GrowableEntity>();
-                Vis.Entities(origin, 6f, near);
-                var directHits = new HashSet<GrowableEntity>();
-                foreach (var hit in Physics.RaycastAll(new Ray(origin, dir), 6f, ~0, QueryTriggerInteraction.Collide))
-                {
-                    var g = hit.GetEntity() as GrowableEntity;
-                    if (g != null) directHits.Add(g);
-                }
-                foreach (var plant in near)
-                {
-                    if (plant?.net == null || budIds.Contains(plant.net.ID.Value)) continue;
-                    var cols = plant.GetComponentsInChildren<Collider>(true);
-                    if (logged.Add(plant.net.ID.Value))
-                        foreach (var col in cols)
-                            LogToFile("panel", $"  shape of plant {plant.net.ID.Value} ({plant.State}): {col.GetType().Name} '{col.name}' trigger={col.isTrigger} enabled={col.enabled} layer={LayerMask.LayerToName(col.gameObject.layer)} centre-offset={(col.bounds.center - plant.transform.position).ToString("F2")} size={col.bounds.size.ToString("F2")}", this);
-                    var basePos = plant.transform.position;
-                    var dist = Vector3.Distance(origin, basePos);
-                    if (dist > 5f) continue;
-                    // smallest gap between the aim line and the plant's hit shapes, and its stem (base to 1.25 m)
-                    float shapeGap = float.MaxValue, stemGap = float.MaxValue, aimHeight = 0f;
-                    for (var d = 0.2f; d <= 5f; d += 0.02f)
-                    {
-                        var p = origin + dir * d;
-                        foreach (var col in cols)
-                        {
-                            if (col == null || !col.enabled) continue;
-                            try { var gap = Vector3.Distance(p, col.ClosestPoint(p)); if (gap < shapeGap) shapeGap = gap; } catch { }
-                        }
-                        var onStem = basePos + Vector3.up * Mathf.Clamp(p.y - basePos.y, 0f, 1.25f);
-                        var sg = Vector3.Distance(p, onStem);
-                        if (sg < stemGap) { stemGap = sg; aimHeight = p.y - basePos.y; }
-                    }
-                    if (stemGap > 1.2f && !held) continue; // nowhere near this plant
-                    LogToFile("panel", $"{DateTime.Now:HH:mm:ss.f} | {plant.net.ID.Value} | {plant.State} | {(held ? "ON " : "off")} | {dist:F2} | {(shapeGap == float.MaxValue ? "none" : shapeGap.ToString("F3"))} | {stemGap:F3} | {(directHits.Contains(plant) ? "yes" : "no")} | {aimHeight:F2}", this);
-                }
-            });
-            player.ChatMessage("Measuring started. Hold R whenever Rust's plant panel is showing, let go when it closes. Sweep slowly on and off a few plants at different distances and stages, then type /ccmeasure again.");
-        }
-
         [ChatCommand("ccicontest")]
         private void CmdIconTest(BasePlayer player, string command, string[] args)
         {
