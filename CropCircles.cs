@@ -1198,12 +1198,12 @@ namespace Oxide.Plugins
             // footer: Discord invite in a read-only box (CUI can't open links, so players select and copy it)
             if (!string.IsNullOrEmpty(config.Discord))
             {
-                Txt(c, FrameUi, "Discord", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 36, 552, 60, 34, PanelH);
-                Img(c, FrameUi, "field.png", 96, 552, 240, 34, PanelH);
-                ReadOnlyField(c, config.Discord, 96, 552, 240, 34);
-                Img(c, FrameUi, "buy.png", 344, 553, 72, 32, PanelH);
-                Txt(c, FrameUi, "COPY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 344, 553, 72, 32, PanelH);
-                Btn(c, FrameUi, "cropcircles.ui.discord", 344, 553, 72, 32, PanelH);
+                Txt(c, FrameUi, "Discord", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 318, 552, 56, 34, PanelH);
+                Img(c, FrameUi, "field.png", 386, 552, 240, 34, PanelH);
+                ReadOnlyField(c, config.Discord, 386, 552, 240, 34);
+                Img(c, FrameUi, "buy.png", 638, 553, 84, 32, PanelH);
+                Txt(c, FrameUi, "COPY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 638, 553, 84, 32, PanelH);
+                Btn(c, FrameUi, "cropcircles.ui.discord", 638, 553, 84, 32, PanelH);
             }
 
             CuiHelper.AddUi(player, c);
@@ -1218,7 +1218,7 @@ namespace Oxide.Plugins
                 Components =
                 {
                     new CuiInputFieldComponent { Text = text, ReadOnly = true, FontSize = 12, Font = FontMono, Align = TextAnchor.MiddleLeft, Color = ColText, CharsLimit = 120 },
-                    Rect(x + 12, y, w - 18, h, PanelH)
+                    Rect(x + 16, y, w - 32, h, PanelH)
                 }
             });
         }
