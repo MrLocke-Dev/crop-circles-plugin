@@ -137,12 +137,12 @@ namespace Oxide.Plugins
             [JsonProperty("Top bud extra turn (degrees, added to the main bud turn)")] public float TopBudYaw = 45f;
             [JsonProperty("Top bud follows the main bud sideways position")] public bool TopFollowsMain = true;
             [JsonProperty("Show strain name in the UI when looking at a strain plant")] public bool AimLabel = true;
-            [JsonProperty("Look-at label range (metres)")] public float AimRange = 4f;
-            [JsonProperty("Look-at label text ({name} {genes} {stage})")] public string AimFormat = "{name}  ·  {genes}";
-            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 0f, 91f };
-            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label size (width, height)")] public float[] AimSize = { 280f, 42f };
-            [JsonProperty("Look-at label solid background (to cover the word Hemp)")] public bool AimSolid = false;
-            [JsonProperty("Look-at label solid background colour")] public string AimSolidColour = "0.11 0.11 0.11 1";
+            [JsonProperty("Look-at label range (metres)")] public float AimRange = 3f;
+            [JsonProperty("Look-at label text ({NAME} = capitals, {name}, {genes}, {stage})")] public string AimFormat = "{NAME}";
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 200f, 147f };
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label size (width, height)")] public float[] AimSize = { 247f, 39f };
+            [JsonProperty("Look-at label solid background (to cover the word Hemp)")] public bool AimSolid = true;
+            [JsonProperty("Look-at label solid background colour")] public string AimSolidColour = "0.205 0.205 0.2 1";
             [JsonProperty("Maximum bud bushes on the server")] public int MaxBuds = 600;
             [JsonProperty("Match planted clones by genes when the item is gone")] public bool MatchByGenes = true;
             [JsonProperty("Harvest smoke puff enabled")] public bool HarvestPuff = true;
@@ -179,6 +179,17 @@ namespace Oxide.Plugins
                     Puts($"Image base URL was still the placeholder; set it to {config.ImageBaseUrl}");
                 }
                 else if (!config.ImageBaseUrl.EndsWith("/")) config.ImageBaseUrl += "/";
+                if (config.AimPos != null && config.AimSize != null && Mathf.Approximately(config.AimPos[0], 0f) && Mathf.Approximately(config.AimPos[1], 91f)
+                    && Mathf.Approximately(config.AimSize[0], 280f) && !config.AimSolid)
+                {
+                    config.AimPos = new[] { 200f, 147f };
+                    config.AimSize = new[] { 247f, 39f };
+                    config.AimSolid = true;
+                    config.AimSolidColour = "0.205 0.205 0.2 1";
+                    config.AimFormat = "{NAME}";
+                    config.AimRange = 3f;
+                    Puts("Moved the strain name label over Rust's plant panel title.");
+                }
                 // Older versions appended default lists on every load; collapse any duplicates.
                 var before = config.Strains.Count + config.Rules.Count + config.Commands.Count + config.BudStages.Count;
                 config.Strains = config.Strains.Where(x => x != null && !string.IsNullOrEmpty(x.Key)).GroupBy(x => x.Key).Select(grp => grp.First()).ToList();
@@ -651,7 +662,7 @@ namespace Oxide.Plugins
             string hex;
             if (!BudSwatch.TryGetValue(strain.BudColour.ToLowerInvariant(), out hex)) hex = "#FFFFFF";
             if (strain.BudColour.Equals("black", StringComparison.OrdinalIgnoreCase)) hex = "#8A5FB5";
-            var text = config.AimFormat.Replace("{name}", strain.Name).Replace("{genes}", strain.Genes).Replace("{stage}", plant.State.ToString());
+            var text = config.AimFormat.Replace("{NAME}", strain.Name.ToUpperInvariant()).Replace("{name}", strain.Name).Replace("{genes}", strain.Genes).Replace("{stage}", plant.State.ToString());
 
             float w = config.AimSize[0], h = config.AimSize[1], x = config.AimPos[0], y = config.AimPos[1];
             var c = new CuiElementContainer();
@@ -661,13 +672,14 @@ namespace Oxide.Plugins
                 RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(x - w / 2)} {F(y - h / 2)}", OffsetMax = $"{F(x + w / 2)} {F(y + h / 2)}" }
             }, "Overlay", AimUi);
             if (!config.AimSolid) Img(c, AimUi, "balance.png", 0, 0, w, h, h);
-            var dot = Mathf.Min(28f, h);
+            var dot = Mathf.Min(30f, h);
             c.Add(new CuiElement
             {
                 Parent = AimUi, Name = CuiHelper.GetGuid(),
-                Components = { new CuiTextComponent { Text = "●", FontSize = (int)Mathf.Clamp(h * 0.48f, 10f, 22f), Font = FontBold, Align = TextAnchor.MiddleCenter, Color = HexToCui(hex) }, Rect(8, 0, dot, h, h) }
+                Components = { new CuiTextComponent { Text = "●", FontSize = (int)Mathf.Clamp(h * 0.55f, 10f, 24f), Font = FontBold, Align = TextAnchor.MiddleCenter, Color = HexToCui(hex) }, Rect(6, 0, dot, h, h) }
             });
-            Txt(c, AimUi, text, (int)Mathf.Clamp(h * 0.36f, 10f, 18f), FontBold, TextAnchor.MiddleLeft, ColText, 10 + dot, 0, w - dot - 14, h, h);
+            var textX = Mathf.Max(12f + dot, 48f);
+            Txt(c, AimUi, text, (int)Mathf.Clamp(h * 0.3f, 9f, 16f), FontBold, TextAnchor.MiddleLeft, ColText, textX, 0, w - textX - 6, h, h);
             CuiHelper.AddUi(player, c);
         }
 
