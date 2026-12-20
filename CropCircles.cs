@@ -92,7 +92,7 @@ namespace Oxide.Plugins
 
         private class Configuration
         {
-            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 3)
+            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 4)
             [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
             [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
             [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
@@ -133,6 +133,7 @@ namespace Oxide.Plugins
             [JsonProperty("Flip buds upside down")] public bool BudFlip = true;
             [JsonProperty("Bud rotation (degrees, relative to the plant)")] public float BudYaw = 90f;
             [JsonProperty("Top bud enabled")] public bool TopBudEnabled = true;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Stages that show only the top bud")] public List<string> TopOnlyStages = new List<string> { "Mature" };
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Top bud offset from plant base (x, y, z)")] public float[] TopBudOffset = { 0.05f, 1.1f, -0.05f };
             [JsonProperty("Top bud growth stage (younger = smaller: Sapling, Mature, Fruiting, Ripe)")] public string TopBudStage = "Sapling";
             [JsonProperty("Top bud flip upside down")] public bool TopBudFlip = true;
@@ -168,7 +169,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 3 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 4 };
 
         protected override void LoadConfig()
         {
@@ -196,6 +197,10 @@ namespace Oxide.Plugins
                     config.ConfigVersion = 2;
                     Puts("Config updated to version 2: moved the strain name label over Rust's plant panel title.");
                 }
+                if (config.ConfigVersion < 4)
+                {
+                    if (config.TopOnlyStages == null || config.TopOnlyStages.Count == 0) config.TopOnlyStages = new List<string> { "Mature" };
+                }
                 if (config.ConfigVersion < 3)
                 {
                     // Version 3: label colours matched to Rust's own plant panel title bar.
@@ -207,12 +212,14 @@ namespace Oxide.Plugins
                     config.ConfigVersion = 3;
                     Puts("Config updated to version 3: strain name label now matches Rust's panel style.");
                 }
+                if (config.ConfigVersion < 4) config.ConfigVersion = 4;
                 // Older versions appended default lists on every load; collapse any duplicates.
                 var before = config.Strains.Count + config.Rules.Count + config.Commands.Count + config.BudStages.Count;
                 config.Strains = config.Strains.Where(x => x != null && !string.IsNullOrEmpty(x.Key)).GroupBy(x => x.Key).Select(grp => grp.First()).ToList();
                 config.Rules = config.Rules.Distinct().ToList();
                 config.Commands = config.Commands.Distinct().ToList();
                 config.BudStages = config.BudStages.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (config.TopOnlyStages != null) config.TopOnlyStages = config.TopOnlyStages.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 var after = config.Strains.Count + config.Rules.Count + config.Commands.Count + config.BudStages.Count;
                 if (after < before) Puts($"Removed {before - after} duplicated entries from the config.");
             }
@@ -515,7 +522,10 @@ namespace Oxide.Plugins
             if (!data.PlantStrains.TryGetValue(id, out key)) return;
             var strain = StrainByKey(key);
 
-            if (strain == null || !ShouldShowBuds(plant))
+            var full = strain != null && ShouldShowBuds(plant);
+            var topOnly = strain != null && !full && config.BudsEnabled && config.TopBudEnabled && config.TopOnlyStages != null
+                          && config.TopOnlyStages.Any(x => string.Equals(x, plant.State.ToString(), StringComparison.OrdinalIgnoreCase));
+            if (!full && !topOnly)
             {
                 RemoveBuds(id);
                 return;
@@ -524,7 +534,8 @@ namespace Oxide.Plugins
             string prefab;
             if (!berryPrefabs.TryGetValue(strain.BudColour.ToLowerInvariant(), out prefab)) return;
 
-            EnsureBush(buds, id, plant, prefab, config.BudOffset, config.BudFlip, PlantProperties.State.Ripe, config.BudYaw, strain);
+            if (full) EnsureBush(buds, id, plant, prefab, config.BudOffset, config.BudFlip, PlantProperties.State.Ripe, config.BudYaw, strain);
+            else KillBush(buds, id);
 
             if (config.TopBudEnabled)
             {
@@ -1417,6 +1428,8 @@ namespace Oxide.Plugins
             Txt(c, TestUi, "TEST PLANTS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
             Btn(c, TestUi, "cropcircles.test.buds stages", 16, top + 18, 130, 28, h, config.BudStages.Contains("Fruiting") ? "BUDS AT RIPE ONLY" : "BUDS FRUITING + RIPE", g, 9);
             Btn(c, TestUi, "cropcircles.test.freeze", 150, top + 18, 110, 28, h, config.FreezeTestPlants ? "LET THEM GROW" : "FREEZE STAGES", g, 9);
+            var matureTop = config.TopOnlyStages != null && config.TopOnlyStages.Contains("Mature");
+            Btn(c, TestUi, "cropcircles.test.top mature", 264, top + 18, 150, 28, h, matureTop ? "MATURE: TOP BUD ON" : "MATURE: TOP BUD OFF", purple, 9);
             Btn(c, TestUi, "cropcircles.test.clear", 454, top + 18, 130, 28, h, "REMOVE TEST PLANTS", "0.45 0.14 0.18 1", 9);
 
             Txt(c, TestUi, $"NAME LABEL (look at a plant) · pos {F(config.AimPos[0])}, {F(config.AimPos[1])} · size {F(config.AimSize[0])}×{F(config.AimSize[1])}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top + 50, w - 32, 16, h);
@@ -1601,6 +1614,10 @@ namespace Oxide.Plugins
                 case "back": config.TopBudOffset[2] -= 0.05f; break;
                 case "turn": config.TopBudYaw = (config.TopBudYaw + 45f) % 360f; break;
                 case "follow": config.TopFollowsMain = !config.TopFollowsMain; break;
+                case "mature":
+                    if (config.TopOnlyStages == null) config.TopOnlyStages = new List<string>();
+                    if (config.TopOnlyStages.Contains("Mature")) config.TopOnlyStages.Remove("Mature"); else config.TopOnlyStages.Add("Mature");
+                    break;
                 case "centre": config.TopBudOffset[0] = 0f; config.TopBudOffset[2] = 0f; config.TopBudYaw = 0f; break;
                 case "stage":
                     var i = Array.FindIndex(TopStages, x => string.Equals(x, config.TopBudStage, StringComparison.OrdinalIgnoreCase));

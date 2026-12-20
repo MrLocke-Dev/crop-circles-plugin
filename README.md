@@ -73,7 +73,7 @@ The **BUD PREFAB** column shows `ok` or `MISSING` for each strain's colour.
 
 ## Bud defaults
 
-Out of the box the main buds are flipped upside down at 0.85 m (0.05 m to the side, turned 90°), and the smaller top bud is a flipped Sapling-stage bush at 1.1 m (fine-tuned +0.05 / −0.05 m and +45°). Buds show at Fruiting and Ripe. Change any of it from `/cctest`; it saves to the config.
+Out of the box the main buds are flipped upside down at 0.85 m (0.05 m to the side, turned 90°), and the smaller top bud is a flipped Sapling-stage bush at 1.1 m (fine-tuned +0.05 / −0.05 m and +45°). Buds show at Fruiting and Ripe, and at Mature the plant shows just the smaller top bud (**MATURE: TOP BUD** on the test bench). Change any of it from `/cctest`; it saves to the config.
 
 ## Look-at strain name
 
