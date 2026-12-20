@@ -124,6 +124,7 @@ namespace Oxide.Plugins
             [JsonProperty("Show buds at these stages")] public List<string> BudStages = new List<string> { "Ripe" };
             [JsonProperty("Bud offset from plant base (x, y, z)")] public float[] BudOffset = { 0f, 0.25f, 0f };
             [JsonProperty("Flip buds upside down")] public bool BudFlip = false;
+            [JsonProperty("Bud rotation (degrees, relative to the plant)")] public float BudYaw = 0f;
             [JsonProperty("Maximum bud bushes on the server")] public int MaxBuds = 600;
             [JsonProperty("Match planted clones by genes when the item is gone")] public bool MatchByGenes = true;
             [JsonProperty("Harvest smoke puff enabled")] public bool HarvestPuff = true;
@@ -461,7 +462,7 @@ namespace Oxide.Plugins
             bush.enableSaving = false;
             bush.SetParent(plant, false, false);
             bush.transform.localPosition = new Vector3(config.BudOffset[0], config.BudOffset[1], config.BudOffset[2]);
-            bush.transform.localRotation = Quaternion.Euler(config.BudFlip ? 180f : 0f, UnityEngine.Random.Range(0f, 360f), 0f);
+            bush.transform.localRotation = Quaternion.Euler(config.BudFlip ? 180f : 0f, config.BudYaw, 0f);
             bush.Spawn();
 
             budIds.Add(bush.net.ID.Value);
@@ -1042,12 +1043,12 @@ namespace Oxide.Plugins
         private void DrawTest(BasePlayer player)
         {
             CuiHelper.DestroyUi(player, TestUi);
-            const float w = 940f, h = 600f;
+            const float w = 940f, h = 660f;
             var c = new CuiElementContainer();
             c.Add(new CuiPanel
             {
                 Image = { Color = "0.07 0.06 0.09 0.97" },
-                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-470 -300", OffsetMax = "470 300" },
+                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-470 -330", OffsetMax = "470 330" },
                 CursorEnabled = true
             }, "Overlay", TestUi);
 
@@ -1056,7 +1057,7 @@ namespace Oxide.Plugins
 
             var status = $"Hemp prefab: {(hempPrefab != null ? "<color=#9BE33A>found</color>" : "<color=#FF8A8A>MISSING</color>")}   ·   " +
                          $"Buds: {(config.BudsEnabled ? "<color=#9BE33A>ON</color>" : "<color=#FF8A8A>OFF</color>")} at {string.Join(", ", config.BudStages.ToArray())}   ·   " +
-                         $"Bud offset Y: {F(config.BudOffset[1])} m{(config.BudFlip ? " (flipped)" : "")}   ·   Live bud bushes: {buds.Count}/{config.MaxBuds}   ·   Test plants frozen: {(config.FreezeTestPlants ? "yes" : "no")}";
+                         $"Bud offset X/Y/Z: {F(config.BudOffset[0])} / {F(config.BudOffset[1])} / {F(config.BudOffset[2])} m, turn {F(config.BudYaw)}°{(config.BudFlip ? ", flipped" : "")}   ·   Live bud bushes: {buds.Count}/{config.MaxBuds}   ·   Test plants frozen: {(config.FreezeTestPlants ? "yes" : "no")}";
             Txt(c, TestUi, status, 12, FontRegular, TextAnchor.MiddleLeft, ColSoft, 20, 50, 900, 20, h);
 
             Txt(c, TestUi, "STRAIN", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 44, 80, 150, 18, h);
@@ -1100,6 +1101,14 @@ namespace Oxide.Plugins
             Btn(c, TestUi, "cropcircles.test.buds stages", 586, 554, 112, 32, h, config.BudStages.Contains("Fruiting") ? "RIPE ONLY" : "FRUITING + RIPE", g, 10);
             Btn(c, TestUi, "cropcircles.test.freeze", 702, 554, 96, 32, h, config.FreezeTestPlants ? "UNFREEZE" : "FREEZE", g, 10);
             Btn(c, TestUi, "cropcircles.test.clear", 802, 554, 118, 32, h, "CLEAR TESTS", "0.45 0.14 0.18 1", 10);
+
+            Txt(c, TestUi, "BUD POSITION · SIDEWAYS AND TURN (RELATIVE TO THE PLANT)", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 20, 596, 500, 18, h);
+            Btn(c, TestUi, "cropcircles.test.buds left", 20, 616, 90, 32, h, "LEFT 5cm", g, 10);
+            Btn(c, TestUi, "cropcircles.test.buds right", 114, 616, 90, 32, h, "RIGHT 5cm", g, 10);
+            Btn(c, TestUi, "cropcircles.test.buds fwd", 208, 616, 100, 32, h, "FORWARD 5cm", g, 10);
+            Btn(c, TestUi, "cropcircles.test.buds back", 312, 616, 90, 32, h, "BACK 5cm", g, 10);
+            Btn(c, TestUi, "cropcircles.test.buds turn", 406, 616, 100, 32, h, "TURN 45°", g, 10);
+            Btn(c, TestUi, "cropcircles.test.buds centre", 510, 616, 130, 32, h, "RESET SIDEWAYS", g, 10);
 
             CuiHelper.AddUi(player, c);
             openTest.Add(player.userID);
@@ -1229,6 +1238,12 @@ namespace Oxide.Plugins
                 case "up": config.BudOffset[1] += 0.05f; break;
                 case "down": config.BudOffset[1] -= 0.05f; break;
                 case "up25": config.BudOffset[1] += 0.25f; break;
+                case "left": config.BudOffset[0] -= 0.05f; break;
+                case "right": config.BudOffset[0] += 0.05f; break;
+                case "fwd": config.BudOffset[2] += 0.05f; break;
+                case "back": config.BudOffset[2] -= 0.05f; break;
+                case "turn": config.BudYaw = (config.BudYaw + 45f) % 360f; break;
+                case "centre": config.BudOffset[0] = 0f; config.BudOffset[2] = 0f; config.BudYaw = 0f; break;
                 case "down25": config.BudOffset[1] -= 0.25f; break;
                 case "flip":
                     config.BudFlip = !config.BudFlip;
