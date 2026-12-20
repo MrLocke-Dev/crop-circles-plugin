@@ -95,7 +95,9 @@ namespace Oxide.Plugins
             [JsonProperty("Bud colour (red, blue, green, yellow, white, black)")] public string BudColour;
             [JsonProperty("Clone image file")] public string Image;
             [JsonProperty("Inventory icon file (PNG in the image folder, blank = Rust's own)")] public string Icon;
+            // Old configs had a Workshop skin id here; it's no longer used and is dropped on the next save.
             [JsonProperty("Clone item skin id (Workshop; 0 = none, then the inventory icon file is used)")] public ulong SkinId;
+            public bool ShouldSerializeSkinId() => false;
             [JsonProperty("Dry-looking plant")] public bool DryPlant = false;
         }
 
@@ -212,7 +214,7 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
             public List<Strain> Strains = new List<Strain>
             {
-                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "strain_og_kush.png", Icon = "icon_og_kush.png", SkinId = 3859965923UL },
+                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "strain_og_kush.png", Icon = "icon_og_kush.png" },
                 new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 100, BudColour = "blue", Image = "strain_blue_dream.png", Icon = "icon_blue_dream.png" },
                 new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 100, BudColour = "black", Image = "strain_purple_haze.png", Icon = "icon_purple_haze.png" },
                 new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 100, BudColour = "red", Image = "strain_northern_lights.png", Icon = "icon_northern_lights.png" },
@@ -306,10 +308,8 @@ namespace Oxide.Plugins
                 }
                 if (config.ConfigVersion < 9)
                 {
-                    var og = config.Strains.FirstOrDefault(st => st != null && st.Key == "og");
-                    if (og != null && (og.SkinId == 0 || og.SkinId == 3859841123UL)) og.SkinId = 3859965923UL;
                     config.ConfigVersion = 9;
-                    Puts("Config updated to version 9: OG Kush clones use Workshop skin 3859965923.");
+                    Puts("Config updated to version 9: Workshop skins removed; every clone uses the plugin's own icons.");
                 }
                 // Fill in inventory icons that ship with the plugin, for strains that don't have one yet.
                 var defaultStrains = new Configuration().Strains;
@@ -607,10 +607,9 @@ namespace Oxide.Plugins
         // ("OG Kush Clone"), plain clones cut from ordinary hemp get the Home Grown icon.
         private void OnItemAddedToContainer(ItemContainer container, Item item)
         {
-            if (item?.info == null || iconCrc.Count == 0 || item.info.shortname != "clone.hemp" || item.skin != 0 || GetItemIcon(item) != 0) return;
+            if (item?.info == null || iconCrc.Count == 0 || item.info.shortname != "clone.hemp" || GetItemIcon(item) != 0) return;
             uint crc = 0;
             var strain = string.IsNullOrEmpty(item.name) ? null : config.Strains.FirstOrDefault(s => s != null && item.name == s.Name + " Clone");
-            if (strain != null && strain.SkinId != 0) return;   // that strain uses its Workshop skin
             if (strain != null ? iconCrc.TryGetValue(strain.Key, out crc) : (string.IsNullOrEmpty(item.name) && iconCrc.TryGetValue("home", out crc)))
                 SetItemIcon(item, crc);
         }
@@ -663,6 +662,7 @@ namespace Oxide.Plugins
         {
             var m = IconMember();
             if (m == null || item == null) return;
+            item.skin = 0;   // an old Workshop skin would hide the picture
             if (m is System.Reflection.FieldInfo) ((System.Reflection.FieldInfo)m).SetValue(item, crc);
             else ((System.Reflection.PropertyInfo)m).SetValue(item, crc, null);
             item.MarkDirty();
@@ -755,8 +755,8 @@ namespace Oxide.Plugins
         private Item CreateCloneItem(Strain strain, int amount)
         {
             uint icon = 0;
-            var hasIcon = strain.SkinId == 0 && iconCrc.TryGetValue(strain.Key, out icon);
-            var item = ItemManager.CreateByName("clone.hemp", amount, strain.SkinId);
+            var hasIcon = iconCrc.TryGetValue(strain.Key, out icon);
+            var item = ItemManager.CreateByName("clone.hemp", amount);
             if (item == null) return null;
             if (hasIcon) SetItemIcon(item, icon);
             item.name = strain.Name + " Clone";

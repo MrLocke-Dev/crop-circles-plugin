@@ -87,15 +87,11 @@ Each strain can have a **dry-looking plant** (`Dry-looking plant` per strain, or
 
 The shop cards and the strain name bar use illustrations of each strain's plant (in-game leaf colours, berry buds in the strain's colour; more Y genes = more berries) (`images/strain_*.png`).
 
-### Inventory icons (needs one manual step)
+### Inventory icons
 
-Rust only shows a custom picture on an inventory item through a **Steam Workshop skin**, and a server can't create those. Uploading needs your Steam account, so you have to do this part yourself:
-
-1. Upload each picture in `workshop/` (512×512, transparent background, one per strain) to the Rust Steam Workshop as a skin.
-2. Copy each Workshop item ID.
-3. Paste it into that strain's `Clone item skin id` in `CropCircles.json`, then reload.
-
-From then on, every clone pack the shop or `/cctest` gives out shows that strain's photo. Test one first: Rust only shows Workshop skins on some items, and I haven't confirmed that hemp clones are one of them.
+Clone items show their strain's picture in the inventory with no Workshop or Steam step: see
+"Clone inventory icons" below. The source art for those icons is in `workshop/` (512×512); the plugin uses the
+256×256 copies `images/icon_*.png`.
 
 ## Look-at strain name
 
@@ -104,7 +100,6 @@ When a player's crosshair is on a strain plant (or its buds), a small label appe
 ## 4. Things to fill in
 
 - `Harvest puff effect prefab`: the default is a small dust puff (`survey_explosion`). Try other effect paths with **PLAY HARVEST PUFF** until you find a small smoke you like. Rust can't recolour effects, so the puff looks the same for every strain.
-- Strain `Clone item skin id`: optional. A Workshop skin ID gives the clone item a strain-coloured icon in the inventory.
 
 ## 5. If it doesn't load
 
@@ -140,7 +135,7 @@ the config under "Name for ordinary hemp plants" / "Picture for ordinary hemp pl
   again. If a Rust or Oxide/Carbon version ever stops tabs from switching, set
   "Switch tabs by showing/hiding (no redraw)" to false to go back to redrawing each tab.
 
-## Clone inventory icons (no Workshop needed)
+## Clone inventory icons
 
 Rust lets a server put its own picture on any item (`item.itemImageId`, a PNG stored in the server's FileStorage).
 When the plugin loads it downloads its icon PNGs (`images/icon_*.png`, 256×256) and puts them on every strain clone
