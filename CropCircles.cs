@@ -88,6 +88,7 @@ namespace Oxide.Plugins
             [JsonProperty("Bud colour (red, blue, green, yellow, white, black)")] public string BudColour;
             [JsonProperty("Clone image file")] public string Image;
             [JsonProperty("Clone item skin id (0 = none)")] public ulong SkinId;
+            [JsonProperty("Withered buds (Off, Main, Top, Both)")] public string Withered = "Off";
         }
 
         private class Configuration
@@ -138,8 +139,6 @@ namespace Oxide.Plugins
             [JsonProperty("Mature top bud extra turn (degrees)")] public float MatureTopYaw = 45f;
             [JsonProperty("Mature top bud growth stage")] public string MatureTopStage = "Sapling";
             [JsonProperty("Mature top bud flip upside down")] public bool MatureTopFlip = true;
-            [JsonProperty("Dying look: % of plants whose main bud is withered")] public int DyingMainPercent = 25;
-            [JsonProperty("Dying look: % of plants whose top bud is withered")] public int DyingTopPercent = 25;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Top bud offset from plant base (x, y, z)")] public float[] TopBudOffset = { 0.05f, 1.1f, -0.05f };
             [JsonProperty("Top bud growth stage (younger = smaller: Sapling, Mature, Fruiting, Ripe)")] public string TopBudStage = "Sapling";
             [JsonProperty("Top bud flip upside down")] public bool TopBudFlip = true;
@@ -520,19 +519,6 @@ namespace Oxide.Plugins
 
         private int BushCount => buds.Count + topBuds.Count;
 
-        // Same answer for the same plant every time (and after restarts), so a plant keeps its look.
-        private static bool Picked(ulong plantId, int salt, int percent)
-        {
-            if (percent <= 0) return false;
-            if (percent >= 100) return true;
-            unchecked
-            {
-                var x = plantId * 2654435761UL + (ulong)salt * 40503UL;
-                x ^= x >> 33; x *= 0xff51afd7ed558ccdUL; x ^= x >> 33;
-                return (int)(x % 100UL) < percent;
-            }
-        }
-
         private void UpdateBuds(GrowableEntity plant)
         {
             if (plant == null || plant.net == null) return;
@@ -553,7 +539,8 @@ namespace Oxide.Plugins
             string prefab;
             if (!berryPrefabs.TryGetValue(strain.BudColour.ToLowerInvariant(), out prefab)) return;
 
-            var mainStage = Picked(id, 1, config.DyingMainPercent) ? PlantProperties.State.Dying : PlantProperties.State.Ripe;
+            var wither = (strain.Withered ?? "Off").ToLowerInvariant();
+            var mainStage = wither == "main" || wither == "both" ? PlantProperties.State.Dying : PlantProperties.State.Ripe;
             if (full) EnsureBush(buds, id, plant, prefab, config.BudOffset, config.BudFlip, mainStage, config.BudYaw, strain);
             else KillBush(buds, id);
 
@@ -563,7 +550,7 @@ namespace Oxide.Plugins
                 var stageName = topOnly ? config.MatureTopStage : config.TopBudStage;
                 PlantProperties.State topStage;
                 if (!Enum.TryParse(stageName, true, out topStage)) topStage = PlantProperties.State.Fruiting;
-                if (Picked(id, 2, config.DyingTopPercent)) topStage = PlantProperties.State.Dying;
+                if (wither == "top" || wither == "both") topStage = PlantProperties.State.Dying;
                 var topOffset = config.TopFollowsMain
                     ? new[] { config.BudOffset[0] + src[0], src[1], config.BudOffset[2] + src[2] }
                     : src;
@@ -1381,7 +1368,7 @@ namespace Oxide.Plugins
         {
             CuiHelper.DestroyUi(player, TestUi);
             // Rust scales CUI to a 1280x720 layout: keep this panel on the right half so the crosshair stays clear.
-            const float w = 600f, h = 702f;
+            const float w = 600f, h = 670f;
             const string g = "0.22 0.18 0.28 1";
             const string purple = "0.45 0.3 0.7 1";
             var c = new CuiElementContainer();
@@ -1403,7 +1390,7 @@ namespace Oxide.Plugins
                          $"Main bud X/Y/Z {F(config.BudOffset[0])} / {F(config.BudOffset[1])} / {F(config.BudOffset[2])} m · turn {F(config.BudYaw)}°{(config.BudFlip ? " · flipped" : "")}";
             Txt(c, TestUi, status, 11, FontRegular, TextAnchor.UpperLeft, ColSoft, 16, 40, w - 32, 32, h);
 
-            Txt(c, TestUi, "GIVE CLONES · OR SPAWN A PLANT WHERE YOU'RE LOOKING AT A STAGE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, 76, w - 32, 16, h);
+            Txt(c, TestUi, "GIVE CLONES · WITHERED LOOK PER STRAIN · SPAWN A PLANT WHERE YOU'RE LOOKING AT A STAGE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, 76, w - 32, 16, h);
             for (var i = 0; i < config.Strains.Count && i < 8; i++)
             {
                 var s = config.Strains[i];
@@ -1411,10 +1398,12 @@ namespace Oxide.Plugins
                 string sw;
                 BudSwatch.TryGetValue(s.BudColour.ToLowerInvariant(), out sw);
                 c.Add(new CuiPanel { Image = { Color = HexToCui(sw ?? "#FFFFFF") }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"16 {F(h - y - 22)}", OffsetMax = $"28 {F(h - y - 10)}" } }, TestUi);
-                Txt(c, TestUi, s.Name, 12, FontBold, TextAnchor.MiddleLeft, ColText, 34, y, 114, 32, h);
-                Btn(c, TestUi, "cropcircles.test.give " + s.Key, 150, y + 2, 62, 28, h, $"GIVE {config.PackSize}", "0.61 0.89 0.23 1", 10, ColOnGreen);
+                Txt(c, TestUi, s.Name, 11, FontBold, TextAnchor.MiddleLeft, ColText, 34, y, 100, 32, h);
+                Btn(c, TestUi, "cropcircles.test.give " + s.Key, 136, y + 2, 56, 28, h, $"GIVE {config.PackSize}", "0.61 0.89 0.23 1", 9, ColOnGreen);
+                var wm = (s.Withered ?? "Off").ToUpperInvariant();
+                Btn(c, TestUi, "cropcircles.test.wither " + s.Key, 196, y + 2, 66, 28, h, wm == "OFF" ? "FRESH" : "DRY " + wm, wm == "OFF" ? g : "0.42 0.3 0.16 1", 9);
                 for (var k = 0; k < TestStages.Length; k++)
-                    Btn(c, TestUi, $"cropcircles.test.spawn {s.Key} {TestStages[k]}", 218 + k * 62, y + 2, 59, 28, h, TestStages[k].ToString().ToUpperInvariant(), g, 9);
+                    Btn(c, TestUi, $"cropcircles.test.spawn {s.Key} {TestStages[k]}", 266 + k * 54, y + 2, 52, 28, h, TestStages[k].ToString().ToUpperInvariant(), g, 9);
             }
 
             var top = 96f + Math.Min(config.Strains.Count, 8) * 34f + 6f;
@@ -1467,10 +1456,7 @@ namespace Oxide.Plugins
             var matureTop = config.TopOnlyStages != null && config.TopOnlyStages.Contains("Mature");
             Btn(c, TestUi, "cropcircles.test.top mature", 264, top + 18, 150, 28, h, matureTop ? "MATURE: TOP BUD ON" : "MATURE: TOP BUD OFF", purple, 9);
             Btn(c, TestUi, "cropcircles.test.clear", 454, top + 18, 130, 28, h, "REMOVE TEST PLANTS", "0.45 0.14 0.18 1", 9);
-            Btn(c, TestUi, "cropcircles.test.dying main", 16, top + 50, 200, 28, h, $"WITHERED MAIN BUDS: {config.DyingMainPercent}%", purple, 9);
-            Btn(c, TestUi, "cropcircles.test.dying top", 220, top + 50, 200, 28, h, $"WITHERED TOP BUDS: {config.DyingTopPercent}%", purple, 9);
-
-            top += 86f;
+            top += 54f;
             Txt(c, TestUi, $"TOP BUD AT MATURE · height {F(config.MatureTopOffset[1])} m · extra X/Z {F(config.MatureTopOffset[0])}/{F(config.MatureTopOffset[2])} · turn +{F(config.MatureTopYaw)}° · {config.MatureTopStage}{(config.MatureTopFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
             Btn(c, TestUi, "cropcircles.test.mtop up", 16, top + 18, 60, 28, h, "UP 5cm", g, 9);
             Btn(c, TestUi, "cropcircles.test.mtop down", 80, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
@@ -1730,16 +1716,16 @@ namespace Oxide.Plugins
             DrawTest(player);
         }
 
-        private static readonly int[] DyingSteps = { 0, 10, 25, 50, 75, 100 };
+        private static readonly string[] WitherModes = { "Off", "Main", "Top", "Both" };
 
-        [ConsoleCommand("cropcircles.test.dying")]
-        private void CmdTestDying(ConsoleSystem.Arg arg)
+        [ConsoleCommand("cropcircles.test.wither")]
+        private void CmdTestWither(ConsoleSystem.Arg arg)
         {
             var player = AdminFrom(arg);
-            if (player == null) return;
-            Func<int, int> next = v => { var i = Array.IndexOf(DyingSteps, v); return DyingSteps[(i + 1) % DyingSteps.Length]; };
-            if (arg.GetString(0) == "main") config.DyingMainPercent = next(config.DyingMainPercent);
-            else config.DyingTopPercent = next(config.DyingTopPercent);
+            var strain = StrainByKey(arg.GetString(0));
+            if (player == null || strain == null) return;
+            var i = Array.FindIndex(WitherModes, m => string.Equals(m, strain.Withered, StringComparison.OrdinalIgnoreCase));
+            strain.Withered = WitherModes[(i + 1) % WitherModes.Length];
             SaveConfig();
             RebuildAllBuds();
             DrawTest(player);
