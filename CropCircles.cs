@@ -91,7 +91,7 @@ namespace Oxide.Plugins
 
         private class Configuration
         {
-            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run
+            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 3)
             [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
             [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
             [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
@@ -143,7 +143,9 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 200f, 147f };
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label size (width, height)")] public float[] AimSize = { 247f, 39f };
             [JsonProperty("Look-at label solid background (to cover the word Hemp)")] public bool AimSolid = true;
-            [JsonProperty("Look-at label solid background colour")] public string AimSolidColour = "0.205 0.205 0.2 1";
+            [JsonProperty("Look-at label solid background colour")] public string AimSolidColour = "0.176 0.161 0.141 1";
+            [JsonProperty("Look-at label icon cell colour")] public string AimCellColour = "0.231 0.216 0.204 1";
+            [JsonProperty("Look-at label text colour")] public string AimTextColour = "0.72 0.69 0.65 1";
             [JsonProperty("Maximum bud bushes on the server")] public int MaxBuds = 600;
             [JsonProperty("Match planted clones by genes when the item is gone")] public bool MatchByGenes = true;
             [JsonProperty("Harvest smoke puff enabled")] public bool HarvestPuff = true;
@@ -165,7 +167,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 2 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 3 };
 
         protected override void LoadConfig()
         {
@@ -192,6 +194,17 @@ namespace Oxide.Plugins
                     config.AimRange = fresh.AimRange;
                     config.ConfigVersion = 2;
                     Puts("Config updated to version 2: moved the strain name label over Rust's plant panel title.");
+                }
+                if (config.ConfigVersion < 3)
+                {
+                    // Version 3: label colours matched to Rust's own plant panel title bar.
+                    var fresh = new Configuration();
+                    config.AimSolidColour = fresh.AimSolidColour;
+                    config.AimCellColour = fresh.AimCellColour;
+                    config.AimTextColour = fresh.AimTextColour;
+                    config.AimSolid = true;
+                    config.ConfigVersion = 3;
+                    Puts("Config updated to version 3: strain name label now matches Rust's panel style.");
                 }
                 // Older versions appended default lists on every load; collapse any duplicates.
                 var before = config.Strains.Count + config.Rules.Count + config.Commands.Count + config.BudStages.Count;
@@ -717,14 +730,19 @@ namespace Oxide.Plugins
                 RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(x - w / 2)} {F(y - h / 2)}", OffsetMax = $"{F(x + w / 2)} {F(y + h / 2)}" }
             }, "Overall", AimUi);
             if (!config.AimSolid) Img(c, AimUi, "balance.png", 0, 0, w, h, h);
-            var dot = Mathf.Min(30f, h);
-            c.Add(new CuiElement
-            {
-                Parent = AimUi, Name = CuiHelper.GetGuid(),
-                Components = { new CuiTextComponent { Text = "●", FontSize = (int)Mathf.Clamp(h * 0.55f, 10f, 24f), Font = FontBold, Align = TextAnchor.MiddleCenter, Color = HexToCui(hex) }, Rect(6, 0, dot, h, h) }
-            });
-            var textX = Mathf.Max(12f + dot, 48f);
-            Txt(c, AimUi, text, (int)Mathf.Clamp(h * 0.3f, 9f, 16f), FontBold, TextAnchor.MiddleLeft, ColText, textX, 0, w - textX - 6, h, h);
+
+            // Icon cell, like Rust's own: a slightly lighter square on the left holding the strain's clone picture.
+            var cell = h * (40f / 39f);
+            if (config.AimSolid)
+                c.Add(new CuiPanel
+                {
+                    Image = { Color = config.AimCellColour },
+                    RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "0 0", OffsetMax = $"{F(cell)} {F(h)}" }
+                }, AimUi);
+            var pad = h * 0.12f;
+            Img(c, AimUi, strain.Image, pad, pad, cell - pad * 2, h - pad * 2, h);
+            var textX = cell + h * 0.22f;
+            Txt(c, AimUi, text, (int)Mathf.Clamp(h * 0.3f, 9f, 16f), FontBold, TextAnchor.MiddleLeft, config.AimTextColour, textX, 0, w - textX - 6, h, h);
             CuiHelper.AddUi(player, c);
         }
 
