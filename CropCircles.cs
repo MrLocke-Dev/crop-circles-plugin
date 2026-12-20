@@ -268,7 +268,7 @@ namespace Oxide.Plugins
                 if (config.ConfigVersion < 5) config.ConfigVersion = 5;
                 if (config.ConfigVersion < 7)
                 {
-                    // Version 7: strain pictures are now photos of the real in-game plants.
+                    // Version 7: new strain pictures (strain_*.png).
                     foreach (var st in config.Strains)
                         if (!string.IsNullOrEmpty(st.Image) && st.Image.StartsWith("clone_")) st.Image = "strain_" + st.Image.Substring("clone_".Length);
                 }
@@ -285,7 +285,7 @@ namespace Oxide.Plugins
                 if (config.ConfigVersion < 7)
                 {
                     config.ConfigVersion = 7;
-                    Puts("Config updated to version 7: strain pictures now use photos of the real plants.");
+                    Puts("Config updated to version 7: new strain pictures.");
                 }
                 if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
                 foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };

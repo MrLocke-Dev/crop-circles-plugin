@@ -79,13 +79,13 @@ Each strain can have a **dry-looking plant** (`Dry-looking plant` per strain, or
 
 ## Strain pictures
 
-The shop cards and the strain name bar use photos of the real in-game plants (`images/strain_*.png`).
+The shop cards and the strain name bar use illustrations of each strain's plant with its coloured buds (`images/strain_*.png`).
 
 ### Inventory icons (needs one manual step)
 
 Rust only shows a custom picture on an inventory item through a **Steam Workshop skin**, and a server can't create those. Uploading needs your Steam account, so you have to do this part yourself:
 
-1. Upload each picture in `workshop/` (512×512, one per strain) to the Rust Steam Workshop as a skin.
+1. Upload each picture in `workshop/` (512×512, transparent background, one per strain) to the Rust Steam Workshop as a skin.
 2. Copy each Workshop item ID.
 3. Paste it into that strain's `Clone item skin id` in `CropCircles.json`, then reload.
 
