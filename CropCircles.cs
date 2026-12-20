@@ -114,7 +114,7 @@ namespace Oxide.Plugins
 
         private class Configuration
         {
-            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 5)
+            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 6)
             [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
             [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
             [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
@@ -211,7 +211,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 5 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 6 };
 
         protected override void LoadConfig()
         {
@@ -266,6 +266,16 @@ namespace Oxide.Plugins
                     config.FruitingTop = new StageTop { Show = true, Offset = (float[])config.TopBudOffset.Clone(), Turn = config.TopBudYaw, Size = config.TopBudStage, Flip = config.TopBudFlip };
                 }
                 if (config.ConfigVersion < 5) config.ConfigVersion = 5;
+                if (config.ConfigVersion < 6)
+                {
+                    // Version 6: the label controls were removed from the test bench, so put the label back on Rust's title bar.
+                    var fresh = new Configuration();
+                    config.AimPos = fresh.AimPos;
+                    config.AimSize = fresh.AimSize;
+                    config.AimSolid = true;
+                    config.ConfigVersion = 6;
+                    Puts("Config updated to version 6: strain name label reset over Rust's plant panel title.");
+                }
                 if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
                 foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };
                 // Older versions appended default lists on every load; collapse any duplicates.
