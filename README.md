@@ -53,7 +53,6 @@ The bench sits on the right half of the screen so the plant under your crosshair
 | **BUDS OFF / ON** | Removes or brings back every bud bush instantly. |
 | **FLIP BUDS** | Turns the bud bush upside down so its berries hang down into the hemp from above. Moves it near the top of the plant to start. |
 | **UP / DOWN 5cm, UP / DOWN 25cm** | Moves the buds up or down inside the plant, live. Saved to the config. |
-| **LABELS ON / OFF, UP / DN** | Floating coloured dots above nearby strain plants, and their height. |
 | **TOP BUD row** | A second, smaller berry bush near the top of the plant. Rust can't shrink objects, so "smaller" means a younger growth stage: **SIZE: NEXT STAGE** cycles Sapling → Mature → Fruiting → Ripe. Also has its own height buttons, flip and on/off. It follows the main bud's sideways position and turn (**FOLLOW MAIN**), and its own **LEFT / RIGHT / FORWARD / BACK / TURN** buttons add a fine-tune on top; **RESET** clears that fine-tune. |
 | **LEFT / RIGHT / FORWARD / BACK 5cm, TURN 45°** | Nudges the buds sideways or turns them, relative to the plant, to centre them. **RESET SIDEWAYS** puts them back in the middle. |
 | **RESPAWN** | Rebuilds all buds, e.g. after changing a colour in the config. |
@@ -78,13 +77,7 @@ Out of the box the main buds are flipped upside down at 0.85 m (0.05 m to the si
 
 ## Look-at strain name
 
-When a player's crosshair is on a strain plant (or its buds), a small label appears just above the crosshair with a dot in the strain's colour and its name and genes. It uses normal UI, so it needs no special flags. Rust's own plant panel (the one that says **Hemp**) is drawn by the game and can't be renamed by a server. To cover that word with the strain name, open `/cctest`, look at a strain plant, use the **NAME LABEL** buttons to move and size the label over the word **Hemp**, then turn **SOLID** on so it hides the text underneath. Turn it off or change the wording with `Show strain name in the UI when looking at a strain plant` and `Look-at label text`.
-
-## Floating labels: read this
-
-Rust only draws floating world text (`ddraw.text`) for admins. To show labels to everyone, the plugin gives each non-admin player the admin flag for the instant the labels are sent, then removes it straight away. Real admins are never touched. This is a known plugin technique, but it does briefly flag players as admin, so if you ever see abuse or anti-cheat trouble, set `Floating strain labels enabled` to `false`.
-
-If the dots show up as `<color=…>` text, set `Floating label uses colour tags` to `false`.
+When a player's crosshair is on a strain plant (or its buds), a small label appears just above the crosshair with a dot in the strain's colour and its name and genes. It uses normal UI, so it needs no special flags. Rust's own plant panel (the one that says **Hemp**) is drawn by the game and can't be renamed by a server. To cover that word with the strain name, open `/cctest`, look at a strain plant, use the **NAME LABEL** buttons to move and size the label over the word **Hemp**, then turn **SOLID** on so it hides the text underneath. The same label shows when your crosshair lands on a bud bush, so it also covers the berry panel's title, and the bud bushes carry the strain's genes so that panel's genes are right too. Turn it off or change the wording with `Show strain name in the UI when looking at a strain plant` and `Look-at label text`.
 
 ## 4. Things to fill in
 
