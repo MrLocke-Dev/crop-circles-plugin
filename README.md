@@ -1,0 +1,89 @@
+# Crop Circles plugin: setup and testing
+
+The plugin covers:
+
+- **Welcome panel:** Home, Shop, Rules, Grow Guide, Wipe Info and Commands tabs.
+- **Clone shop:** six strains, each sold as a pack of 5, with repeat buying allowed.
+- **Coloured buds:** strain plants show berry buds in their colour when ripe.
+- **Harvest puff:** an optional puff effect when a strain plant is harvested.
+- **Admin test bench:** `/cctest`.
+
+Works on **Oxide/uMod** and **Carbon**.
+
+> **Status: written but not yet run on a server.** I couldn't compile it against Rust's own files, so expect to fix a small error or two the first time it loads. The most likely spots are listed under *If it doesn't load* below.
+
+---
+
+## 1. Install
+
+1. Images: nothing to do. The plugin loads them from this repo's `images/` folder by default (`https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/`). If you host them elsewhere, keep the file names and change `Image base URL`.
+2. Copy `CropCircles.cs` into `oxide/plugins/` (Oxide) or `carbon/plugins/` (Carbon).
+3. The plugin creates its config file on first load. Open it in `oxide/config/CropCircles.json` (or `carbon/configs/`) and set:
+   - `Discord invite`, `Store URL`, `Next wipe (UTC, ISO 8601)`, `Map label`, `Crop yield label`.
+   - `Shop currency`: `Scrap`, `Economics` or `ServerRewards`. The last two need that plugin installed.
+   - Each strain's `Price`.
+4. Reload: `oxide.reload CropCircles` (or `c.reload CropCircles`).
+5. Optional: install **ImageLibrary**. Images then load once and are cached; without it, each player's game downloads the images straight from your link.
+
+Give yourself test access: `oxide.grant user <yourname> cropcircles.admin`. Admins (`ownerid`) have it automatically.
+
+## 2. Check the console on load
+
+On load, the plugin prints the prefabs it found:
+
+```
+Hemp prefab: assets/prefabs/plants/hemp/...
+Bud prefab (red): assets/prefabs/plants/berry/...
+...
+```
+
+If any line says **No berry bush prefab found** or **Could not find the hemp plant prefab**, find the right path (search the server's prefab list for `berry` or `hemp`). Put it under `Berry bush prefab overrides` or `Hemp plant prefab override` in the config.
+
+## 3. Test bench: `/cctest`
+
+| Control | What it does |
+|---|---|
+| **GIVE 5** | Puts a pack of 5 clones of that strain in your inventory, free. Use this to test real planting in a planter. |
+| **SEEDLING … DYING** (per strain) | Spawns a plant of that strain where you're looking, at that stage. Buds appear when it's at a bud stage. |
+| **Plant you're looking at · set stage** | Changes the plant under your crosshair to that stage. |
+| **WHAT IS THIS?** | Says what your crosshair is on. If it says **BUD bush**, the aim test failed at that angle. |
+| **PLAY HARVEST PUFF** | Plays the harvest effect where you're looking, so you can try different effect paths. |
+| **TURN BUDS OFF/ON** | Removes or brings back every bud bush instantly. |
+| **BUDS UP / DOWN 5cm** | Moves the buds up or down inside the plant, live. Saved to the config. |
+| **RESPAWN BUDS** | Rebuilds all buds, e.g. after changing a colour in the config. |
+| **BUDS FROM FRUITING** | Switches between buds at Ripe only, and at Fruiting + Ripe. |
+| **FREEZE / UNFREEZE TESTS** | Frozen test plants stay at the stage you picked; unfrozen ones grow normally. |
+| **REMOVE ALL TEST PLANTS** | Clears every plant spawned from the bench. |
+
+The **BUD PREFAB** column shows `ok` or `MISSING` for each strain's colour.
+
+### Suggested test run (matches the Strain visuals board)
+
+1. Spawn each strain at **RIPE**. Check the colours, and use **BUDS UP / DOWN** until the berries sit in the colas.
+2. Walk around each plant using **WHAT IS THIS?**. The crosshair should land on the hemp, not the bush.
+3. Try to pick, take a cutting from and hit a bud bush. All three should do nothing.
+4. **GIVE 5**, plant them in a large planter, and use the stage buttons on the plants you're looking at. Harvest one to see the puff, and check the bush disappears.
+5. Restart the server. Buds should come back on the right plants.
+6. Spawn about 200 plants and watch server FPS. Lower `Maximum bud bushes on the server` if needed.
+
+## 4. Things to fill in
+
+- `Harvest puff effect prefab`: the default is a small dust puff (`survey_explosion`). Try other effect paths with **PLAY HARVEST PUFF** until you find a small smoke you like. Rust can't recolour effects, so the puff looks the same for every strain.
+- Strain `Clone item skin id`: optional. A Workshop skin ID gives the clone item a strain-coloured icon in the inventory.
+
+## 5. If it doesn't load
+
+The first load is the real compile check. The lines most likely to need a tweak after a Rust update:
+
+- **Gene code:** `GrowableGenes`, `GrowableGeneEncoding.EncodeGenesToInt / DecodeIntToGenes` and `GrowableGene.Set(...)`.
+- **`OnGrowableStateChange` hook:** this keeps bud bushes frozen. If it's named differently in your uMod or Carbon version, bushes may grow, wilt or drop berries.
+- **`CanTakeCutting`, `OnRemoveDying` hooks:** these block cloning and removing the bud bush.
+- **`CuiInputFieldComponent.ReadOnly`:** if it doesn't exist, delete `ReadOnly = true,`. Players can then type in the Discord box, but it won't do anything.
+
+Send me the console error and I'll fix it.
+
+## Commands
+
+Player: `/info` (toggle panel), `/shop`, `/rules`, `/grow`, `/wipe`
+Admin: `/cctest`
+Data: plant strains are kept in `oxide/data/CropCircles.json`. Purchases are logged to `oxide/logs/CropCircles/`.

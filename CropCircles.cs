@@ -1,0 +1,1207 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
+using Oxide.Core;
+using Oxide.Core.Plugins;
+using Oxide.Game.Rust.Cui;
+using UnityEngine;
+
+namespace Oxide.Plugins
+{
+    [Info("Crop Circles", "Crop Circles", "1.0.0")]
+    [Description("Crop Circles welcome panel, clone shop, coloured strain buds and an admin test bench.")]
+    public class CropCircles : RustPlugin
+    {
+        #region Fields
+
+        [PluginReference] private Plugin ImageLibrary, Economics, ServerRewards;
+
+        private const string PermAdmin = "cropcircles.admin";
+        private const string RootUi = "CropCircles.Welcome";
+        private const string FrameUi = "CropCircles.Welcome.Frame";
+        private const string NavUi = "CropCircles.Welcome.Nav";
+        private const string ContentUi = "CropCircles.Welcome.Content";
+        private const string BalanceUi = "CropCircles.Welcome.Balance";
+        private const string TestUi = "CropCircles.Test";
+
+        private const string FontBold = "robotocondensed-bold.ttf";
+        private const string FontRegular = "robotocondensed-regular.ttf";
+        private const string FontMono = "droidsansmono.ttf";
+        private const string FontMarker = "permanentmarker.ttf";
+
+        private const string ColText = "0.95 0.94 0.98 1";
+        private const string ColMuted = "0.66 0.62 0.72 1";
+        private const string ColSoft = "0.85 0.81 0.92 1";
+        private const string ColNeon = "0.61 0.89 0.23 1";
+        private const string ColGold = "0.96 0.77 0.26 1";
+        private const string ColBad = "1 0.54 0.54 1";
+        private const string ColOnGreen = "0.07 0.13 0.04 1";
+
+        private const float PanelW = 1040f, PanelH = 600f, ContentW = 784f, ContentH = 436f;
+
+        private static readonly string[] Tabs = { "home", "shop", "rules", "grow", "wipe", "cmds" };
+        private static readonly string[] TabLabels = { "HOME", "SHOP", "RULES", "GROW GUIDE", "WIPE INFO", "COMMANDS" };
+        private static readonly PlantProperties.State[] TestStages =
+        {
+            PlantProperties.State.Seedling, PlantProperties.State.Sapling, PlantProperties.State.Mature,
+            PlantProperties.State.Fruiting, PlantProperties.State.Ripe, PlantProperties.State.Dying
+        };
+
+        private Configuration config;
+        private StoredData data;
+
+        private string hempPrefab;
+        private readonly Dictionary<string, string> berryPrefabs = new Dictionary<string, string>();
+        private readonly Dictionary<string, int> encodedGenes = new Dictionary<string, int>();
+
+        // plant net id -> bud bush, and the reverse set for fast hook checks
+        private readonly Dictionary<ulong, GrowableEntity> buds = new Dictionary<ulong, GrowableEntity>();
+        private readonly HashSet<ulong> budIds = new HashSet<ulong>();
+        private readonly HashSet<ulong> testPlants = new HashSet<ulong>();
+        private readonly HashSet<ulong> shownThisSession = new HashSet<ulong>();
+        private readonly Dictionary<ulong, string> openTab = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, float> buyCooldown = new Dictionary<ulong, float>();
+        private bool bypassStateHook;
+
+        #endregion
+
+        #region Configuration
+
+        private class Strain
+        {
+            public string Key;
+            public string Name;
+            public string Type;
+            public string Genes;
+            public string Description;
+            public int Price;
+            [JsonProperty("Bud colour (red, blue, green, yellow, white, black)")] public string BudColour;
+            [JsonProperty("Clone image file")] public string Image;
+            [JsonProperty("Clone item skin id (0 = none)")] public ulong SkinId;
+        }
+
+        private class Configuration
+        {
+            [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
+            [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
+            [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
+
+            [JsonProperty("Gather rate label")] public string GatherRate = "5x";
+            [JsonProperty("Crop yield label")] public string CropYield = "[X]x";
+            [JsonProperty("Team limit label")] public string TeamLimit = "5";
+            [JsonProperty("Next wipe (UTC, ISO 8601)")] public string NextWipeUtc = "2027-01-07T19:00:00Z";
+            [JsonProperty("Map label")] public string MapLabel = "[MAP SIZE] · [SEED]";
+            [JsonProperty("Discord invite")] public string Discord = "discord.gg/[YOUR-INVITE]";
+            [JsonProperty("Store URL")] public string Store = "[YOUR-STORE-URL]";
+
+            [JsonProperty("Rules (title|description)")] public List<string> Rules = new List<string>
+            {
+                "No cheats, scripts or macros|Instant permanent ban — ESP, recoil scripts, exploit tools.",
+                "Team limit: 5|No alliances or swapping members to dodge the limit.",
+                "No hate speech or harassment|Banter is fine. Slurs and targeting players are not.",
+                "No bug exploiting|Found a way under the map? Report it on Discord for a reward.",
+                "Raiding grows is fair game|Crops, clones and planters can be stolen. Lock it down.",
+                "Admin decisions are final|Appeals go through Discord tickets, not global chat."
+            };
+
+            [JsonProperty("Commands (command|description)")] public List<string> Commands = new List<string>
+            {
+                "/info|Reopen this panel", "/shop|Open the clone shop", "/rules|Jump to the rules",
+                "/grow|Jump to the grow guide", "/wipe|Next wipe time in chat", "[/kit]|[Your kits plugin]",
+                "[/tpr]|[Your teleport plugin]", "[/home]|[Your homes plugin]"
+            };
+
+            [JsonProperty("Shop currency (Scrap, Economics, ServerRewards)")] public string Currency = "Scrap";
+            [JsonProperty("Scrap item shortname")] public string ScrapItem = "scrap";
+            [JsonProperty("Clones per purchase")] public int PackSize = 5;
+            [JsonProperty("Purchase cooldown (seconds)")] public float BuyCooldown = 1f;
+
+            [JsonProperty("Coloured buds enabled")] public bool BudsEnabled = true;
+            [JsonProperty("Show buds at these stages")] public List<string> BudStages = new List<string> { "Ripe" };
+            [JsonProperty("Bud offset from plant base (x, y, z)")] public float[] BudOffset = { 0f, 0.25f, 0f };
+            [JsonProperty("Maximum bud bushes on the server")] public int MaxBuds = 600;
+            [JsonProperty("Match planted clones by genes when the item is gone")] public bool MatchByGenes = true;
+            [JsonProperty("Harvest smoke puff enabled")] public bool HarvestPuff = true;
+            [JsonProperty("Harvest puff effect prefab")] public string HarvestPuffPrefab = "assets/bundled/prefabs/fx/survey_explosion.prefab";
+            [JsonProperty("Berry bush prefab overrides (colour -> prefab path)")] public Dictionary<string, string> BerryOverrides = new Dictionary<string, string>();
+            [JsonProperty("Hemp plant prefab override")] public string HempOverride = "";
+
+            [JsonProperty("Freeze test bench plants at their stage")] public bool FreezeTestPlants = true;
+
+            public List<Strain> Strains = new List<Strain>
+            {
+                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "clone_og_kush.png" },
+                new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 100, BudColour = "blue", Image = "clone_blue_dream.png" },
+                new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 100, BudColour = "black", Image = "clone_purple_haze.png" },
+                new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 100, BudColour = "red", Image = "clone_northern_lights.png" },
+                new Strain { Key = "sd", Name = "Sour Diesel", Type = "Sativa", Genes = "GGYYYY", Description = "Big yields, quick turnaround.", Price = 100, BudColour = "yellow", Image = "clone_sour_diesel.png" },
+                new Strain { Key = "ww", Name = "White Widow", Type = "Hybrid", Genes = "GYYYYH", Description = "Max yield with a hardy gene.", Price = 100, BudColour = "white", Image = "clone_white_widow.png" }
+            };
+        }
+
+        protected override void LoadDefaultConfig() => config = new Configuration();
+
+        protected override void LoadConfig()
+        {
+            base.LoadConfig();
+            try
+            {
+                config = Config.ReadObject<Configuration>();
+                if (config == null) throw new Exception("empty config");
+            }
+            catch (Exception e)
+            {
+                PrintError($"Config file is invalid ({e.Message}); using defaults. Fix the JSON and reload.");
+                LoadDefaultConfig();
+            }
+            SaveConfig();
+        }
+
+        protected override void SaveConfig() => Config.WriteObject(config, true);
+
+        private class StoredData
+        {
+            public Dictionary<ulong, string> PlantStrains = new Dictionary<ulong, string>();
+        }
+
+        private void LoadData()
+        {
+            data = Interface.Oxide.DataFileSystem.ReadObject<StoredData>(Name) ?? new StoredData();
+        }
+
+        private void SaveData() => Interface.Oxide.DataFileSystem.WriteObject(Name, data);
+
+        #endregion
+
+        #region Lifecycle
+
+        private void Init()
+        {
+            permission.RegisterPermission(PermAdmin, this);
+            LoadData();
+        }
+
+        private void OnServerInitialized()
+        {
+            FindPrefabs();
+            foreach (var s in config.Strains) encodedGenes[s.Key] = EncodeGenes(s.Genes);
+            RegisterImages();
+            RebuildAllBuds();
+        }
+
+        private void Unload()
+        {
+            foreach (var p in BasePlayer.activePlayerList)
+            {
+                CuiHelper.DestroyUi(p, RootUi);
+                CuiHelper.DestroyUi(p, TestUi);
+            }
+            foreach (var bush in buds.Values.ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
+            buds.Clear();
+            budIds.Clear();
+            SaveData();
+        }
+
+        private void OnServerSave() => SaveData();
+
+        private void OnPlayerSleepEnded(BasePlayer player)
+        {
+            if (!config.OpenOnConnect || player == null || shownThisSession.Contains(player.userID)) return;
+            shownThisSession.Add(player.userID);
+            OpenWelcome(player, "home");
+        }
+
+        private void OnPlayerDisconnected(BasePlayer player)
+        {
+            shownThisSession.Remove(player.userID);
+            openTab.Remove(player.userID);
+            buyCooldown.Remove(player.userID);
+        }
+
+        private void OnPlayerDeath(BasePlayer player, HitInfo info)
+        {
+            if (player == null) return;
+            CuiHelper.DestroyUi(player, RootUi);
+            CuiHelper.DestroyUi(player, TestUi);
+            openTab.Remove(player.userID);
+        }
+
+        #endregion
+
+        #region Prefabs, genes and images
+
+        private void FindPrefabs()
+        {
+            var entities = GameManifest.Current.entities;
+            hempPrefab = !string.IsNullOrEmpty(config.HempOverride)
+                ? config.HempOverride
+                : entities.FirstOrDefault(p => p.Contains("/plants/hemp/") && p.EndsWith(".entity.prefab") && !p.Contains("collectable"));
+            if (hempPrefab == null) PrintWarning("Could not find the hemp plant prefab. Set 'Hemp plant prefab override' in the config.");
+            else Puts($"Hemp prefab: {hempPrefab}");
+
+            berryPrefabs.Clear();
+            foreach (var colour in new[] { "red", "blue", "green", "yellow", "white", "black" })
+            {
+                string path;
+                if (!config.BerryOverrides.TryGetValue(colour, out path) || string.IsNullOrEmpty(path))
+                {
+                    path = entities.FirstOrDefault(p => p.Contains("berry") && p.EndsWith(".entity.prefab")
+                                                        && Path.GetFileName(p).Contains(colour) && !p.Contains("collectable"));
+                }
+                if (path == null) PrintWarning($"No berry bush prefab found for '{colour}'. Add it under 'Berry bush prefab overrides'.");
+                else
+                {
+                    berryPrefabs[colour] = path;
+                    Puts($"Bud prefab ({colour}): {path}");
+                }
+            }
+        }
+
+        private static GrowableGenetics.GeneType CharToGene(char c)
+        {
+            switch (char.ToUpperInvariant(c))
+            {
+                case 'G': return GrowableGenetics.GeneType.GrowthSpeed;
+                case 'Y': return GrowableGenetics.GeneType.Yield;
+                case 'H': return GrowableGenetics.GeneType.Hardiness;
+                case 'W': return GrowableGenetics.GeneType.WaterRequirement;
+                default: return GrowableGenetics.GeneType.Empty;
+            }
+        }
+
+        private int EncodeGenes(string genes)
+        {
+            var g = new GrowableGenes();
+            for (var i = 0; i < 6 && i < genes.Length; i++) g.Genes[i].Set(CharToGene(genes[i]), true);
+            return GrowableGeneEncoding.EncodeGenesToInt(g);
+        }
+
+        private void ApplyGenes(GrowableEntity plant, Strain strain)
+        {
+            GrowableGeneEncoding.DecodeIntToGenes(encodedGenes[strain.Key], plant.Genes);
+            plant.SendNetworkUpdate();
+        }
+
+        private string ImageUrl(string file) => config.ImageBaseUrl + file;
+
+        private void RegisterImages()
+        {
+            if (!config.UseImageLibrary || ImageLibrary == null) return;
+            foreach (var file in AllImageFiles()) ImageLibrary.Call("AddImage", ImageUrl(file), "cc_" + file, 0UL);
+        }
+
+        private IEnumerable<string> AllImageFiles()
+        {
+            var files = new List<string>
+            {
+                "frame.png", "logo.png", "tag.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
+                "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
+                "field_st.png", "shop_card.png", "buy.png", "balance.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "icon_grow.png", "icon_wipe.png", "icon_cmds.png"
+            };
+            files.AddRange(config.Strains.Select(s => s.Image));
+            return files;
+        }
+
+        private CuiRawImageComponent Raw(string file, string color = "1 1 1 1")
+        {
+            var raw = new CuiRawImageComponent { Color = color };
+            if (config.UseImageLibrary && ImageLibrary != null)
+            {
+                var id = ImageLibrary.Call("GetImage", "cc_" + file) as string;
+                if (!string.IsNullOrEmpty(id) && id != "0") { raw.Png = id; return raw; }
+            }
+            raw.Url = ImageUrl(file);
+            return raw;
+        }
+
+        #endregion
+
+        #region Strains and buds
+
+        private Strain StrainByKey(string key) => config.Strains.FirstOrDefault(s => s.Key == key);
+
+        private Item CreateCloneItem(Strain strain, int amount)
+        {
+            var item = ItemManager.CreateByName("clone.hemp", amount, strain.SkinId);
+            if (item == null) return null;
+            item.name = strain.Name + " Clone";
+            item.instanceData = new ProtoBuf.Item.InstanceData { ShouldPool = false, dataInt = encodedGenes[strain.Key] };
+            item.MarkDirty();
+            return item;
+        }
+
+        private void OnEntityBuilt(Planner planner, GameObject go)
+        {
+            var plant = go?.ToBaseEntity() as GrowableEntity;
+            if (plant == null || plant.net == null) return;
+
+            Strain strain = null;
+            var item = planner?.GetItem();
+            if (item != null && !string.IsNullOrEmpty(item.name))
+                strain = config.Strains.FirstOrDefault(s => item.name == s.Name + " Clone");
+
+            if (strain == null && config.MatchByGenes && plant.Genes != null)
+            {
+                var code = GrowableGeneEncoding.EncodeGenesToInt(plant.Genes);
+                strain = config.Strains.FirstOrDefault(s => encodedGenes[s.Key] == code);
+            }
+            if (strain == null) return;
+
+            data.PlantStrains[plant.net.ID.Value] = strain.Key;
+        }
+
+        private object OnGrowableStateChange(GrowableEntity growable, PlantProperties.State state)
+        {
+            if (growable == null || growable.net == null || bypassStateHook) return null;
+            var id = growable.net.ID.Value;
+
+            if (budIds.Contains(id)) return false; // bud bushes stay ripe forever
+            if (config.FreezeTestPlants && testPlants.Contains(id)) return false;
+
+            if (data.PlantStrains.ContainsKey(id))
+                NextTick(() => { if (growable != null && !growable.IsDestroyed) UpdateBuds(growable); });
+            return null;
+        }
+
+        private bool ShouldShowBuds(GrowableEntity plant)
+        {
+            return config.BudsEnabled && config.BudStages.Any(s => string.Equals(s, plant.State.ToString(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void UpdateBuds(GrowableEntity plant)
+        {
+            if (plant == null || plant.net == null) return;
+            var id = plant.net.ID.Value;
+            string key;
+            if (!data.PlantStrains.TryGetValue(id, out key)) return;
+            var strain = StrainByKey(key);
+
+            GrowableEntity existing;
+            buds.TryGetValue(id, out existing);
+            var want = strain != null && ShouldShowBuds(plant);
+
+            if (!want)
+            {
+                RemoveBuds(id);
+                return;
+            }
+            if (existing != null && !existing.IsDestroyed) return;
+            if (buds.Count >= config.MaxBuds) return;
+
+            string prefab;
+            if (!berryPrefabs.TryGetValue(strain.BudColour.ToLowerInvariant(), out prefab)) return;
+
+            var bush = GameManager.server.CreateEntity(prefab, plant.transform.position) as GrowableEntity;
+            if (bush == null) return;
+            bush.enableSaving = false;
+            bush.SetParent(plant, false, false);
+            bush.transform.localPosition = new Vector3(config.BudOffset[0], config.BudOffset[1], config.BudOffset[2]);
+            bush.transform.localRotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+            bush.Spawn();
+
+            budIds.Add(bush.net.ID.Value);
+            buds[id] = bush;
+
+            bypassStateHook = true;
+            try { bush.ChangeState(PlantProperties.State.Ripe, false); }
+            finally { bypassStateHook = false; }
+            bush.SendNetworkUpdate();
+        }
+
+        private void RemoveBuds(ulong plantId)
+        {
+            GrowableEntity bush;
+            if (!buds.TryGetValue(plantId, out bush)) return;
+            buds.Remove(plantId);
+            if (bush == null) return;
+            if (bush.net != null) budIds.Remove(bush.net.ID.Value);
+            if (!bush.IsDestroyed) bush.Kill();
+        }
+
+        private void RebuildAllBuds()
+        {
+            foreach (var id in buds.Keys.ToList()) RemoveBuds(id);
+            var alive = new HashSet<ulong>();
+            foreach (var plant in BaseNetworkable.serverEntities.OfType<GrowableEntity>().ToList())
+            {
+                if (plant == null || plant.net == null || budIds.Contains(plant.net.ID.Value)) continue;
+                if (!data.PlantStrains.ContainsKey(plant.net.ID.Value)) continue;
+                alive.Add(plant.net.ID.Value);
+                UpdateBuds(plant);
+            }
+            foreach (var stale in data.PlantStrains.Keys.Where(k => !alive.Contains(k)).ToList()) data.PlantStrains.Remove(stale);
+        }
+
+        // Bud bushes are decoration only: no picking, cloning, removing or damage.
+        private object OnGrowableGather(GrowableEntity plant, BasePlayer player)
+        {
+            if (plant?.net == null) return null;
+            if (budIds.Contains(plant.net.ID.Value)) return false;
+            if (config.HarvestPuff && data.PlantStrains.ContainsKey(plant.net.ID.Value) && !string.IsNullOrEmpty(config.HarvestPuffPrefab))
+                Effect.server.Run(config.HarvestPuffPrefab, plant.transform.position + Vector3.up * 0.6f);
+            return null;
+        }
+
+        private object CanTakeCutting(BasePlayer player, GrowableEntity plant)
+        {
+            if (plant?.net != null && budIds.Contains(plant.net.ID.Value)) return false;
+            return null;
+        }
+
+        private object OnRemoveDying(GrowableEntity plant, BasePlayer player)
+        {
+            if (plant?.net != null && budIds.Contains(plant.net.ID.Value)) return false;
+            return null;
+        }
+
+        private object OnEntityTakeDamage(BaseCombatEntity entity, HitInfo info)
+        {
+            if (entity?.net != null && budIds.Contains(entity.net.ID.Value)) return true;
+            return null;
+        }
+
+        private void OnEntityKill(BaseNetworkable entity)
+        {
+            if (entity?.net == null || !(entity is GrowableEntity)) return;
+            var id = entity.net.ID.Value;
+            if (budIds.Remove(id))
+            {
+                foreach (var pair in buds.Where(p => p.Value == entity).ToList()) buds.Remove(pair.Key);
+                return;
+            }
+            testPlants.Remove(id);
+            if (data.PlantStrains.Remove(id)) RemoveBuds(id);
+        }
+
+        #endregion
+
+        #region Shop
+
+        private string CurrencyName()
+        {
+            switch (config.Currency.ToLowerInvariant())
+            {
+                case "economics": return "coins";
+                case "serverrewards": return "RP";
+                default: return "scrap";
+            }
+        }
+
+        private int GetBalance(BasePlayer player)
+        {
+            switch (config.Currency.ToLowerInvariant())
+            {
+                case "economics":
+                    return Economics == null ? 0 : (int)Convert.ToDouble(Economics.Call("Balance", (ulong)player.userID));
+                case "serverrewards":
+                    var points = ServerRewards?.Call("CheckPoints", (ulong)player.userID);
+                    return points is int ? (int)points : 0;
+                default:
+                    var def = ItemManager.FindItemDefinition(config.ScrapItem);
+                    return def == null ? 0 : player.inventory.GetAmount(def.itemid);
+            }
+        }
+
+        private bool TakeBalance(BasePlayer player, int amount)
+        {
+            switch (config.Currency.ToLowerInvariant())
+            {
+                case "economics":
+                {
+                    var r = Economics?.Call("Withdraw", (ulong)player.userID, (double)amount);
+                    return r is bool && (bool)r;
+                }
+                case "serverrewards":
+                {
+                    var r = ServerRewards?.Call("TakePoints", (ulong)player.userID, amount);
+                    return r is bool ? (bool)r : r != null;
+                }
+                default:
+                    var def = ItemManager.FindItemDefinition(config.ScrapItem);
+                    if (def == null || player.inventory.GetAmount(def.itemid) < amount) return false;
+                    player.inventory.Take(null, def.itemid, amount);
+                    return true;
+            }
+        }
+
+        private void Refund(BasePlayer player, int amount)
+        {
+            switch (config.Currency.ToLowerInvariant())
+            {
+                case "economics": Economics?.Call("Deposit", (ulong)player.userID, (double)amount); break;
+                case "serverrewards": ServerRewards?.Call("AddPoints", (ulong)player.userID, amount); break;
+                default:
+                    var refund = ItemManager.CreateByName(config.ScrapItem, amount);
+                    if (refund != null) player.GiveItem(refund);
+                    break;
+            }
+        }
+
+        [ConsoleCommand("cropcircles.shop.buy")]
+        private void CmdBuy(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null) return;
+            var strain = StrainByKey(arg.GetString(0));
+            if (strain == null) return;
+
+            float last;
+            if (buyCooldown.TryGetValue(player.userID, out last) && Time.realtimeSinceStartup - last < config.BuyCooldown) return;
+            buyCooldown[player.userID] = Time.realtimeSinceStartup;
+
+            if (GetBalance(player) < strain.Price)
+            {
+                player.ChatMessage($"<color=#FF8A8A>Not enough {CurrencyName()}</color> for {strain.Name} ({strain.Price}).");
+                return;
+            }
+
+            if (player.inventory.containerMain.IsFull() && player.inventory.containerBelt.IsFull())
+            {
+                player.ChatMessage("<color=#FF8A8A>No room in your inventory</color> for the clones. Nothing was charged.");
+                return;
+            }
+            if (!TakeBalance(player, strain.Price))
+            {
+                player.ChatMessage("<color=#FF8A8A>Payment failed</color>. Nothing was charged.");
+                return;
+            }
+            var item = CreateCloneItem(strain, config.PackSize);
+            if (item == null || !player.inventory.GiveItem(item))
+            {
+                item?.Remove();
+                Refund(player, strain.Price);
+                player.ChatMessage("<color=#FF8A8A>Couldn't give the clones</color>, so your payment was refunded.");
+                return;
+            }
+
+            player.ChatMessage($"Bought <color=#9BE33A>{config.PackSize}x {strain.Name} Clone</color> for {strain.Price} {CurrencyName()}.");
+            LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) bought {config.PackSize}x {strain.Name} for {strain.Price} {CurrencyName()}", this);
+            RedrawBalance(player);
+        }
+
+        #endregion
+
+        #region CUI helpers
+
+        private static string F(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+        private static CuiRectTransformComponent Rect(float x, float y, float w, float h, float parentH) =>
+            new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"{F(x)} {F(parentH - y - h)}", OffsetMax = $"{F(x + w)} {F(parentH - y)}" };
+
+        private void Img(CuiElementContainer c, string parent, string file, float x, float y, float w, float h, float ph, string color = "1 1 1 1")
+        {
+            c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { Raw(file, color), Rect(x, y, w, h, ph) } });
+        }
+
+        private void Txt(CuiElementContainer c, string parent, string text, int size, string font, TextAnchor align, string color,
+            float x, float y, float w, float h, float ph, string name = null)
+        {
+            c.Add(new CuiElement
+            {
+                Parent = parent, Name = name ?? CuiHelper.GetGuid(),
+                Components = { new CuiTextComponent { Text = text, FontSize = size, Font = font, Align = align, Color = color }, Rect(x, y, w, h, ph) }
+            });
+        }
+
+        private void Btn(CuiElementContainer c, string parent, string command, float x, float y, float w, float h, float ph,
+            string label = "", string bg = "0 0 0 0", int size = 12, string textColor = ColText)
+        {
+            c.Add(new CuiButton
+            {
+                Button = { Command = command, Color = bg },
+                RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"{F(x)} {F(ph - y - h)}", OffsetMax = $"{F(x + w)} {F(ph - y)}" },
+                Text = { Text = label, FontSize = size, Font = FontBold, Align = TextAnchor.MiddleCenter, Color = textColor }
+            }, parent, CuiHelper.GetGuid());
+        }
+
+        private void Container(CuiElementContainer c, string parent, string name, float x, float y, float w, float h, float ph)
+        {
+            c.Add(new CuiPanel
+            {
+                Image = { Color = "0 0 0 0" },
+                RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"{F(x)} {F(ph - y - h)}", OffsetMax = $"{F(x + w)} {F(ph - y)}" }
+            }, parent, name);
+        }
+
+        private static string[] Split(string s)
+        {
+            var i = s.IndexOf('|');
+            return i < 0 ? new[] { s, "" } : new[] { s.Substring(0, i), s.Substring(i + 1) };
+        }
+
+        private static string Short(string s, int max) => string.IsNullOrEmpty(s) || s.Length <= max ? s : s.Substring(0, max - 1) + "…";
+
+        private DateTime? NextWipe()
+        {
+            DateTime t;
+            return DateTime.TryParse(config.NextWipeUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t) ? t : (DateTime?)null;
+        }
+
+        private string NextWipeShort()
+        {
+            var t = NextWipe();
+            return t.HasValue ? t.Value.ToString("ddd d MMM · HH:mm", CultureInfo.InvariantCulture) + " GMT" : config.NextWipeUtc;
+        }
+
+        #endregion
+
+        #region Welcome panel
+
+        private void OpenWelcome(BasePlayer player, string tab)
+        {
+            if (!Tabs.Contains(tab)) tab = "home";
+            openTab[player.userID] = tab;
+            CuiHelper.DestroyUi(player, RootUi);
+
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel
+            {
+                Image = { Color = "0 0 0 0.35", Material = "assets/content/ui/uibackgroundblur.mat" },
+                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" },
+                CursorEnabled = true
+            }, "Overlay", RootUi);
+            c.Add(new CuiPanel
+            {
+                Image = { Color = "0.09 0.06 0.12 0.92" },
+                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-520 -300", OffsetMax = "520 300" }
+            }, RootUi, FrameUi);
+
+            Img(c, FrameUi, "frame.png", 0, 0, PanelW, PanelH, PanelH);
+            Img(c, FrameUi, "logo.png", 36, 26, 46, 46, PanelH);
+            Txt(c, FrameUi, "Crop Circles", 30, FontMarker, TextAnchor.MiddleLeft, ColNeon, 97, 22, 230, 50, PanelH);
+            Img(c, FrameUi, "tag.png", 323, 35, 112, 28, PanelH);
+            Txt(c, FrameUi, "5x MONTHLY", 11, FontBold, TextAnchor.MiddleCenter, ColNeon, 323, 35, 112, 28, PanelH);
+            Txt(c, FrameUi, "PLAYERS ONLINE", 11, FontRegular, TextAnchor.UpperRight, ColMuted, 760, 28, 192, 16, PanelH);
+            Txt(c, FrameUi, $"{BasePlayer.activePlayerList.Count} / {ConVar.Server.maxplayers}", 16, FontBold, TextAnchor.UpperRight, ColText, 760, 44, 192, 22, PanelH);
+            Img(c, FrameUi, "close.png", 962, 24, 46, 46, PanelH);
+            Btn(c, FrameUi, "cropcircles.ui.close", 962, 24, 46, 46, PanelH);
+
+            // footer
+            Txt(c, FrameUi, $"Next wipe  <color=#F3EFFA><b>{NextWipeShort()}</b></color>", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 36, 556, 300, 40, PanelH);
+            Txt(c, FrameUi, "Discord", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 488, 556, 60, 40, PanelH);
+            Img(c, FrameUi, "field.png", 556, 559, 240, 34, PanelH);
+            ReadOnlyField(c, config.Discord, 556, 559, 240, 34);
+            Txt(c, FrameUi, "Store", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 770, 556, 50, 40, PanelH);
+            Img(c, FrameUi, "field_st.png", 828, 559, 180, 34, PanelH);
+            ReadOnlyField(c, config.Store, 828, 559, 180, 34);
+
+            CuiHelper.AddUi(player, c);
+            DrawNavAndContent(player, tab);
+        }
+
+        private void ReadOnlyField(CuiElementContainer c, string text, float x, float y, float w, float h)
+        {
+            c.Add(new CuiElement
+            {
+                Parent = FrameUi, Name = CuiHelper.GetGuid(),
+                Components =
+                {
+                    new CuiInputFieldComponent { Text = text, ReadOnly = true, FontSize = 12, Font = FontMono, Align = TextAnchor.MiddleLeft, Color = ColText, CharsLimit = 120 },
+                    Rect(x + 12, y, w - 18, h, PanelH)
+                }
+            });
+        }
+
+        private void DrawNavAndContent(BasePlayer player, string tab)
+        {
+            CuiHelper.DestroyUi(player, NavUi);
+            CuiHelper.DestroyUi(player, ContentUi);
+            var c = new CuiElementContainer();
+
+            Container(c, FrameUi, NavUi, 30, 106, 184, Tabs.Length * 54, PanelH);
+            var navH = Tabs.Length * 54f;
+            for (var i = 0; i < Tabs.Length; i++)
+            {
+                var on = Tabs[i] == tab;
+                var y = i * 54f;
+                Img(c, NavUi, on ? "tab_on.png" : "tab_off.png", 0, y, 184, 48, navH);
+                Img(c, NavUi, "icon_" + Tabs[i] + ".png", 18, y + 14, 20, 20, navH, on ? "0.07 0.13 0.04 0.85" : "0.85 0.81 0.92 0.7");
+                Txt(c, NavUi, TabLabels[i], 13, FontBold, TextAnchor.MiddleLeft, on ? ColOnGreen : ColSoft, 50, y, 130, 48, navH);
+                Btn(c, NavUi, "cropcircles.ui.tab " + Tabs[i], 0, y, 184, 48, navH);
+            }
+
+            Container(c, FrameUi, ContentUi, 236, 102, ContentW, ContentH, PanelH);
+            switch (tab)
+            {
+                case "shop": DrawShop(c, player); break;
+                case "rules": DrawRules(c); break;
+                case "grow": DrawGrow(c); break;
+                case "wipe": DrawWipe(c); break;
+                case "cmds": DrawCommands(c); break;
+                default: DrawHome(c, player); break;
+            }
+            CuiHelper.AddUi(player, c);
+        }
+
+        private void Heading(CuiElementContainer c, string text) =>
+            Txt(c, ContentUi, text, 26, FontMarker, TextAnchor.MiddleLeft, ColText, 0, 0, 500, 40, ContentH);
+
+        private void DrawHome(CuiElementContainer c, BasePlayer player)
+        {
+            Img(c, ContentUi, "hero_grow.png", 0, 0, 784, 150, ContentH);
+            Txt(c, ContentUi, $"Welcome, <color=#9BE33A>{Short(player.displayName, 20)}</color>", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 30, 26, 520, 40, ContentH);
+            Txt(c, ContentUi, "Grow it, breed it, guard it. The best genetics on\nthe island are yours to find.", 15, FontRegular, TextAnchor.UpperLeft, ColSoft, 30, 72, 360, 50, ContentH);
+
+            var stats = new[] { new[] { "GATHER RATE", config.GatherRate, ColNeon }, new[] { "CROP YIELD", config.CropYield, ColText }, new[] { "TEAM LIMIT", config.TeamLimit, ColText }, new[] { "WIPE", "Monthly", ColText } };
+            for (var i = 0; i < stats.Length; i++)
+            {
+                var x = i * 200f;
+                Img(c, ContentUi, "stat.png", x, 166, 184, 84, ContentH);
+                Txt(c, ContentUi, stats[i][0], 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 20, 182, 150, 16, ContentH);
+                Txt(c, ContentUi, stats[i][1], 24, FontBold, TextAnchor.UpperLeft, stats[i][2], x + 20, 200, 150, 34, ContentH);
+            }
+
+            Img(c, ContentUi, "steps.png", 0, 266, 784, 160, ContentH);
+            Txt(c, ContentUi, "GET GROWING", 10, FontBold, TextAnchor.UpperLeft, ColMuted, 24, 284, 300, 16, ContentH);
+            var steps = new[]
+            {
+                "Buy strain clones in the Shop, or pick wild hemp and collect seeds.",
+                "Plant in planter boxes indoors, keep them watered and lit, then crossbreed.",
+                "When your strain plants ripen, their buds show the strain's colour."
+            };
+            for (var i = 0; i < steps.Length; i++)
+            {
+                Txt(c, ContentUi, (i + 1).ToString(), 15, FontBold, TextAnchor.MiddleLeft, ColNeon, 24, 308 + i * 34, 20, 26, ContentH);
+                Txt(c, ContentUi, steps[i], 15, FontRegular, TextAnchor.MiddleLeft, ColText, 52, 308 + i * 34, 700, 26, ContentH);
+            }
+        }
+
+        private void DrawShop(CuiElementContainer c, BasePlayer player)
+        {
+            Heading(c, "Clone shop");
+            Txt(c, ContentUi, $"Packs of {config.PackSize} pre-bred clones · genes locked in", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 230, 6, 340, 32, ContentH);
+            Img(c, ContentUi, "balance.png", 584, 6, 200, 32, ContentH);
+            Txt(c, ContentUi, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 598, 6, 80, 32, ContentH);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, ContentUi, BalanceUi);
+            Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
+
+            for (var i = 0; i < config.Strains.Count && i < 6; i++)
+            {
+                var s = config.Strains[i];
+                var x = (i % 3) * 266f;
+                var y = 58f + (i / 3) * 192f;
+                Img(c, ContentUi, "shop_card.png", x, y, 252, 180, ContentH);
+                Img(c, ContentUi, s.Image, x + 16, y + 14, 72, 72, ContentH);
+                Txt(c, ContentUi, s.Name, 16, FontBold, TextAnchor.UpperLeft, ColText, x + 100, y + 16, 145, 22, ContentH);
+                Txt(c, ContentUi, s.Type.ToUpperInvariant(), 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 100, y + 40, 140, 16, ContentH);
+                Txt(c, ContentUi, string.Join(" ", s.Genes.ToCharArray()), 14, FontMono, TextAnchor.UpperLeft, ColNeon, x + 100, y + 58, 140, 20, ContentH);
+                Txt(c, ContentUi, s.Description, 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 16, y + 98, 222, 20, ContentH);
+                Txt(c, ContentUi, $"{s.Price} {CurrencyName()}  <size=10><color=#9BE33A>×{config.PackSize} CLONES</color></size>", 15, FontBold, TextAnchor.MiddleLeft, ColText, x + 16, y + 134, 140, 32, ContentH);
+                Img(c, ContentUi, "buy.png", x + 148, y + 134, 88, 32, ContentH);
+                Txt(c, ContentUi, "BUY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, x + 148, y + 134, 88, 32, ContentH);
+                Btn(c, ContentUi, "cropcircles.shop.buy " + s.Key, x + 148, y + 134, 88, 32, ContentH);
+            }
+        }
+
+        private void RedrawBalance(BasePlayer player)
+        {
+            string tab;
+            if (!openTab.TryGetValue(player.userID, out tab) || tab != "shop") return;
+            CuiHelper.DestroyUi(player, BalanceUi);
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, ContentUi, BalanceUi);
+            Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
+            CuiHelper.AddUi(player, c);
+        }
+
+        private void DrawRules(CuiElementContainer c)
+        {
+            Heading(c, "House rules");
+            for (var i = 0; i < config.Rules.Count && i < 6; i++)
+            {
+                var r = Split(config.Rules[i]);
+                var x = (i % 2) * 400f;
+                var y = 56f + (i / 2) * 96f;
+                Img(c, ContentUi, "tip.png", x, y, 384, 84, ContentH);
+                Txt(c, ContentUi, (i + 1).ToString("00"), 14, FontBold, TextAnchor.UpperLeft, ColNeon, x + 20, y + 16, 26, 20, ContentH);
+                Txt(c, ContentUi, r[0], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 54, y + 16, 316, 20, ContentH);
+                Txt(c, ContentUi, r[1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 54, y + 40, 316, 34, ContentH);
+            }
+        }
+
+        private void DrawGrow(CuiElementContainer c)
+        {
+            Img(c, ContentUi, "leaf.png", 0, 0, 48, 48, ContentH);
+            Txt(c, ContentUi, "Grow guide", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 62, 0, 400, 30, ContentH);
+            Txt(c, ContentUi, "Every plant has 6 genes. Breed toward green, breed out red.", 14, FontRegular, TextAnchor.MiddleLeft, ColMuted, 62, 30, 600, 20, ContentH);
+
+            var genes = new[]
+            {
+                new[] { "G", "Growth", "Grows faster", ColNeon }, new[] { "Y", "Yield", "More per harvest", ColNeon },
+                new[] { "H", "Hardiness", "Copes with bad conditions", ColNeon }, new[] { "W", "Water", "Drinks more water", ColBad },
+                new[] { "X", "Empty", "Does nothing", ColBad }
+            };
+            for (var i = 0; i < genes.Length; i++)
+            {
+                var x = i * 159f;
+                Img(c, ContentUi, "gene.png", x, 62, 148, 66, ContentH);
+                Txt(c, ContentUi, genes[i][0], 22, FontMono, TextAnchor.MiddleLeft, genes[i][3], x + 14, 62, 24, 66, ContentH);
+                Txt(c, ContentUi, genes[i][1], 13, FontBold, TextAnchor.UpperLeft, ColText, x + 42, 76, 100, 18, ContentH);
+                Txt(c, ContentUi, genes[i][2], 11, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 42, 94, 100, 30, ContentH);
+            }
+
+            Img(c, ContentUi, "target.png", 0, 142, 784, 64, ContentH);
+            Txt(c, ContentUi, "TARGET CLONE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 24, 142, 110, 64, ContentH);
+            Txt(c, ContentUi, "G G G Y Y Y", 24, FontMono, TextAnchor.MiddleLeft, ColNeon, 140, 142, 260, 64, ContentH);
+            Txt(c, ContentUi, "or YYYYGG for max yield", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 410, 142, 300, 64, ContentH);
+
+            var tips = new[]
+            {
+                new[] { "Planters", "Large planter boxes give the best ground score. Keep them inside walls." },
+                new[] { "Water", "Sprinklers on a water pump or barrel keep saturation steady." },
+                new[] { "Light & heat", "Ceiling lights for round-the-clock growth; heaters in snow biomes." },
+                new[] { "Breeding", "Neighbouring plants pass genes on. Clone the winner, bin the rest." }
+            };
+            for (var i = 0; i < tips.Length; i++)
+            {
+                var x = (i % 2) * 400f;
+                var y = 220f + (i / 2) * 96f;
+                Img(c, ContentUi, "tip.png", x, y, 384, 84, ContentH);
+                Txt(c, ContentUi, tips[i][0], 14, FontBold, TextAnchor.UpperLeft, ColText, x + 20, y + 16, 344, 20, ContentH);
+                Txt(c, ContentUi, tips[i][1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, y + 40, 344, 34, ContentH);
+            }
+        }
+
+        private void DrawWipe(CuiElementContainer c)
+        {
+            Heading(c, "Harvest day");
+            Img(c, ContentUi, "hero_wipe.png", 0, 50, 784, 120, ContentH);
+            Txt(c, ContentUi, "NEXT WIPE · MAP + BLUEPRINTS", 10, FontBold, TextAnchor.UpperLeft, ColGold, 30, 72, 400, 16, ContentH);
+            var t = NextWipe();
+            Txt(c, ContentUi, t.HasValue ? t.Value.ToString("dddd d MMMM yyyy · HH:mm", CultureInfo.InvariantCulture) + " GMT" : config.NextWipeUtc,
+                22, FontBold, TextAnchor.UpperLeft, ColText, 30, 92, 600, 30, ContentH);
+            if (t.HasValue)
+            {
+                var left = t.Value - DateTime.UtcNow;
+                var label = left.TotalSeconds <= 0 ? "Wiping now" : $"{(int)left.TotalDays}d {left.Hours}h to go";
+                Txt(c, ContentUi, label, 14, FontMono, TextAnchor.UpperLeft, ColGold, 30, 128, 300, 20, ContentH);
+            }
+
+            var info = new[]
+            {
+                new[] { "SCHEDULE", "Monthly forced wipe", "1st Thursday, 19:00 GMT" },
+                new[] { "MAP", config.MapLabel, "Procedural" },
+                new[] { "BLUEPRINTS", "Wiped monthly", "With every forced wipe" }
+            };
+            for (var i = 0; i < info.Length; i++)
+            {
+                var x = i * 265f;
+                Img(c, ContentUi, "info.png", x, 186, 254, 84, ContentH);
+                Txt(c, ContentUi, info[i][0], 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 20, 202, 220, 16, ContentH);
+                Txt(c, ContentUi, info[i][1], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 20, 220, 220, 20, ContentH);
+                Txt(c, ContentUi, info[i][2], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, 242, 220, 18, ContentH);
+            }
+        }
+
+        private void DrawCommands(CuiElementContainer c)
+        {
+            Heading(c, "Commands");
+            for (var i = 0; i < config.Commands.Count && i < 12; i++)
+            {
+                var cmd = Split(config.Commands[i]);
+                var x = (i % 2) * 400f;
+                var y = 56f + (i / 2) * 56f;
+                Img(c, ContentUi, "cmd.png", x, y, 384, 46, ContentH);
+                Txt(c, ContentUi, cmd[0], 13, FontMono, TextAnchor.MiddleLeft, ColNeon, x + 20, y, 100, 46, ContentH);
+                Txt(c, ContentUi, cmd[1], 14, FontRegular, TextAnchor.MiddleLeft, ColSoft, x + 126, y, 250, 46, ContentH);
+            }
+        }
+
+        [ConsoleCommand("cropcircles.ui.tab")]
+        private void CmdTab(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null) return;
+            var tab = arg.GetString(0, "home");
+            if (!Tabs.Contains(tab)) return;
+            string current;
+            if (!openTab.TryGetValue(player.userID, out current)) { OpenWelcome(player, tab); return; }
+            openTab[player.userID] = tab;
+            DrawNavAndContent(player, tab);
+        }
+
+        [ConsoleCommand("cropcircles.ui.close")]
+        private void CmdClose(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null) return;
+            CuiHelper.DestroyUi(player, RootUi);
+            openTab.Remove(player.userID);
+        }
+
+        [ChatCommand("info")] private void ChatInfo(BasePlayer player, string command, string[] args) => ToggleWelcome(player, "home");
+        [ChatCommand("shop")] private void ChatShop(BasePlayer player, string command, string[] args) => OpenWelcome(player, "shop");
+        [ChatCommand("rules")] private void ChatRules(BasePlayer player, string command, string[] args) => OpenWelcome(player, "rules");
+        [ChatCommand("grow")] private void ChatGrow(BasePlayer player, string command, string[] args) => OpenWelcome(player, "grow");
+
+        [ChatCommand("wipe")]
+        private void ChatWipe(BasePlayer player, string command, string[] args)
+        {
+            var t = NextWipe();
+            if (!t.HasValue) { player.ChatMessage($"Next wipe: {config.NextWipeUtc}"); return; }
+            var left = t.Value - DateTime.UtcNow;
+            player.ChatMessage($"Next wipe: <color=#F5C542>{NextWipeShort()}</color> ({Math.Max(0, (int)left.TotalDays)}d {Math.Max(0, left.Hours)}h to go)");
+        }
+
+        private void ToggleWelcome(BasePlayer player, string tab)
+        {
+            if (openTab.ContainsKey(player.userID))
+            {
+                CuiHelper.DestroyUi(player, RootUi);
+                openTab.Remove(player.userID);
+                return;
+            }
+            OpenWelcome(player, tab);
+        }
+
+        #endregion
+
+        #region Test bench (admins)
+
+        private bool IsAdmin(BasePlayer player) => player != null && (player.IsAdmin || permission.UserHasPermission(player.UserIDString, PermAdmin));
+
+        [ChatCommand("cctest")]
+        private void ChatTest(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            DrawTest(player);
+        }
+
+        private static string HexToCui(string hex)
+        {
+            Color col;
+            return ColorUtility.TryParseHtmlString(hex, out col)
+                ? $"{F(col.r)} {F(col.g)} {F(col.b)} 1"
+                : "1 1 1 1";
+        }
+
+        private static readonly Dictionary<string, string> BudSwatch = new Dictionary<string, string>
+        {
+            { "red", "#E02938" }, { "blue", "#4773FA" }, { "green", "#B8F26B" }, { "yellow", "#FADB33" }, { "white", "#F7F7F0" }, { "black", "#2A1A33" }
+        };
+
+        private void DrawTest(BasePlayer player)
+        {
+            CuiHelper.DestroyUi(player, TestUi);
+            const float w = 940f, h = 600f;
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel
+            {
+                Image = { Color = "0.07 0.06 0.09 0.97" },
+                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-470 -300", OffsetMax = "470 300" },
+                CursorEnabled = true
+            }, "Overlay", TestUi);
+
+            Txt(c, TestUi, "Crop Circles · strain test bench", 22, FontBold, TextAnchor.MiddleLeft, ColNeon, 20, 14, 600, 32, h);
+            Btn(c, TestUi, "cropcircles.test.close", w - 56, 14, 36, 32, h, "X", "0.35 0.12 0.15 1", 14);
+
+            var status = $"Hemp prefab: {(hempPrefab != null ? "<color=#9BE33A>found</color>" : "<color=#FF8A8A>MISSING</color>")}   ·   " +
+                         $"Buds: {(config.BudsEnabled ? "<color=#9BE33A>ON</color>" : "<color=#FF8A8A>OFF</color>")} at {string.Join(", ", config.BudStages.ToArray())}   ·   " +
+                         $"Bud offset Y: {F(config.BudOffset[1])} m   ·   Live bud bushes: {buds.Count}/{config.MaxBuds}   ·   Test plants frozen: {(config.FreezeTestPlants ? "yes" : "no")}";
+            Txt(c, TestUi, status, 12, FontRegular, TextAnchor.MiddleLeft, ColSoft, 20, 50, 900, 20, h);
+
+            Txt(c, TestUi, "STRAIN", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 44, 80, 150, 18, h);
+            Txt(c, TestUi, "GENES", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 200, 80, 80, 18, h);
+            Txt(c, TestUi, "BUD PREFAB", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 286, 80, 90, 18, h);
+            Txt(c, TestUi, "GIVE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 382, 80, 80, 18, h);
+            Txt(c, TestUi, "SPAWN A PLANT WHERE YOU'RE LOOKING, AT STAGE…", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 472, 80, 450, 18, h);
+
+            for (var i = 0; i < config.Strains.Count && i < 8; i++)
+            {
+                var s = config.Strains[i];
+                var y = 104f + i * 50f;
+                c.Add(new CuiPanel { Image = { Color = i % 2 == 0 ? "1 1 1 0.03" : "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"12 {F(h - y - 44)}", OffsetMax = $"{F(w - 12)} {F(h - y)}" } }, TestUi);
+                string sw;
+                BudSwatch.TryGetValue(s.BudColour.ToLowerInvariant(), out sw);
+                c.Add(new CuiPanel { Image = { Color = HexToCui(sw ?? "#FFFFFF") }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"20 {F(h - y - 29)}", OffsetMax = $"34 {F(h - y - 15)}" } }, TestUi);
+                Txt(c, TestUi, s.Name, 14, FontBold, TextAnchor.MiddleLeft, ColText, 44, y, 150, 44, h);
+                Txt(c, TestUi, s.Genes, 13, FontMono, TextAnchor.MiddleLeft, ColNeon, 200, y, 80, 44, h);
+                var found = berryPrefabs.ContainsKey(s.BudColour.ToLowerInvariant());
+                Txt(c, TestUi, found ? s.BudColour + " ok" : s.BudColour + " MISSING", 12, FontRegular, TextAnchor.MiddleLeft, found ? ColNeon : ColBad, 286, y, 90, 44, h);
+                Btn(c, TestUi, "cropcircles.test.give " + s.Key, 382, y + 6, 80, 32, h, $"GIVE {config.PackSize}", "0.61 0.89 0.23 1", 12, ColOnGreen);
+                for (var k = 0; k < TestStages.Length; k++)
+                    Btn(c, TestUi, $"cropcircles.test.spawn {s.Key} {TestStages[k]}", 472 + k * 74, y + 6, 70, 32, h, TestStages[k].ToString().ToUpperInvariant(), "0.22 0.18 0.28 1", 10);
+            }
+
+            Txt(c, TestUi, "PLANT YOU'RE LOOKING AT · SET STAGE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 20, 470, 400, 18, h);
+            for (var k = 0; k < TestStages.Length; k++)
+                Btn(c, TestUi, "cropcircles.test.aim " + TestStages[k], 20 + k * 84, 492, 80, 32, h, TestStages[k].ToString().ToUpperInvariant(), "0.22 0.18 0.28 1", 10);
+            Btn(c, TestUi, "cropcircles.test.aim info", 528, 492, 120, 32, h, "WHAT IS THIS?", "0.22 0.18 0.28 1", 10);
+            Btn(c, TestUi, "cropcircles.test.puff", 654, 492, 120, 32, h, "PLAY HARVEST PUFF", "0.22 0.18 0.28 1", 10);
+
+            Txt(c, TestUi, "BUDS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 20, 534, 200, 18, h);
+            Btn(c, TestUi, "cropcircles.test.buds toggle", 20, 554, 120, 32, h, config.BudsEnabled ? "TURN BUDS OFF" : "TURN BUDS ON", "0.22 0.18 0.28 1", 10);
+            Btn(c, TestUi, "cropcircles.test.buds up", 146, 554, 90, 32, h, "BUDS UP 5cm", "0.22 0.18 0.28 1", 10);
+            Btn(c, TestUi, "cropcircles.test.buds down", 242, 554, 100, 32, h, "BUDS DOWN 5cm", "0.22 0.18 0.28 1", 10);
+            Btn(c, TestUi, "cropcircles.test.buds respawn", 348, 554, 110, 32, h, "RESPAWN BUDS", "0.22 0.18 0.28 1", 10);
+            Btn(c, TestUi, "cropcircles.test.buds stages", 464, 554, 150, 32, h, "BUDS FROM FRUITING", "0.22 0.18 0.28 1", 10);
+            Btn(c, TestUi, "cropcircles.test.freeze", 620, 554, 120, 32, h, config.FreezeTestPlants ? "UNFREEZE TESTS" : "FREEZE TESTS", "0.22 0.18 0.28 1", 10);
+            Btn(c, TestUi, "cropcircles.test.clear", 746, 554, 174, 32, h, "REMOVE ALL TEST PLANTS", "0.45 0.14 0.18 1", 10);
+
+            CuiHelper.AddUi(player, c);
+        }
+
+        private BasePlayer AdminFrom(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            return IsAdmin(player) ? player : null;
+        }
+
+        [ConsoleCommand("cropcircles.test.close")]
+        private void CmdTestClose(ConsoleSystem.Arg arg)
+        {
+            var p = arg.Player();
+            if (p != null) CuiHelper.DestroyUi(p, TestUi);
+        }
+
+        [ConsoleCommand("cropcircles.test.give")]
+        private void CmdTestGive(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            var strain = StrainByKey(arg.GetString(0));
+            if (player == null || strain == null) return;
+            var item = CreateCloneItem(strain, config.PackSize);
+            if (item == null) return;
+            if (!player.inventory.GiveItem(item)) { item.Remove(); player.ChatMessage("Inventory full."); return; }
+            player.ChatMessage($"Gave {config.PackSize}x {strain.Name} Clone (genes {strain.Genes}).");
+        }
+
+        [ConsoleCommand("cropcircles.test.spawn")]
+        private void CmdTestSpawn(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            var strain = StrainByKey(arg.GetString(0));
+            PlantProperties.State stage;
+            if (player == null || strain == null || !Enum.TryParse(arg.GetString(1), true, out stage)) return;
+            if (hempPrefab == null) { player.ChatMessage("Hemp prefab not found — see console."); return; }
+
+            RaycastHit hit;
+            var pos = Physics.Raycast(player.eyes.HeadRay(), out hit, 8f, LayerMask.GetMask("Terrain", "World", "Construction", "Deployed"))
+                ? hit.point
+                : player.transform.position + player.eyes.HeadForward() * 2f;
+
+            var plant = GameManager.server.CreateEntity(hempPrefab, pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f)) as GrowableEntity;
+            if (plant == null) { player.ChatMessage("Could not create the plant."); return; }
+            plant.Spawn();
+            ApplyGenes(plant, strain);
+
+            var id = plant.net.ID.Value;
+            testPlants.Add(id);
+            data.PlantStrains[id] = strain.Key;
+
+            bypassStateHook = true;
+            try { plant.ChangeState(stage, true); }
+            finally { bypassStateHook = false; }
+            plant.SendNetworkUpdate();
+            UpdateBuds(plant);
+            player.ChatMessage($"Spawned {strain.Name} at {stage}.");
+            DrawTest(player);
+        }
+
+        private GrowableEntity AimedPlant(BasePlayer player)
+        {
+            RaycastHit hit;
+            if (!Physics.Raycast(player.eyes.HeadRay(), out hit, 6f)) return null;
+            var g = hit.GetEntity() as GrowableEntity;
+            if (g == null) return null;
+            if (g.net != null && budIds.Contains(g.net.ID.Value)) g = g.GetParentEntity() as GrowableEntity;
+            return g;
+        }
+
+        [ConsoleCommand("cropcircles.test.aim")]
+        private void CmdTestAim(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            var raw = arg.GetString(0);
+
+            RaycastHit hit;
+            if (raw == "info")
+            {
+                if (!Physics.Raycast(player.eyes.HeadRay(), out hit, 6f)) { player.ChatMessage("Not looking at anything."); return; }
+                var ent = hit.GetEntity();
+                var isBud = ent?.net != null && budIds.Contains(ent.net.ID.Value);
+                string key = null;
+                if (ent?.net != null) data.PlantStrains.TryGetValue(ent.net.ID.Value, out key);
+                player.ChatMessage(ent == null
+                    ? "Looking at the world, not an entity."
+                    : $"Looking at: {ent.ShortPrefabName}{(isBud ? " (a BUD bush — aim test FAILED for this angle)" : "")}{(key != null ? " · strain " + StrainByKey(key)?.Name : "")}");
+                return;
+            }
+
+            PlantProperties.State stage;
+            if (!Enum.TryParse(raw, true, out stage)) return;
+            var plant = AimedPlant(player);
+            if (plant == null) { player.ChatMessage("Look at a hemp plant first."); return; }
+            bypassStateHook = true;
+            try { plant.ChangeState(stage, true); }
+            finally { bypassStateHook = false; }
+            plant.SendNetworkUpdate();
+            UpdateBuds(plant);
+            player.ChatMessage($"Set plant to {stage}.");
+        }
+
+        [ConsoleCommand("cropcircles.test.puff")]
+        private void CmdTestPuff(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            RaycastHit hit;
+            var pos = Physics.Raycast(player.eyes.HeadRay(), out hit, 8f) ? hit.point : player.transform.position + player.eyes.HeadForward() * 2f;
+            Effect.server.Run(config.HarvestPuffPrefab, pos + Vector3.up * 0.6f);
+            player.ChatMessage($"Played: {config.HarvestPuffPrefab} (change it under 'Harvest puff effect prefab' in the config).");
+        }
+
+        [ConsoleCommand("cropcircles.test.buds")]
+        private void CmdTestBuds(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            switch (arg.GetString(0))
+            {
+                case "toggle": config.BudsEnabled = !config.BudsEnabled; break;
+                case "up": config.BudOffset[1] += 0.05f; break;
+                case "down": config.BudOffset[1] -= 0.05f; break;
+                case "stages":
+                    config.BudStages = config.BudStages.Contains("Fruiting") ? new List<string> { "Ripe" } : new List<string> { "Fruiting", "Ripe" };
+                    break;
+            }
+            SaveConfig();
+            RebuildAllBuds();
+            DrawTest(player);
+        }
+
+        [ConsoleCommand("cropcircles.test.freeze")]
+        private void CmdTestFreeze(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            config.FreezeTestPlants = !config.FreezeTestPlants;
+            SaveConfig();
+            DrawTest(player);
+        }
+
+        [ConsoleCommand("cropcircles.test.clear")]
+        private void CmdTestClear(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            var count = 0;
+            foreach (var ent in BaseNetworkable.serverEntities.OfType<GrowableEntity>().ToList())
+            {
+                if (ent?.net == null || !testPlants.Contains(ent.net.ID.Value)) continue;
+                ent.Kill();
+                count++;
+            }
+            testPlants.Clear();
+            player.ChatMessage($"Removed {count} test plants.");
+            DrawTest(player);
+        }
+
+        #endregion
+    }
+}
