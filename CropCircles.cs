@@ -1568,6 +1568,23 @@ namespace Oxide.Plugins
 
         private bool IsAdmin(BasePlayer player) => player != null && (player.IsAdmin || permission.UserHasPermission(player.UserIDString, PermAdmin));
 
+        // /ccskintest [strain]: gives one strain clone AND one burlap headwrap carrying the same Workshop skin, and
+        // prints the skin each actually has. If the headwrap shows the picture but the clone doesn't, Rust ignores
+        // Workshop icons on hemp clones; if neither does, the Workshop item isn't reaching the game yet.
+        [ChatCommand("ccskintest")]
+        private void CmdSkinTest(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) return;
+            var strain = StrainByKey(args.Length > 0 ? args[0] : "og") ?? config.Strains.FirstOrDefault();
+            if (strain == null) return;
+            if (strain.SkinId == 0) { player.ChatMessage($"{strain.Name} has no skin id in the config (it's 0)."); return; }
+            var clone = CreateCloneItem(strain, 1);
+            var hat = ItemManager.CreateByName("burlap.headwrap", 1, strain.SkinId);
+            if (clone != null) player.GiveItem(clone);
+            if (hat != null) player.GiveItem(hat);
+            player.ChatMessage($"Skin test for {strain.Name}: config skin {strain.SkinId}, clone has skin {clone?.skin}, headwrap has skin {hat?.skin}. Compare their icons.");
+        }
+
         [ChatCommand("cctest")]
         private void ChatTest(BasePlayer player, string command, string[] args)
         {
