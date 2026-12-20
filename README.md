@@ -48,8 +48,9 @@ The plugin asks the Hemp Clone and berry clone items which plant they grow into,
 | **Plant you're looking at · set stage** | Changes the plant under your crosshair to that stage. |
 | **WHAT IS THIS?** | Says what your crosshair is on. If it says **BUD bush**, the aim test failed at that angle. |
 | **PLAY HARVEST PUFF** | Plays the harvest effect where you're looking, so you can try different effect paths. |
-| **TURN BUDS OFF/ON** | Removes or brings back every bud bush instantly. |
-| **BUDS UP / DOWN 5cm** | Moves the buds up or down inside the plant, live. Saved to the config. |
+| **BUDS OFF / ON** | Removes or brings back every bud bush instantly. |
+| **FLIP BUDS** | Turns the bud bush upside down so its berries hang down into the hemp from above. Moves it near the top of the plant to start. |
+| **UP / DOWN 5cm, UP / DOWN 25cm** | Moves the buds up or down inside the plant, live. Saved to the config. |
 | **RESPAWN BUDS** | Rebuilds all buds, e.g. after changing a colour in the config. |
 | **BUDS FROM FRUITING** | Switches between buds at Ripe only, and at Fruiting + Ripe. |
 | **FREEZE / UNFREEZE TESTS** | Frozen test plants stay at the stage you picked; unfrozen ones grow normally. |
