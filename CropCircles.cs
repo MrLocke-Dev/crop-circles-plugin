@@ -210,7 +210,7 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
             public List<Strain> Strains = new List<Strain>
             {
-                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "strain_og_kush.png" },
+                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "strain_og_kush.png", SkinId = 3859841123UL },
                 new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 100, BudColour = "blue", Image = "strain_blue_dream.png" },
                 new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 100, BudColour = "black", Image = "strain_purple_haze.png" },
                 new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 100, BudColour = "red", Image = "strain_northern_lights.png" },
@@ -294,6 +294,14 @@ namespace Oxide.Plugins
                 {
                     config.ConfigVersion = 7;
                     Puts("Config updated to version 7: new strain pictures.");
+                }
+                // Fill in Workshop icon skins that ship with the plugin, for strains whose skin is still 0.
+                var defaultStrains = new Configuration().Strains;
+                foreach (var st in config.Strains)
+                {
+                    if (st == null || st.SkinId != 0) continue;
+                    var def = defaultStrains.FirstOrDefault(d => d.Key == st.Key);
+                    if (def != null && def.SkinId != 0) { st.SkinId = def.SkinId; Puts($"{st.Name}: inventory icon skin set to {def.SkinId}."); }
                 }
                 if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
                 foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };
