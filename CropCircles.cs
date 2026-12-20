@@ -91,6 +91,7 @@ namespace Oxide.Plugins
 
         private class Configuration
         {
+            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run
             [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
             [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
             [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
@@ -164,7 +165,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration();
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 2 };
 
         protected override void LoadConfig()
         {
@@ -179,16 +180,18 @@ namespace Oxide.Plugins
                     Puts($"Image base URL was still the placeholder; set it to {config.ImageBaseUrl}");
                 }
                 else if (!config.ImageBaseUrl.EndsWith("/")) config.ImageBaseUrl += "/";
-                if (config.AimPos != null && config.AimSize != null && Mathf.Approximately(config.AimPos[0], 0f) && Mathf.Approximately(config.AimPos[1], 91f)
-                    && Mathf.Approximately(config.AimSize[0], 280f))
+                if (config.ConfigVersion < 2)
                 {
-                    config.AimPos = new[] { 200f, 147f };
-                    config.AimSize = new[] { 247f, 39f };
-                    config.AimSolid = true;
-                    config.AimSolidColour = "0.205 0.205 0.2 1";
-                    config.AimFormat = "{NAME}";
-                    config.AimRange = 3f;
-                    Puts("Moved the strain name label over Rust's plant panel title.");
+                    // Version 2: the strain name label sits over the title bar of Rust's plant panel.
+                    var fresh = new Configuration();
+                    config.AimPos = fresh.AimPos;
+                    config.AimSize = fresh.AimSize;
+                    config.AimSolid = fresh.AimSolid;
+                    config.AimSolidColour = fresh.AimSolidColour;
+                    config.AimFormat = fresh.AimFormat;
+                    config.AimRange = fresh.AimRange;
+                    config.ConfigVersion = 2;
+                    Puts("Config updated to version 2: moved the strain name label over Rust's plant panel title.");
                 }
                 // Older versions appended default lists on every load; collapse any duplicates.
                 var before = config.Strains.Count + config.Rules.Count + config.Commands.Count + config.BudStages.Count;
