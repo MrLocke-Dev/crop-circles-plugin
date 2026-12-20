@@ -377,11 +377,13 @@ namespace Oxide.Plugins
 
         private void Unload()
         {
+            foreach (var t in measuring.Values) t?.Destroy();
             foreach (var p in BasePlayer.activePlayerList)
             {
                 CuiHelper.DestroyUi(p, RootUi);
                 CuiHelper.DestroyUi(p, TestUi);
                 CuiHelper.DestroyUi(p, PreloadUi);
+                CuiHelper.DestroyUi(p, MeasureUi);
                 CuiHelper.DestroyUi(p, PreloadIconsUi);
             }
             foreach (var bush in buds.Values.Concat(topBuds.Values).Concat(dryOverlays.Values).ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
@@ -1824,6 +1826,85 @@ namespace Oxide.Plugins
         // /ccicontest [strain]: gives one strain clone and 5 sticks carrying the same picture, then reports what the
         // server set. If the sticks show it but the clone doesn't, Rust ignores pictures on clones; if neither does,
         // the picture isn't reaching the game.
+        // ---- Panel measuring (admin) ----
+        // Rust's plant panel opens in the player's own game and the server is never told. To copy it exactly, an admin
+        // aims around plants holding R whenever Rust's panel is showing; every 0.1 s this records where the aim is
+        // relative to each nearby plant's own hit shape. The log shows exactly where the panel turns on and off.
+        private readonly Dictionary<ulong, Timer> measuring = new Dictionary<ulong, Timer>();
+        private const string MeasureUi = "CropCircles.Measure";
+
+        [ChatCommand("ccmeasure")]
+        private void ChatMeasure(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) return;
+            Timer t;
+            if (measuring.TryGetValue(player.userID, out t))
+            {
+                t?.Destroy(); measuring.Remove(player.userID);
+                CuiHelper.DestroyUi(player, MeasureUi);
+                player.ChatMessage("Measuring stopped. Send me today's cropcircles_panel file from oxide/logs/CropCircles (on Carbon: carbon/logs).");
+                return;
+            }
+            var logged = new HashSet<ulong>();
+            LogToFile("panel", $"--- start {DateTime.Now:HH:mm:ss} --- columns: time | plant | stage | held R | eye-to-plant m | aim gap to hit shape m | aim gap to stem m | ray hits plant | aim height above plant base m", this);
+            var held = false;
+            measuring[player.userID] = timer.Every(0.1f, () =>
+            {
+                if (player == null || !player.IsConnected) return;
+                var now = player.serverInput.IsDown(BUTTON.RELOAD);
+                if (now != held)
+                {
+                    held = now;
+                    CuiHelper.DestroyUi(player, MeasureUi);
+                    var c = new CuiElementContainer();
+                    c.Add(new CuiLabel
+                    {
+                        Text = { Text = held ? "MEASURING · PANEL ON" : "MEASURING · hold R while Rust's plant panel shows", FontSize = 13, Align = TextAnchor.MiddleCenter, Color = held ? "0.55 0.85 0.3 1" : "1 1 1 0.8" },
+                        RectTransform = { AnchorMin = "0.5 1", AnchorMax = "0.5 1", OffsetMin = "-260 -120", OffsetMax = "260 -96" }
+                    }, "Overlay", MeasureUi);
+                    CuiHelper.AddUi(player, c);
+                }
+                var origin = player.eyes.position;
+                var dir = player.eyes.HeadForward().normalized;
+                var near = new List<GrowableEntity>();
+                Vis.Entities(origin, 6f, near);
+                var directHits = new HashSet<GrowableEntity>();
+                foreach (var hit in Physics.RaycastAll(new Ray(origin, dir), 6f, ~0, QueryTriggerInteraction.Collide))
+                {
+                    var g = hit.GetEntity() as GrowableEntity;
+                    if (g != null) directHits.Add(g);
+                }
+                foreach (var plant in near)
+                {
+                    if (plant?.net == null || budIds.Contains(plant.net.ID.Value)) continue;
+                    var cols = plant.GetComponentsInChildren<Collider>(true);
+                    if (logged.Add(plant.net.ID.Value))
+                        foreach (var col in cols)
+                            LogToFile("panel", $"  shape of plant {plant.net.ID.Value} ({plant.State}): {col.GetType().Name} '{col.name}' trigger={col.isTrigger} enabled={col.enabled} layer={LayerMask.LayerToName(col.gameObject.layer)} centre-offset={(col.bounds.center - plant.transform.position).ToString("F2")} size={col.bounds.size.ToString("F2")}", this);
+                    var basePos = plant.transform.position;
+                    var dist = Vector3.Distance(origin, basePos);
+                    if (dist > 5f) continue;
+                    // smallest gap between the aim line and the plant's hit shapes, and its stem (base to 1.25 m)
+                    float shapeGap = float.MaxValue, stemGap = float.MaxValue, aimHeight = 0f;
+                    for (var d = 0.2f; d <= 5f; d += 0.02f)
+                    {
+                        var p = origin + dir * d;
+                        foreach (var col in cols)
+                        {
+                            if (col == null || !col.enabled) continue;
+                            try { var gap = Vector3.Distance(p, col.ClosestPoint(p)); if (gap < shapeGap) shapeGap = gap; } catch { }
+                        }
+                        var onStem = basePos + Vector3.up * Mathf.Clamp(p.y - basePos.y, 0f, 1.25f);
+                        var sg = Vector3.Distance(p, onStem);
+                        if (sg < stemGap) { stemGap = sg; aimHeight = p.y - basePos.y; }
+                    }
+                    if (stemGap > 1.2f && !held) continue; // nowhere near this plant
+                    LogToFile("panel", $"{DateTime.Now:HH:mm:ss.f} | {plant.net.ID.Value} | {plant.State} | {(held ? "ON " : "off")} | {dist:F2} | {(shapeGap == float.MaxValue ? "none" : shapeGap.ToString("F3"))} | {stemGap:F3} | {(directHits.Contains(plant) ? "yes" : "no")} | {aimHeight:F2}", this);
+                }
+            });
+            player.ChatMessage("Measuring started. Hold R whenever Rust's plant panel is showing, let go when it closes. Sweep slowly on and off a few plants at different distances and stages, then type /ccmeasure again.");
+        }
+
         [ChatCommand("ccicontest")]
         private void CmdIconTest(BasePlayer player, string command, string[] args)
         {
