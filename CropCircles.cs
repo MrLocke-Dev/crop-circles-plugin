@@ -61,6 +61,7 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, GrowableEntity> buds = new Dictionary<ulong, GrowableEntity>();
         private readonly Dictionary<ulong, GrowableEntity> topBuds = new Dictionary<ulong, GrowableEntity>();
         private readonly Dictionary<ulong, GrowableEntity> dryOverlays = new Dictionary<ulong, GrowableEntity>();
+        private readonly Dictionary<ulong, PlantProperties.State> dryShownStage = new Dictionary<ulong, PlantProperties.State>();
         private readonly Dictionary<ulong, GrowableEntity> strainPlants = new Dictionary<ulong, GrowableEntity>();
         private Timer aimTimer;
         private const string AimUi = "CropCircles.Aim";
@@ -281,6 +282,7 @@ namespace Oxide.Plugins
             buds.Clear();
             topBuds.Clear();
             dryOverlays.Clear();
+            dryShownStage.Clear();
             aimTimer?.Destroy();
             foreach (var p in BasePlayer.activePlayerList) DestroyAimLabel(p, true);
             budIds.Clear();
@@ -530,9 +532,9 @@ namespace Oxide.Plugins
             var strain = StrainByKey(key);
 
             // Dry look: a decorative hemp frozen at Dying, tucked inside the real plant (which keeps growing normally).
-            if (strain != null && strain.DryPlant && hempPrefab != null && plant.State != PlantProperties.State.Seed)
-                EnsureBush(dryOverlays, id, plant, hempPrefab, new[] { 0f, 0f, 0f }, false, PlantProperties.State.Dying, 37f, strain);
-            else KillBush(dryOverlays, id);
+            if (strain != null && strain.DryPlant && hempPrefab != null && plant.State != PlantProperties.State.Seed && plant.State != PlantProperties.State.Dying)
+                UpdateDryOverlay(id, plant, strain);
+            else { KillBush(dryOverlays, id); dryShownStage.Remove(id); }
 
             var full = strain != null && ShouldShowBuds(plant);
             var topOnly = strain != null && !full && config.BudsEnabled && config.TopBudEnabled && config.TopOnlyStages != null
@@ -604,6 +606,35 @@ namespace Oxide.Plugins
             bush.SendNetworkUpdate();
         }
 
+        // The dry plant should be the same size as the real one. A plant that dies keeps the look of the stage it died at,
+        // so: grow the decorative plant to the real plant's stage, let players receive that, then switch it to Dying.
+        private void UpdateDryOverlay(ulong plantId, GrowableEntity plant, Strain strain)
+        {
+            var stage = plant.State;
+            GrowableEntity overlay;
+            dryOverlays.TryGetValue(plantId, out overlay);
+            PlantProperties.State shown;
+            if (overlay != null && !overlay.IsDestroyed && dryShownStage.TryGetValue(plantId, out shown) && shown == stage) return;
+
+            EnsureBush(dryOverlays, plantId, plant, hempPrefab, new[] { 0f, 0f, 0f }, false, stage, 37f, strain);
+            if (!dryOverlays.TryGetValue(plantId, out overlay) || overlay == null || overlay.IsDestroyed) return;
+
+            bypassStateHook = true;
+            try { if (overlay.State != stage) overlay.ChangeState(stage, false); }
+            finally { bypassStateHook = false; }
+            overlay.SendNetworkUpdateImmediate();
+            dryShownStage[plantId] = stage;
+
+            timer.Once(0.3f, () =>
+            {
+                if (overlay == null || overlay.IsDestroyed) return;
+                bypassStateHook = true;
+                try { overlay.ChangeState(PlantProperties.State.Dying, false); }
+                finally { bypassStateHook = false; }
+                overlay.SendNetworkUpdate();
+            });
+        }
+
         private void KillBush(Dictionary<ulong, GrowableEntity> map, ulong plantId)
         {
             GrowableEntity bush;
@@ -619,6 +650,7 @@ namespace Oxide.Plugins
             KillBush(buds, plantId);
             KillBush(topBuds, plantId);
             KillBush(dryOverlays, plantId);
+            dryShownStage.Remove(plantId);
         }
 
         private void RebuildAllBuds()
