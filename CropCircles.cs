@@ -726,7 +726,7 @@ namespace Oxide.Plugins
             }, "Overlay", RootUi);
             c.Add(new CuiPanel
             {
-                Image = { Color = "0.09 0.06 0.12 0.92" },
+                Image = { Color = "0 0 0 0" },
                 RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-520 -300", OffsetMax = "520 300" }
             }, RootUi, FrameUi);
 
@@ -741,13 +741,7 @@ namespace Oxide.Plugins
             Btn(c, FrameUi, "cropcircles.ui.close", 962, 24, 46, 46, PanelH);
 
             // footer
-            Txt(c, FrameUi, $"Next wipe  <color=#F3EFFA><b>{NextWipeShort()}</b></color>", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 36, 556, 300, 40, PanelH);
-            Txt(c, FrameUi, "Discord", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 488, 556, 60, 40, PanelH);
-            Img(c, FrameUi, "field.png", 556, 559, 240, 34, PanelH);
-            ReadOnlyField(c, config.Discord, 556, 559, 240, 34);
-            Txt(c, FrameUi, "Store", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 770, 556, 50, 40, PanelH);
-            Img(c, FrameUi, "field_st.png", 828, 559, 180, 34, PanelH);
-            ReadOnlyField(c, config.Store, 828, 559, 180, 34);
+            Txt(c, FrameUi, $"Next wipe  <color=#F3EFFA><b>{NextWipeShort()}</b></color>", 13, FontRegular, TextAnchor.MiddleLeft, ColMuted, 36, 552, 400, 34, PanelH);
 
             CuiHelper.AddUi(player, c);
             DrawNavAndContent(player, tab);
