@@ -1722,20 +1722,29 @@ namespace Oxide.Plugins
 
         private bool IsAdmin(BasePlayer player) => player != null && (player.IsAdmin || permission.UserHasPermission(player.UserIDString, PermAdmin));
 
-        // /ccicontest [strain]: gives one strain clone and reports which inventory icon it carries.
+        // /ccicontest [strain]: gives one strain clone and 5 sticks carrying the same picture, then reports what the
+        // server set. If the sticks show it but the clone doesn't, Rust ignores pictures on clones; if neither does,
+        // the picture isn't reaching the game.
         [ChatCommand("ccicontest")]
         private void CmdIconTest(BasePlayer player, string command, string[] args)
         {
             if (!IsAdmin(player)) return;
             var strain = StrainByKey(args.Length > 0 ? args[0] : "og") ?? config.Strains.FirstOrDefault();
             if (strain == null) return;
-            var clone = CreateCloneItem(strain, 1);
-            if (clone == null) return;
-            player.GiveItem(clone);
             uint crc;
-            player.ChatMessage(iconCrc.TryGetValue(strain.Key, out crc)
-                ? $"Gave {strain.Name} clone with inventory icon {strain.Icon} (image {crc})."
-                : $"Gave {strain.Name} clone, but its icon {strain.Icon} isn't loaded yet - check the server console.");
+            if (!iconCrc.TryGetValue(strain.Key, out crc)) { player.ChatMessage($"{strain.Name}'s icon {strain.Icon} isn't loaded - check the server console."); return; }
+            var clone = CreateCloneItem(strain, 1);
+            var sticks = ItemManager.CreateByName("sticks", 5);
+            if (sticks != null) SetItemIcon(sticks, crc);
+            if (clone != null) player.GiveItem(clone);
+            if (sticks != null) player.GiveItem(sticks);
+            var member = IconMember();
+            var msg = $"Icon test: picture {crc}, field {member?.Name ?? "none"}, clone has {(clone != null ? GetItemIcon(clone) : 0)}, sticks have {(sticks != null ? GetItemIcon(sticks) : 0)}.";
+            player.ChatMessage(msg);
+            Puts(msg);
+            var uints = typeof(Item).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Where(f => f.FieldType == typeof(uint) || f.FieldType == typeof(ulong)).Select(f => f.Name + "=" + f.GetValue(clone));
+            Puts("Clone number fields: " + string.Join(", ", uints));
         }
 
         [ChatCommand("cctest")]
