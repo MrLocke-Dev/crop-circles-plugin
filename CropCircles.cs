@@ -75,6 +75,7 @@ namespace Oxide.Plugins
         private readonly HashSet<ulong> openTest = new HashSet<ulong>();
         private readonly Dictionary<ulong, string> testPage = new Dictionary<ulong, string>();
         private readonly Dictionary<ulong, string> dryEditStage = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, string> topEditStage = new Dictionary<ulong, string>();
         private static readonly string[] DryStageNames = { "Seedling", "Sapling", "Mature", "Fruiting", "Ripe" };
 
         #endregion
@@ -95,6 +96,15 @@ namespace Oxide.Plugins
             [JsonProperty("Dry-looking plant")] public bool DryPlant = false;
         }
 
+        private class StageTop
+        {
+            public bool Show = true;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Offset (x, y, z)")] public float[] Offset = { 0.05f, 0.8f, -0.05f };
+            [JsonProperty("Extra turn (degrees)")] public float Turn = 45f;
+            [JsonProperty("Growth stage (size)")] public string Size = "Sapling";
+            public bool Flip = true;
+        }
+
         private class DryStage
         {
             public bool Show = true;
@@ -104,7 +114,7 @@ namespace Oxide.Plugins
 
         private class Configuration
         {
-            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 4)
+            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 5)
             [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
             [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
             [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
@@ -146,10 +156,17 @@ namespace Oxide.Plugins
             [JsonProperty("Bud rotation (degrees, relative to the plant)")] public float BudYaw = 90f;
             [JsonProperty("Top bud enabled")] public bool TopBudEnabled = true;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Stages that show only the top bud")] public List<string> TopOnlyStages = new List<string> { "Mature" };
-            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Mature top bud offset (x, y, z)")] public float[] MatureTopOffset = { 0.05f, 0.8f, -0.05f };
-            [JsonProperty("Mature top bud extra turn (degrees)")] public float MatureTopYaw = 45f;
-            [JsonProperty("Mature top bud growth stage")] public string MatureTopStage = "Sapling";
-            [JsonProperty("Mature top bud flip upside down")] public bool MatureTopFlip = true;
+            [JsonProperty("Top bud at Mature")] public StageTop MatureTop = new StageTop { Offset = new[] { 0.05f, 0.8f, -0.05f } };
+            [JsonProperty("Top bud at Fruiting")] public StageTop FruitingTop = new StageTop { Offset = new[] { 0.05f, 1.1f, -0.05f } };
+            // legacy keys from older configs: read once, then dropped from the file
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Mature top bud offset (x, y, z)")] public float[] LegacyMatureOffset;
+            [JsonProperty("Mature top bud extra turn (degrees)")] public float? LegacyMatureYaw;
+            [JsonProperty("Mature top bud growth stage")] public string LegacyMatureStage;
+            [JsonProperty("Mature top bud flip upside down")] public bool? LegacyMatureFlip;
+            public bool ShouldSerializeLegacyMatureOffset() => false;
+            public bool ShouldSerializeLegacyMatureYaw() => false;
+            public bool ShouldSerializeLegacyMatureStage() => false;
+            public bool ShouldSerializeLegacyMatureFlip() => false;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Dry plant per stage (full dry plant sunk to match the real plant's size)")]
             public Dictionary<string, DryStage> DryStages = new Dictionary<string, DryStage>
             {
@@ -194,7 +211,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 4 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 5 };
 
         protected override void LoadConfig()
         {
@@ -238,6 +255,17 @@ namespace Oxide.Plugins
                     Puts("Config updated to version 3: strain name label now matches Rust's panel style.");
                 }
                 if (config.ConfigVersion < 4) config.ConfigVersion = 4;
+                if (config.MatureTop == null) config.MatureTop = new StageTop();
+                if (config.LegacyMatureOffset != null && config.LegacyMatureOffset.Length == 3) config.MatureTop.Offset = config.LegacyMatureOffset;
+                if (config.LegacyMatureYaw.HasValue) config.MatureTop.Turn = config.LegacyMatureYaw.Value;
+                if (!string.IsNullOrEmpty(config.LegacyMatureStage)) config.MatureTop.Size = config.LegacyMatureStage;
+                if (config.LegacyMatureFlip.HasValue) config.MatureTop.Flip = config.LegacyMatureFlip.Value;
+                if (config.FruitingTop == null || config.ConfigVersion < 5)
+                {
+                    // Fruiting starts from the normal top bud settings, so nothing moves unexpectedly
+                    config.FruitingTop = new StageTop { Show = true, Offset = (float[])config.TopBudOffset.Clone(), Turn = config.TopBudYaw, Size = config.TopBudStage, Flip = config.TopBudFlip };
+                }
+                if (config.ConfigVersion < 5) config.ConfigVersion = 5;
                 if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
                 foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };
                 // Older versions appended default lists on every load; collapse any duplicates.
@@ -540,6 +568,13 @@ namespace Oxide.Plugins
             return config.BudsEnabled && config.BudStages.Any(s => string.Equals(s, plant.State.ToString(), StringComparison.OrdinalIgnoreCase));
         }
 
+        private StageTop StageTopFor(PlantProperties.State state)
+        {
+            if (state == PlantProperties.State.Mature) return config.MatureTop;
+            if (state == PlantProperties.State.Fruiting) return config.FruitingTop;
+            return null;
+        }
+
         private int BushCount => buds.Count + topBuds.Count + dryOverlays.Count;
 
         private void UpdateBuds(GrowableEntity plant)
@@ -556,8 +591,10 @@ namespace Oxide.Plugins
             else KillBush(dryOverlays, id);
 
             var full = strain != null && ShouldShowBuds(plant);
-            var topOnly = strain != null && !full && config.BudsEnabled && config.TopBudEnabled && config.TopOnlyStages != null
-                          && config.TopOnlyStages.Any(x => string.Equals(x, plant.State.ToString(), StringComparison.OrdinalIgnoreCase));
+            var stageTop = StageTopFor(plant.State);
+            var topOnly = strain != null && !full && config.BudsEnabled && config.TopBudEnabled
+                          && ((config.TopOnlyStages != null && config.TopOnlyStages.Any(x => string.Equals(x, plant.State.ToString(), StringComparison.OrdinalIgnoreCase)))
+                              || (plant.State == PlantProperties.State.Fruiting && stageTop != null && stageTop.Show));
             if (!full && !topOnly)
             {
                 KillBush(buds, id);
@@ -574,15 +611,16 @@ namespace Oxide.Plugins
 
             if (config.TopBudEnabled)
             {
-                var src = topOnly ? config.MatureTopOffset : config.TopBudOffset;
-                var stageName = topOnly ? config.MatureTopStage : config.TopBudStage;
+                var useStage = stageTop != null && stageTop.Show;
+                var src = useStage ? stageTop.Offset : config.TopBudOffset;
+                var stageName = useStage ? stageTop.Size : config.TopBudStage;
                 PlantProperties.State topStage;
                 if (!Enum.TryParse(stageName, true, out topStage)) topStage = PlantProperties.State.Fruiting;
                 var topOffset = config.TopFollowsMain
                     ? new[] { config.BudOffset[0] + src[0], src[1], config.BudOffset[2] + src[2] }
                     : src;
-                var topYaw = (config.TopFollowsMain ? config.BudYaw : 0f) + (topOnly ? config.MatureTopYaw : config.TopBudYaw);
-                EnsureBush(topBuds, id, plant, prefab, topOffset, topOnly ? config.MatureTopFlip : config.TopBudFlip, topStage, topYaw, strain);
+                var topYaw = (config.TopFollowsMain ? config.BudYaw : 0f) + (useStage ? stageTop.Turn : config.TopBudYaw);
+                EnsureBush(topBuds, id, plant, prefab, topOffset, useStage ? stageTop.Flip : config.TopBudFlip, topStage, topYaw, strain);
             }
             else KillBush(topBuds, id);
         }
@@ -1409,7 +1447,7 @@ namespace Oxide.Plugins
         {
             CuiHelper.DestroyUi(player, TestUi);
             // Rust scales CUI to a 1280x720 layout: keep this panel on the right half so the crosshair stays clear.
-            const float w = 600f, h = 670f;
+            const float w = 600f, h = 692f;
             const string g = "0.22 0.18 0.28 1";
             const string purple = "0.45 0.3 0.7 1";
             var c = new CuiElementContainer();
@@ -1496,13 +1534,21 @@ namespace Oxide.Plugins
                 Btn(c, TestUi, "cropcircles.test.top centre", 510, top + 50, 74, 28, h, "RESET", g, 9);
 
                 top += 86f;
-                Txt(c, TestUi, $"TOP BUD AT MATURE · height {F(config.MatureTopOffset[1])} m · extra X/Z {F(config.MatureTopOffset[0])}/{F(config.MatureTopOffset[2])} · turn +{F(config.MatureTopYaw)}° · {config.MatureTopStage}{(config.MatureTopFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
+                string tes;
+                if (!topEditStage.TryGetValue(player.userID, out tes)) tes = "Mature";
+                var tst = tes == "Fruiting" ? config.FruitingTop : config.MatureTop;
+                Txt(c, TestUi, $"TOP BUD AT {tes.ToUpperInvariant()} · {(tst.Show ? "own settings" : "uses normal top bud")} · height {F(tst.Offset[1])} m · X/Z {F(tst.Offset[0])}/{F(tst.Offset[2])} · turn +{F(tst.Turn)}° · {tst.Size}{(tst.Flip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
+                top += 20f;
+                Btn(c, TestUi, "cropcircles.test.mtop pick Mature", 16, top, 90, 24, h, "MATURE", tes == "Mature" ? "0.61 0.89 0.23 1" : g, 9, tes == "Mature" ? ColOnGreen : ColText);
+                Btn(c, TestUi, "cropcircles.test.mtop pick Fruiting", 110, top, 90, 24, h, "FRUITING", tes == "Fruiting" ? "0.61 0.89 0.23 1" : g, 9, tes == "Fruiting" ? ColOnGreen : ColText);
+                Btn(c, TestUi, "cropcircles.test.mtop show", 204, top, 150, 24, h, tst.Show ? "USE NORMAL TOP BUD" : "USE OWN SETTINGS", purple, 9);
+                top -= 2f;
                 Btn(c, TestUi, "cropcircles.test.mtop up", 16, top + 18, 60, 28, h, "UP 5cm", g, 9);
                 Btn(c, TestUi, "cropcircles.test.mtop down", 80, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
                 Btn(c, TestUi, "cropcircles.test.mtop up25", 150, top + 18, 64, 28, h, "UP 25cm", g, 9);
                 Btn(c, TestUi, "cropcircles.test.mtop down25", 218, top + 18, 72, 28, h, "DOWN 25cm", g, 9);
                 Btn(c, TestUi, "cropcircles.test.mtop stage", 294, top + 18, 120, 28, h, "SIZE: NEXT STAGE", purple, 9);
-                Btn(c, TestUi, "cropcircles.test.mtop flip", 418, top + 18, 60, 28, h, config.MatureTopFlip ? "UNFLIP" : "FLIP", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop flip", 418, top + 18, 60, 28, h, tst.Flip ? "UNFLIP" : "FLIP", g, 9);
                 Btn(c, TestUi, "cropcircles.test.mtop copy", 482, top + 18, 102, 28, h, "COPY FROM TOP", g, 9);
 
                 Btn(c, TestUi, "cropcircles.test.mtop left", 16, top + 50, 70, 28, h, "LEFT 5cm", g, 9);
@@ -1770,28 +1816,36 @@ namespace Oxide.Plugins
         {
             var player = AdminFrom(arg);
             if (player == null) return;
+            string tes;
+            if (!topEditStage.TryGetValue(player.userID, out tes)) tes = "Mature";
+            var t = tes == "Fruiting" ? config.FruitingTop : config.MatureTop;
             switch (arg.GetString(0))
             {
-                case "up": config.MatureTopOffset[1] += 0.05f; break;
-                case "down": config.MatureTopOffset[1] -= 0.05f; break;
-                case "up25": config.MatureTopOffset[1] += 0.25f; break;
-                case "down25": config.MatureTopOffset[1] -= 0.25f; break;
-                case "left": config.MatureTopOffset[0] -= 0.05f; break;
-                case "right": config.MatureTopOffset[0] += 0.05f; break;
-                case "fwd": config.MatureTopOffset[2] += 0.05f; break;
-                case "back": config.MatureTopOffset[2] -= 0.05f; break;
-                case "turn": config.MatureTopYaw = (config.MatureTopYaw + 45f) % 360f; break;
-                case "centre": config.MatureTopOffset[0] = 0f; config.MatureTopOffset[2] = 0f; config.MatureTopYaw = 0f; break;
-                case "flip": config.MatureTopFlip = !config.MatureTopFlip; break;
+                case "pick":
+                    topEditStage[player.userID] = arg.GetString(1) == "Fruiting" ? "Fruiting" : "Mature";
+                    DrawTest(player);
+                    return;
+                case "show": t.Show = !t.Show; break;
+                case "up": t.Offset[1] += 0.05f; break;
+                case "down": t.Offset[1] -= 0.05f; break;
+                case "up25": t.Offset[1] += 0.25f; break;
+                case "down25": t.Offset[1] -= 0.25f; break;
+                case "left": t.Offset[0] -= 0.05f; break;
+                case "right": t.Offset[0] += 0.05f; break;
+                case "fwd": t.Offset[2] += 0.05f; break;
+                case "back": t.Offset[2] -= 0.05f; break;
+                case "turn": t.Turn = (t.Turn + 45f) % 360f; break;
+                case "centre": t.Offset[0] = 0f; t.Offset[2] = 0f; t.Turn = 0f; break;
+                case "flip": t.Flip = !t.Flip; break;
                 case "stage":
-                    var i = Array.FindIndex(TopStages, x => string.Equals(x, config.MatureTopStage, StringComparison.OrdinalIgnoreCase));
-                    config.MatureTopStage = TopStages[(i + 1) % TopStages.Length];
+                    var i = Array.FindIndex(TopStages, x => string.Equals(x, t.Size, StringComparison.OrdinalIgnoreCase));
+                    t.Size = TopStages[(i + 1) % TopStages.Length];
                     break;
                 case "copy":
-                    config.MatureTopOffset = (float[])config.TopBudOffset.Clone();
-                    config.MatureTopYaw = config.TopBudYaw;
-                    config.MatureTopStage = config.TopBudStage;
-                    config.MatureTopFlip = config.TopBudFlip;
+                    t.Offset = (float[])config.TopBudOffset.Clone();
+                    t.Turn = config.TopBudYaw;
+                    t.Size = config.TopBudStage;
+                    t.Flip = config.TopBudFlip;
                     break;
             }
             SaveConfig();
