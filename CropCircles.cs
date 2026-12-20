@@ -151,6 +151,12 @@ namespace Oxide.Plugins
             {
                 config = Config.ReadObject<Configuration>();
                 if (config == null) throw new Exception("empty config");
+                if (string.IsNullOrEmpty(config.ImageBaseUrl) || config.ImageBaseUrl.Contains("YOUR-HOST"))
+                {
+                    config.ImageBaseUrl = new Configuration().ImageBaseUrl;
+                    Puts($"Image base URL was still the placeholder; set it to {config.ImageBaseUrl}");
+                }
+                else if (!config.ImageBaseUrl.EndsWith("/")) config.ImageBaseUrl += "/";
             }
             catch (Exception e)
             {
