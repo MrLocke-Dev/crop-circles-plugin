@@ -64,6 +64,7 @@ namespace Oxide.Plugins
         private Timer aimTimer;
         private const string AimUi = "CropCircles.Aim";
         private readonly Dictionary<ulong, ulong> aimShowing = new Dictionary<ulong, ulong>();
+        private readonly Dictionary<ulong, int> aimMisses = new Dictionary<ulong, int>();
         private readonly HashSet<ulong> budIds = new HashSet<ulong>();
         private readonly HashSet<ulong> testPlants = new HashSet<ulong>();
         private readonly HashSet<ulong> shownThisSession = new HashSet<ulong>();
@@ -284,6 +285,7 @@ namespace Oxide.Plugins
         private void OnPlayerDisconnected(BasePlayer player)
         {
             aimShowing.Remove(player.userID);
+            aimMisses.Remove(player.userID);
             shownThisSession.Remove(player.userID);
             openTab.Remove(player.userID);
             buyCooldown.Remove(player.userID);
@@ -660,7 +662,7 @@ namespace Oxide.Plugins
                 GrowableEntity plant = null;
                 if (config.AimLabel && strainPlants.Count > 0 && !player.IsSleeping() && !player.IsDead())
                 {
-                    plant = PlantInView(player);
+                    plant = PlantUnderCrosshair(player);
                     string key;
                     if (plant?.net != null && data.PlantStrains.TryGetValue(plant.net.ID.Value, out key))
                     {
@@ -669,6 +671,13 @@ namespace Oxide.Plugins
                     }
                 }
 
+                if (target == 0 && showing != 0)
+                {
+                    int misses;
+                    aimMisses.TryGetValue(player.userID, out misses);
+                    if (++misses < 2) { aimMisses[player.userID] = misses; continue; }
+                }
+                aimMisses.Remove(player.userID);
                 if (target == showing) continue;
                 DestroyAimLabel(player);
                 if (target == 0) { aimShowing.Remove(player.userID); continue; }
@@ -677,8 +686,40 @@ namespace Oxide.Plugins
             }
         }
 
+        // Mirrors Rust's own targeting as closely as a server can: a ray that also hits trigger colliders (how plants are
+        // targeted for interaction), skipping the player and other triggers, stopping at the first solid thing in the way.
+        private GrowableEntity PlantUnderCrosshair(BasePlayer player)
+        {
+            var ray = player.eyes.HeadRay();
+            var hits = Physics.RaycastAll(ray, config.AimRange, ~0, QueryTriggerInteraction.Collide);
+            var blockedAt = float.MaxValue;
+            if (hits.Length > 0)
+            {
+                Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                foreach (var hit in hits)
+                {
+                    var ent = hit.GetEntity();
+                    if (ent == player) continue;
+                    var g = ent as GrowableEntity;
+                    if (g != null)
+                    {
+                        if (g.net != null && budIds.Contains(g.net.ID.Value)) g = g.GetParentEntity() as GrowableEntity;
+                        if (g != null) return g;
+                        continue;
+                    }
+                    if (hit.collider != null && hit.collider.isTrigger) continue;
+                    blockedAt = hit.distance; // something solid (wall, planter rim, ground) is in the way
+                    break;
+                }
+            }
+            // Fallback when plant colliders don't register: a slim post that hugs the visible plant.
+            var p = PlantInView(player);
+            if (p != null && (p.transform.position - player.eyes.position).magnitude <= blockedAt + 0.3f) return p;
+            return null;
+        }
+
         // Finds the strain plant the player is looking at without physics: plant colliders are unreliable for raycasts,
-        // so treat each plant as a short vertical post (base to 1.8 m) and pick the nearest one the view line passes close to.
+        // so treat each plant as a short vertical post (base to 1.25 m) and pick the nearest one the view line passes close to.
         private GrowableEntity PlantInView(BasePlayer player)
         {
             var origin = player.eyes.position;
@@ -693,8 +734,8 @@ namespace Oxide.Plugins
                 var a = plant.transform.position;
                 if ((a - origin).sqrMagnitude > maxDist * maxDist) continue;
 
-                // closest approach between the view ray and the segment a..a+1.8m up
-                var b = a + Vector3.up * 1.8f;
+                // closest approach between the view ray and the segment a..a+1.25m up
+                var b = a + Vector3.up * 1.25f;
                 var seg = b - a;
                 var w0 = origin - a;
                 float bb = Vector3.Dot(dir, seg), cc = Vector3.Dot(seg, seg), dd = Vector3.Dot(dir, w0), ee = Vector3.Dot(seg, w0);
@@ -708,7 +749,7 @@ namespace Oxide.Plugins
                 }
                 if (t < 0.2f || t > config.AimRange) continue;
                 var gap = Vector3.Distance(origin + dir * t, a + seg * u);
-                if (gap > 0.35f || t >= bestT) continue;
+                if (gap > 0.25f || t >= bestT) continue;
                 bestT = t;
                 best = plant;
             }
