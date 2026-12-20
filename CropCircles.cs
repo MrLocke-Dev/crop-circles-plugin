@@ -94,7 +94,8 @@ namespace Oxide.Plugins
             public int Price;
             [JsonProperty("Bud colour (red, blue, green, yellow, white, black)")] public string BudColour;
             [JsonProperty("Clone image file")] public string Image;
-            [JsonProperty("Clone item skin id (0 = none)")] public ulong SkinId;
+            [JsonProperty("Inventory icon file (PNG in the image folder, blank = Rust's own)")] public string Icon;
+            [JsonProperty("Clone item skin id (0 = none; only used if there's no inventory icon)")] public ulong SkinId;
             [JsonProperty("Dry-looking plant")] public bool DryPlant = false;
         }
 
@@ -116,7 +117,7 @@ namespace Oxide.Plugins
 
         private class Configuration
         {
-            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 7)
+            [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 8)
             [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
             [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
             [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
@@ -191,6 +192,7 @@ namespace Oxide.Plugins
             [JsonProperty("Show a label on ordinary hemp plants too")] public bool HomeGrownLabel = true;
             [JsonProperty("Name for ordinary hemp plants")] public string HomeGrownName = "Home Grown";
             [JsonProperty("Picture for ordinary hemp plants")] public string HomeGrownImage = "strain_home_grown.png";
+            [JsonProperty("Inventory icon for ordinary hemp clones (blank = Rust's own)")] public string HomeGrownIcon = "icon_home_grown.png";
             [JsonProperty("Look-at label text ({NAME} = capitals, {name}, {genes}, {stage})")] public string AimFormat = "{NAME}";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 200f, 147f };
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label size (width, height)")] public float[] AimSize = { 247f, 39f };
@@ -210,16 +212,16 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
             public List<Strain> Strains = new List<Strain>
             {
-                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "strain_og_kush.png", SkinId = 3859841123UL },
-                new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 100, BudColour = "blue", Image = "strain_blue_dream.png" },
-                new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 100, BudColour = "black", Image = "strain_purple_haze.png" },
-                new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 100, BudColour = "red", Image = "strain_northern_lights.png" },
-                new Strain { Key = "sd", Name = "Sour Diesel", Type = "Sativa", Genes = "GGYYYY", Description = "Big yields, quick turnaround.", Price = 100, BudColour = "yellow", Image = "strain_sour_diesel.png" },
-                new Strain { Key = "ww", Name = "White Widow", Type = "Hybrid", Genes = "GYYYYH", Description = "Max yield with a hardy gene.", Price = 100, BudColour = "white", Image = "strain_white_widow.png" }
+                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "strain_og_kush.png", Icon = "icon_og_kush.png" },
+                new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 100, BudColour = "blue", Image = "strain_blue_dream.png", Icon = "icon_blue_dream.png" },
+                new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 100, BudColour = "black", Image = "strain_purple_haze.png", Icon = "icon_purple_haze.png" },
+                new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 100, BudColour = "red", Image = "strain_northern_lights.png", Icon = "icon_northern_lights.png" },
+                new Strain { Key = "sd", Name = "Sour Diesel", Type = "Sativa", Genes = "GGYYYY", Description = "Big yields, quick turnaround.", Price = 100, BudColour = "yellow", Image = "strain_sour_diesel.png", Icon = "icon_sour_diesel.png" },
+                new Strain { Key = "ww", Name = "White Widow", Type = "Hybrid", Genes = "GYYYYH", Description = "Max yield with a hardy gene.", Price = 100, BudColour = "white", Image = "strain_white_widow.png", Icon = "icon_white_widow.png" }
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 7 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 8 };
 
         protected override void LoadConfig()
         {
@@ -295,13 +297,20 @@ namespace Oxide.Plugins
                     config.ConfigVersion = 7;
                     Puts("Config updated to version 7: new strain pictures.");
                 }
-                // Fill in Workshop icon skins that ship with the plugin, for strains whose skin is still 0.
+                if (config.ConfigVersion < 8)
+                {
+                    // Inventory icons now come from the plugin's own PNGs; the test Workshop skin showed a headwrap.
+                    foreach (var st in config.Strains) if (st != null && st.SkinId == 3859841123UL) st.SkinId = 0;
+                    config.ConfigVersion = 8;
+                    Puts("Config updated to version 8: clone inventory icons now come from the plugin's own pictures.");
+                }
+                // Fill in inventory icons that ship with the plugin, for strains that don't have one yet.
                 var defaultStrains = new Configuration().Strains;
                 foreach (var st in config.Strains)
                 {
-                    if (st == null || st.SkinId != 0) continue;
+                    if (st == null || st.Icon != null) continue;
                     var def = defaultStrains.FirstOrDefault(d => d.Key == st.Key);
-                    if (def != null && def.SkinId != 0) { st.SkinId = def.SkinId; Puts($"{st.Name}: inventory icon skin set to {def.SkinId}."); }
+                    if (def != null) st.Icon = def.Icon;
                 }
                 if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
                 foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };
@@ -352,6 +361,7 @@ namespace Oxide.Plugins
             FindPrefabs();
             foreach (var s in config.Strains) encodedGenes[s.Key] = EncodeGenes(s.Genes);
             RegisterImages();
+            LoadIcons();
             // give ImageLibrary a moment to have its copies ready, then preload for everyone already online
             timer.Once(5f, () => { foreach (var p in BasePlayer.activePlayerList) PreloadImages(p); });
             RebuildAllBuds();
@@ -371,6 +381,7 @@ namespace Oxide.Plugins
             topBuds.Clear();
             dryOverlays.Clear();
             aimTimer?.Destroy();
+            if (iconLoader != null) ServerMgr.Instance.StopCoroutine(iconLoader);
             foreach (var p in BasePlayer.activePlayerList) DestroyAimLabel(p, true);
             budIds.Clear();
             SaveData();
@@ -547,6 +558,56 @@ namespace Oxide.Plugins
             return files;
         }
 
+        // ---- Inventory icons ----
+        // Rust shows a custom picture on any item whose itemImageId is the CRC of a PNG in the server's FileStorage.
+        // The plugin downloads its own icon PNGs once, stores them, and remembers each CRC by strain key.
+        private readonly Dictionary<string, uint> iconCrc = new Dictionary<string, uint>();
+        private Coroutine iconLoader;
+
+        private void LoadIcons()
+        {
+            if (iconLoader != null) ServerMgr.Instance.StopCoroutine(iconLoader);
+            iconCrc.Clear();
+            var jobs = config.Strains.Where(s => s != null && !string.IsNullOrEmpty(s.Icon)).Select(s => new KeyValuePair<string, string>(s.Key, s.Icon)).ToList();
+            if (!string.IsNullOrEmpty(config.HomeGrownIcon)) jobs.Add(new KeyValuePair<string, string>("home", config.HomeGrownIcon));
+            iconLoader = ServerMgr.Instance.StartCoroutine(DownloadIcons(jobs));
+        }
+
+        private System.Collections.IEnumerator DownloadIcons(List<KeyValuePair<string, string>> jobs)
+        {
+            foreach (var job in jobs)
+            {
+                using (var www = UnityEngine.Networking.UnityWebRequest.Get(ImageUrl(job.Value)))
+                {
+                    yield return www.SendWebRequest();
+                    if (www.result != UnityEngine.Networking.UnityWebRequest.Result.Success)
+                    {
+                        PrintWarning($"Couldn't download inventory icon {job.Value}: {www.error}");
+                        continue;
+                    }
+                    var bytes = www.downloadHandler.data;
+                    if (bytes == null || bytes.Length == 0) continue;
+                    iconCrc[job.Key] = FileStorage.server.Store(bytes, FileStorage.Type.png, CommunityEntity.ServerInstance.net.ID);
+                }
+            }
+            Puts($"Loaded {iconCrc.Count} clone inventory icons.");
+            iconLoader = null;
+        }
+
+        // Any hemp clone that lands in a container without an icon gets one: shop strains by their name
+        // ("OG Kush Clone"), plain clones cut from ordinary hemp get the Home Grown icon.
+        private void OnItemAddedToContainer(ItemContainer container, Item item)
+        {
+            if (item?.info == null || item.itemImageId != 0 || iconCrc.Count == 0 || item.info.shortname != "clone.hemp") return;
+            uint crc;
+            var strain = string.IsNullOrEmpty(item.name) ? null : config.Strains.FirstOrDefault(s => s != null && item.name == s.Name + " Clone");
+            if (strain != null ? iconCrc.TryGetValue(strain.Key, out crc) : (string.IsNullOrEmpty(item.name) && iconCrc.TryGetValue("home", out crc)))
+            {
+                item.itemImageId = crc;
+                item.MarkDirty();
+            }
+        }
+
         private CuiRawImageComponent Raw(string file, string color = "1 1 1 1")
         {
             var raw = new CuiRawImageComponent { Color = color };
@@ -567,8 +628,11 @@ namespace Oxide.Plugins
 
         private Item CreateCloneItem(Strain strain, int amount)
         {
-            var item = ItemManager.CreateByName("clone.hemp", amount, strain.SkinId);
+            uint icon;
+            var hasIcon = iconCrc.TryGetValue(strain.Key, out icon);
+            var item = ItemManager.CreateByName("clone.hemp", amount, hasIcon ? 0UL : strain.SkinId);
             if (item == null) return null;
+            if (hasIcon) item.itemImageId = icon;
             item.name = strain.Name + " Clone";
             item.instanceData = new ProtoBuf.Item.InstanceData { ShouldPool = false, dataInt = encodedGenes[strain.Key] };
             item.MarkDirty();
@@ -1568,21 +1632,20 @@ namespace Oxide.Plugins
 
         private bool IsAdmin(BasePlayer player) => player != null && (player.IsAdmin || permission.UserHasPermission(player.UserIDString, PermAdmin));
 
-        // /ccskintest [strain]: gives one strain clone AND one burlap headwrap carrying the same Workshop skin, and
-        // prints the skin each actually has. If the headwrap shows the picture but the clone doesn't, Rust ignores
-        // Workshop icons on hemp clones; if neither does, the Workshop item isn't reaching the game yet.
-        [ChatCommand("ccskintest")]
-        private void CmdSkinTest(BasePlayer player, string command, string[] args)
+        // /ccicontest [strain]: gives one strain clone and reports which inventory icon it carries.
+        [ChatCommand("ccicontest")]
+        private void CmdIconTest(BasePlayer player, string command, string[] args)
         {
             if (!IsAdmin(player)) return;
             var strain = StrainByKey(args.Length > 0 ? args[0] : "og") ?? config.Strains.FirstOrDefault();
             if (strain == null) return;
-            if (strain.SkinId == 0) { player.ChatMessage($"{strain.Name} has no skin id in the config (it's 0)."); return; }
             var clone = CreateCloneItem(strain, 1);
-            var hat = ItemManager.CreateByName("burlap.headwrap", 1, strain.SkinId);
-            if (clone != null) player.GiveItem(clone);
-            if (hat != null) player.GiveItem(hat);
-            player.ChatMessage($"Skin test for {strain.Name}: config skin {strain.SkinId}, clone has skin {clone?.skin}, headwrap has skin {hat?.skin}. Compare their icons.");
+            if (clone == null) return;
+            player.GiveItem(clone);
+            uint crc;
+            player.ChatMessage(iconCrc.TryGetValue(strain.Key, out crc)
+                ? $"Gave {strain.Name} clone with inventory icon {strain.Icon} (image {crc})."
+                : $"Gave {strain.Name} clone, but its icon {strain.Icon} isn't loaded yet - check the server console.");
         }
 
         [ChatCommand("cctest")]

@@ -139,3 +139,14 @@ the config under "Name for ordinary hemp plants" / "Picture for ordinary hemp pl
   pages in and out of view using Rust's in-place UI update (`"update": true`). Nothing is deleted or downloaded
   again. If a Rust or Oxide/Carbon version ever stops tabs from switching, set
   "Switch tabs by showing/hiding (no redraw)" to false to go back to redrawing each tab.
+
+## Clone inventory icons (no Workshop needed)
+
+Rust lets a server put its own picture on any item (`item.itemImageId`, a PNG stored in the server's FileStorage).
+When the plugin loads it downloads its icon PNGs (`images/icon_*.png`, 256×256) and puts them on every strain clone
+pack it gives out. Plain clones cut from ordinary hemp get the Home Grown icon. Clones a player already holds get
+their icon the next time they're moved into an inventory or box.
+
+Each strain's icon is the config setting "Inventory icon file"; the Home Grown one is
+"Inventory icon for ordinary hemp clones". Leave either blank to keep Rust's own clone icon. Admins can test with
+`/ccicontest og`.
