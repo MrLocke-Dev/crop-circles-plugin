@@ -79,7 +79,7 @@ Each strain can have a **dry-looking plant** (`Dry-looking plant` per strain, or
 
 ## Strain pictures
 
-The shop cards and the strain name bar use illustrations of each strain's plant (in-game leaf colours, berry buds in the strain's colour) (`images/strain_*.png`).
+The shop cards and the strain name bar use illustrations of each strain's plant (in-game leaf colours, berry buds in the strain's colour; more Y genes = more berries) (`images/strain_*.png`).
 
 ### Inventory icons (needs one manual step)
 
