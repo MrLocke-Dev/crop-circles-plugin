@@ -592,6 +592,7 @@ namespace Oxide.Plugins
                 }
             }
             Puts($"Loaded {iconCrc.Count} clone inventory icons.");
+            IconMember();
             iconLoader = null;
         }
 
@@ -599,14 +600,54 @@ namespace Oxide.Plugins
         // ("OG Kush Clone"), plain clones cut from ordinary hemp get the Home Grown icon.
         private void OnItemAddedToContainer(ItemContainer container, Item item)
         {
-            if (item?.info == null || item.itemImageId != 0 || iconCrc.Count == 0 || item.info.shortname != "clone.hemp") return;
+            if (item?.info == null || iconCrc.Count == 0 || item.info.shortname != "clone.hemp" || GetItemIcon(item) != 0) return;
             uint crc;
             var strain = string.IsNullOrEmpty(item.name) ? null : config.Strains.FirstOrDefault(s => s != null && item.name == s.Name + " Clone");
             if (strain != null ? iconCrc.TryGetValue(strain.Key, out crc) : (string.IsNullOrEmpty(item.name) && iconCrc.TryGetValue("home", out crc)))
+                SetItemIcon(item, crc);
+        }
+
+        // Rust's per-item picture (a FileStorage CRC) isn't named the same in every version, so find it once: a uint
+        // field or property on Item whose name mentions "image" or "icon". Without one, clones keep Rust's icon.
+        private System.Reflection.MemberInfo iconMember;
+        private bool iconMemberChecked;
+
+        private System.Reflection.MemberInfo IconMember()
+        {
+            if (iconMemberChecked) return iconMember;
+            iconMemberChecked = true;
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var candidates = new List<System.Reflection.MemberInfo>();
+            foreach (var f in typeof(Item).GetFields(flags))
+                if (f.FieldType == typeof(uint) && (f.Name.IndexOf("image", StringComparison.OrdinalIgnoreCase) >= 0 || f.Name.IndexOf("icon", StringComparison.OrdinalIgnoreCase) >= 0)) candidates.Add(f);
+            foreach (var p in typeof(Item).GetProperties(flags))
+                if (p.PropertyType == typeof(uint) && p.CanWrite && (p.Name.IndexOf("image", StringComparison.OrdinalIgnoreCase) >= 0 || p.Name.IndexOf("icon", StringComparison.OrdinalIgnoreCase) >= 0)) candidates.Add(p);
+            iconMember = candidates.FirstOrDefault(m => m.Name.IndexOf("image", StringComparison.OrdinalIgnoreCase) >= 0) ?? candidates.FirstOrDefault();
+            if (iconMember != null) Puts($"Clone inventory icons use Item.{iconMember.Name}.");
+            else
             {
-                item.itemImageId = crc;
-                item.MarkDirty();
+                var names = typeof(Item).GetFields(flags).Select(f => f.FieldType.Name + " " + f.Name)
+                    .Concat(typeof(Item).GetProperties(flags).Select(p => p.PropertyType.Name + " " + p.Name)).ToList();
+                PrintWarning("This Rust version has no per-item picture field, so clones keep Rust's icon. Item has: " + string.Join(", ", names));
             }
+            return iconMember;
+        }
+
+        private uint GetItemIcon(Item item)
+        {
+            var m = IconMember();
+            if (m == null) return 1; // nothing to set; treat as already done
+            var v = m is System.Reflection.FieldInfo ? ((System.Reflection.FieldInfo)m).GetValue(item) : ((System.Reflection.PropertyInfo)m).GetValue(item, null);
+            return v is uint ? (uint)v : 0;
+        }
+
+        private void SetItemIcon(Item item, uint crc)
+        {
+            var m = IconMember();
+            if (m == null || item == null) return;
+            if (m is System.Reflection.FieldInfo) ((System.Reflection.FieldInfo)m).SetValue(item, crc);
+            else ((System.Reflection.PropertyInfo)m).SetValue(item, crc, null);
+            item.MarkDirty();
         }
 
         // FileStorage.Store's arguments differ between Rust versions, so find the version this server has and fill
@@ -681,7 +722,7 @@ namespace Oxide.Plugins
             var hasIcon = iconCrc.TryGetValue(strain.Key, out icon);
             var item = ItemManager.CreateByName("clone.hemp", amount, hasIcon ? 0UL : strain.SkinId);
             if (item == null) return null;
-            if (hasIcon) item.itemImageId = icon;
+            if (hasIcon) SetItemIcon(item, icon);
             item.name = strain.Name + " Clone";
             item.instanceData = new ProtoBuf.Item.InstanceData { ShouldPool = false, dataInt = encodedGenes[strain.Key] };
             item.MarkDirty();
