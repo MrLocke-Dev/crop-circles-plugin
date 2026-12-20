@@ -1079,6 +1079,7 @@ namespace Oxide.Plugins
             var hits = Physics.RaycastAll(ray, config.AimRange, ~0, QueryTriggerInteraction.Collide);
             var blockedAt = float.MaxValue;
             var blockedPoint = Vector3.zero;
+            BaseEntity blockedBy = null;
             if (hits.Length > 0)
             {
                 Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -1096,6 +1097,7 @@ namespace Oxide.Plugins
                     if (hit.collider != null && hit.collider.isTrigger) continue;
                     blockedAt = hit.distance; // something solid (wall, planter rim, ground) is in the way
                     blockedPoint = hit.point;
+                    blockedBy = ent;
                     break;
                 }
             }
@@ -1104,7 +1106,10 @@ namespace Oxide.Plugins
             // or anything else solid. Otherwise Rust shows PICKUP / OPEN and keeps its plant panel shut.
             float at;
             var p = PlantInView(player, showing, out at);
-            if (p == null || at > blockedAt + 0.1f) return null; // leaves lie over the soil right round the stem
+            if (p == null) return null;
+            // A planter's hit shape sits above the soil its plants grow from, so it never hides its own plants.
+            if (blockedBy != null && p.GetParentEntity() == blockedBy) return at <= blockedAt + 0.6f ? p : null;
+            if (at > blockedAt + 0.1f) return null; // leaves lie over the soil right round the stem
             return p;
         }
 
