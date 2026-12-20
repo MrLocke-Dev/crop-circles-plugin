@@ -132,6 +132,8 @@ namespace Oxide.Plugins
             [JsonProperty("Top bud offset from plant base (x, y, z)")] public float[] TopBudOffset = { 0f, 0.75f, 0f };
             [JsonProperty("Top bud growth stage (younger = smaller: Sapling, Mature, Fruiting, Ripe)")] public string TopBudStage = "Fruiting";
             [JsonProperty("Top bud flip upside down")] public bool TopBudFlip = false;
+            [JsonProperty("Top bud extra turn (degrees, added to the main bud turn)")] public float TopBudYaw = 0f;
+            [JsonProperty("Top bud follows the main bud sideways position")] public bool TopFollowsMain = true;
             [JsonProperty("Floating strain labels enabled (uses ddraw: briefly flags non-admins as admin)")] public bool FloatingLabels = true;
             [JsonProperty("Floating label range (metres)")] public float LabelRange = 8f;
             [JsonProperty("Floating label refresh (seconds)")] public float LabelRefresh = 1f;
@@ -476,18 +478,22 @@ namespace Oxide.Plugins
             string prefab;
             if (!berryPrefabs.TryGetValue(strain.BudColour.ToLowerInvariant(), out prefab)) return;
 
-            EnsureBush(buds, id, plant, prefab, config.BudOffset, config.BudFlip, PlantProperties.State.Ripe);
+            EnsureBush(buds, id, plant, prefab, config.BudOffset, config.BudFlip, PlantProperties.State.Ripe, config.BudYaw);
 
             if (config.TopBudEnabled)
             {
                 PlantProperties.State topStage;
                 if (!Enum.TryParse(config.TopBudStage, true, out topStage)) topStage = PlantProperties.State.Fruiting;
-                EnsureBush(topBuds, id, plant, prefab, config.TopBudOffset, config.TopBudFlip, topStage);
+                var topOffset = config.TopFollowsMain
+                    ? new[] { config.BudOffset[0] + config.TopBudOffset[0], config.TopBudOffset[1], config.BudOffset[2] + config.TopBudOffset[2] }
+                    : config.TopBudOffset;
+                var topYaw = (config.TopFollowsMain ? config.BudYaw : 0f) + config.TopBudYaw;
+                EnsureBush(topBuds, id, plant, prefab, topOffset, config.TopBudFlip, topStage, topYaw);
             }
             else KillBush(topBuds, id);
         }
 
-        private void EnsureBush(Dictionary<ulong, GrowableEntity> map, ulong plantId, GrowableEntity plant, string prefab, float[] offset, bool flip, PlantProperties.State stage)
+        private void EnsureBush(Dictionary<ulong, GrowableEntity> map, ulong plantId, GrowableEntity plant, string prefab, float[] offset, bool flip, PlantProperties.State stage, float yaw)
         {
             GrowableEntity existing;
             if (map.TryGetValue(plantId, out existing) && existing != null && !existing.IsDestroyed) return;
@@ -498,7 +504,7 @@ namespace Oxide.Plugins
             bush.enableSaving = false;
             bush.SetParent(plant, false, false);
             bush.transform.localPosition = new Vector3(offset[0], offset[1], offset[2]);
-            bush.transform.localRotation = Quaternion.Euler(flip ? 180f : 0f, config.BudYaw, 0f);
+            bush.transform.localRotation = Quaternion.Euler(flip ? 180f : 0f, yaw, 0f);
             bush.Spawn();
 
             budIds.Add(bush.net.ID.Value);
@@ -1163,7 +1169,7 @@ namespace Oxide.Plugins
         {
             CuiHelper.DestroyUi(player, TestUi);
             // Rust scales CUI to a 1280x720 layout: keep this panel on the right half so the crosshair stays clear.
-            const float w = 600f, h = 586f;
+            const float w = 600f, h = 618f;
             const string g = "0.22 0.18 0.28 1";
             const string purple = "0.45 0.3 0.7 1";
             var c = new CuiElementContainer();
@@ -1225,7 +1231,7 @@ namespace Oxide.Plugins
             Btn(c, TestUi, "cropcircles.test.buds centre", 396, top + 50, 188, 28, h, "RESET SIDEWAYS + TURN", g, 9);
 
             top += 86f;
-            Txt(c, TestUi, $"TOP BUD (SMALLER) · {(config.TopBudEnabled ? "ON" : "OFF")} · height {F(config.TopBudOffset[1])} m · stage {config.TopBudStage}{(config.TopBudFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
+            Txt(c, TestUi, $"TOP BUD (SMALLER) · {(config.TopBudEnabled ? "ON" : "OFF")} · height {F(config.TopBudOffset[1])} m · extra X/Z {F(config.TopBudOffset[0])}/{F(config.TopBudOffset[2])} · turn +{F(config.TopBudYaw)}° · {config.TopBudStage}{(config.TopBudFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
             Btn(c, TestUi, "cropcircles.test.top toggle", 16, top + 18, 70, 28, h, config.TopBudEnabled ? "TOP OFF" : "TOP ON", g, 9);
             Btn(c, TestUi, "cropcircles.test.top up", 90, top + 18, 60, 28, h, "UP 5cm", g, 9);
             Btn(c, TestUi, "cropcircles.test.top down", 154, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
@@ -1234,7 +1240,15 @@ namespace Oxide.Plugins
             Btn(c, TestUi, "cropcircles.test.top stage", 368, top + 18, 136, 28, h, "SIZE: NEXT STAGE", purple, 9);
             Btn(c, TestUi, "cropcircles.test.top flip", 508, top + 18, 76, 28, h, config.TopBudFlip ? "UNFLIP" : "FLIP", g, 9);
 
-            top += 54f;
+            Btn(c, TestUi, "cropcircles.test.top left", 16, top + 50, 70, 28, h, "LEFT 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top right", 90, top + 50, 70, 28, h, "RIGHT 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top fwd", 164, top + 50, 80, 28, h, "FORWARD 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top back", 248, top + 50, 70, 28, h, "BACK 5cm", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top turn", 322, top + 50, 70, 28, h, "TURN 45°", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top follow", 396, top + 50, 110, 28, h, config.TopFollowsMain ? "FOLLOW MAIN: ON" : "FOLLOW MAIN: OFF", g, 9);
+            Btn(c, TestUi, "cropcircles.test.top centre", 510, top + 50, 74, 28, h, "RESET", g, 9);
+
+            top += 86f;
             Txt(c, TestUi, $"TEST PLANTS · FLOATING LABELS {(config.FloatingLabels ? "ON" : "OFF")} at {F(config.LabelHeight)} m", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
             Btn(c, TestUi, "cropcircles.test.buds stages", 16, top + 18, 130, 28, h, config.BudStages.Contains("Fruiting") ? "BUDS AT RIPE ONLY" : "BUDS FRUITING + RIPE", g, 9);
             Btn(c, TestUi, "cropcircles.test.freeze", 150, top + 18, 110, 28, h, config.FreezeTestPlants ? "LET THEM GROW" : "FREEZE STAGES", g, 9);
@@ -1408,6 +1422,13 @@ namespace Oxide.Plugins
                 case "up25": config.TopBudOffset[1] += 0.25f; break;
                 case "down25": config.TopBudOffset[1] -= 0.25f; break;
                 case "flip": config.TopBudFlip = !config.TopBudFlip; break;
+                case "left": config.TopBudOffset[0] -= 0.05f; break;
+                case "right": config.TopBudOffset[0] += 0.05f; break;
+                case "fwd": config.TopBudOffset[2] += 0.05f; break;
+                case "back": config.TopBudOffset[2] -= 0.05f; break;
+                case "turn": config.TopBudYaw = (config.TopBudYaw + 45f) % 360f; break;
+                case "follow": config.TopFollowsMain = !config.TopFollowsMain; break;
+                case "centre": config.TopBudOffset[0] = 0f; config.TopBudOffset[2] = 0f; config.TopBudYaw = 0f; break;
                 case "stage":
                     var i = Array.FindIndex(TopStages, x => string.Equals(x, config.TopBudStage, StringComparison.OrdinalIgnoreCase));
                     config.TopBudStage = TopStages[(i + 1) % TopStages.Length];

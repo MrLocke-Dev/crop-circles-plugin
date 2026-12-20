@@ -54,7 +54,7 @@ The bench sits on the right half of the screen so the plant under your crosshair
 | **FLIP BUDS** | Turns the bud bush upside down so its berries hang down into the hemp from above. Moves it near the top of the plant to start. |
 | **UP / DOWN 5cm, UP / DOWN 25cm** | Moves the buds up or down inside the plant, live. Saved to the config. |
 | **LABELS ON / OFF, UP / DN** | Floating strain labels (coloured dots + name) above nearby strain plants, and their height. |
-| **TOP BUD row** | A second, smaller berry bush near the top of the plant. Rust can't shrink objects, so "smaller" means a younger growth stage: **SIZE: NEXT STAGE** cycles Sapling → Mature → Fruiting → Ripe. Also has its own height buttons, flip and on/off. |
+| **TOP BUD row** | A second, smaller berry bush near the top of the plant. Rust can't shrink objects, so "smaller" means a younger growth stage: **SIZE: NEXT STAGE** cycles Sapling → Mature → Fruiting → Ripe. Also has its own height buttons, flip and on/off. It follows the main bud's sideways position and turn (**FOLLOW MAIN**), and its own **LEFT / RIGHT / FORWARD / BACK / TURN** buttons add a fine-tune on top; **RESET** clears that fine-tune. |
 | **LEFT / RIGHT / FORWARD / BACK 5cm, TURN 45°** | Nudges the buds sideways or turns them, relative to the plant, to centre them. **RESET SIDEWAYS** puts them back in the middle. |
 | **RESPAWN** | Rebuilds all buds, e.g. after changing a colour in the config. |
 | **BUDS FROM FRUITING** | Switches between buds at Ripe only, and at Fruiting + Ripe. |
