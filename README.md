@@ -122,3 +122,10 @@ Send me the console error and I'll fix it.
 Player: `/info` (toggle panel), `/shop`, `/rules`, `/grow`, `/wipe`
 Admin: `/cctest`
 Data: plant strains are kept in `oxide/data/CropCircles.json`. Purchases are logged to `oxide/logs/CropCircles/`.
+
+### Home Grown label
+
+Ordinary hemp (wild seeds and plain clones, not bought from the shop) also gets the look-at label. It says
+"Home Grown" with a plain green plant picture (`images/strain_home_grown.png`). Change the name or picture in
+the config under "Name for ordinary hemp plants" / "Picture for ordinary hemp plants", or turn it off with
+"Show a label on ordinary hemp plants too".

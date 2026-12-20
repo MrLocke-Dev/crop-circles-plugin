@@ -183,6 +183,9 @@ namespace Oxide.Plugins
             [JsonProperty("Top bud follows the main bud sideways position")] public bool TopFollowsMain = true;
             [JsonProperty("Show strain name in the UI when looking at a strain plant")] public bool AimLabel = true;
             [JsonProperty("Look-at label range (metres)")] public float AimRange = 3f;
+            [JsonProperty("Show a label on ordinary hemp plants too")] public bool HomeGrownLabel = true;
+            [JsonProperty("Name for ordinary hemp plants")] public string HomeGrownName = "Home Grown";
+            [JsonProperty("Picture for ordinary hemp plants")] public string HomeGrownImage = "strain_home_grown.png";
             [JsonProperty("Look-at label text ({NAME} = capitals, {name}, {genes}, {stage})")] public string AimFormat = "{NAME}";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 200f, 147f };
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label size (width, height)")] public float[] AimSize = { 247f, 39f };
@@ -517,6 +520,7 @@ namespace Oxide.Plugins
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
+            if (!string.IsNullOrEmpty(config.HomeGrownImage)) files.Add(config.HomeGrownImage);
             return files;
         }
 
@@ -794,7 +798,7 @@ namespace Oxide.Plugins
                 ulong target = 0;
                 Strain strain = null;
                 GrowableEntity plant = null;
-                if (config.AimLabel && strainPlants.Count > 0 && !player.IsSleeping() && !player.IsDead())
+                if (config.AimLabel && (strainPlants.Count > 0 || config.HomeGrownLabel) && !player.IsSleeping() && !player.IsDead())
                 {
                     plant = PlantUnderCrosshair(player);
                     string key;
@@ -802,6 +806,11 @@ namespace Oxide.Plugins
                     {
                         strain = StrainByKey(key);
                         if (strain != null) target = plant.net.ID.Value;
+                    }
+                    else if (plant?.net != null && config.HomeGrownLabel && IsHemp(plant))
+                    {
+                        strain = HomeGrown();
+                        target = plant.net.ID.Value;
                     }
                 }
 
@@ -818,6 +827,18 @@ namespace Oxide.Plugins
                 aimShowing[player.userID] = target;
                 DrawAimLabel(player, strain, plant);
             }
+        }
+
+        private static bool IsHemp(GrowableEntity plant) =>
+            plant != null && plant.ShortPrefabName != null && plant.ShortPrefabName.StartsWith("hemp", StringComparison.OrdinalIgnoreCase);
+
+        // Ordinary hemp (not bought from the shop) gets a plain label: no strain, green, no buds.
+        private Strain homeGrown;
+        private Strain HomeGrown()
+        {
+            if (homeGrown == null || homeGrown.Name != config.HomeGrownName || homeGrown.Image != config.HomeGrownImage)
+                homeGrown = new Strain { Key = "home", Name = config.HomeGrownName, Type = "", Genes = "", BudColour = "green", Image = config.HomeGrownImage };
+            return homeGrown;
         }
 
         // Mirrors Rust's own targeting as closely as a server can: a ray that also hits trigger colliders (how plants are
@@ -862,7 +883,15 @@ namespace Oxide.Plugins
             GrowableEntity best = null;
             var bestT = float.MaxValue;
 
-            foreach (var plant in strainPlants.Values)
+            var candidates = new List<GrowableEntity>(strainPlants.Values);
+            if (config.HomeGrownLabel)
+            {
+                var near = new List<GrowableEntity>();
+                Vis.Entities(origin, maxDist, near);
+                foreach (var g in near)
+                    if (g?.net != null && IsHemp(g) && !budIds.Contains(g.net.ID.Value) && !strainPlants.ContainsKey(g.net.ID.Value)) candidates.Add(g);
+            }
+            foreach (var plant in candidates)
             {
                 if (plant == null || plant.IsDestroyed) continue;
                 var a = plant.transform.position;
