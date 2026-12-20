@@ -267,7 +267,7 @@ namespace Oxide.Plugins
             buds.Clear();
             topBuds.Clear();
             aimTimer?.Destroy();
-            foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, AimUi);
+            foreach (var p in BasePlayer.activePlayerList) DestroyAimLabel(p, true);
             budIds.Clear();
             SaveData();
         }
@@ -643,7 +643,7 @@ namespace Oxide.Plugins
         private void StartLabelTimer()
         {
             aimTimer?.Destroy();
-            aimTimer = timer.Every(0.25f, UpdateAimLabels);
+            aimTimer = timer.Every(0.1f, UpdateAimLabels);
         }
 
         // Shows the strain name in the UI while a player's crosshair is on a strain plant (or its buds).
@@ -670,7 +670,7 @@ namespace Oxide.Plugins
                 }
 
                 if (target == showing) continue;
-                CuiHelper.DestroyUi(player, AimUi);
+                DestroyAimLabel(player);
                 if (target == 0) { aimShowing.Remove(player.userID); continue; }
                 aimShowing[player.userID] = target;
                 DrawAimLabel(player, strain, plant);
@@ -708,11 +708,31 @@ namespace Oxide.Plugins
                 }
                 if (t < 0.2f || t > config.AimRange) continue;
                 var gap = Vector3.Distance(origin + dir * t, a + seg * u);
-                if (gap > 0.45f || t >= bestT) continue;
+                if (gap > 0.35f || t >= bestT) continue;
                 bestT = t;
                 best = plant;
             }
             return best;
+        }
+
+        private const float AimFade = 0.2f;
+        private readonly Dictionary<ulong, int> aimParts = new Dictionary<ulong, int>();
+
+        private readonly Dictionary<ulong, string> aimRoot = new Dictionary<ulong, string>();
+        private int aimSeq;
+
+        // Fades the label's parts out, then removes their (transparent) container once the fade is done.
+        private void DestroyAimLabel(BasePlayer player, bool instant = false)
+        {
+            string root;
+            if (!aimRoot.TryGetValue(player.userID, out root)) return;
+            aimRoot.Remove(player.userID);
+            int parts;
+            if (aimParts.TryGetValue(player.userID, out parts) && !instant)
+                for (var i = parts - 1; i >= 0; i--) CuiHelper.DestroyUi(player, $"{root}.{i}");
+            aimParts.Remove(player.userID);
+            if (instant) { CuiHelper.DestroyUi(player, root); return; }
+            timer.Once(AimFade + 0.05f, () => { if (player != null && player.IsConnected) CuiHelper.DestroyUi(player, root); });
         }
 
         private void DrawAimLabel(BasePlayer player, Strain strain, GrowableEntity plant)
@@ -723,13 +743,21 @@ namespace Oxide.Plugins
             var text = config.AimFormat.Replace("{NAME}", strain.Name.ToUpperInvariant()).Replace("{name}", strain.Name).Replace("{genes}", strain.Genes).Replace("{stage}", plant.State.ToString());
 
             float w = config.AimSize[0], h = config.AimSize[1], x = config.AimPos[0], y = config.AimPos[1];
+            var root = $"{AimUi}.{++aimSeq}";
+            aimRoot[player.userID] = root;
             var c = new CuiElementContainer();
             c.Add(new CuiPanel
             {
-                Image = { Color = config.AimSolid ? config.AimSolidColour : "0 0 0 0" },
+                Image = { Color = "0 0 0 0" },
                 RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(x - w / 2)} {F(y - h / 2)}", OffsetMax = $"{F(x + w / 2)} {F(y + h / 2)}" }
-            }, "Overall", AimUi);
-            if (!config.AimSolid) Img(c, AimUi, "balance.png", 0, 0, w, h, h);
+            }, "Overall", root);
+            if (config.AimSolid)
+                c.Add(new CuiPanel
+                {
+                    Image = { Color = config.AimSolidColour },
+                    RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
+                }, root);
+            if (!config.AimSolid) Img(c, root, "balance.png", 0, 0, w, h, h);
 
             // Icon cell, like Rust's own: a slightly lighter square on the left holding the strain's clone picture.
             var cell = h * (40f / 39f);
@@ -738,11 +766,25 @@ namespace Oxide.Plugins
                 {
                     Image = { Color = config.AimCellColour },
                     RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "0 0", OffsetMax = $"{F(cell)} {F(h)}" }
-                }, AimUi);
+                }, root);
             var pad = h * 0.12f;
-            Img(c, AimUi, strain.Image, pad, pad, cell - pad * 2, h - pad * 2, h);
+            Img(c, root, strain.Image, pad, pad, cell - pad * 2, h - pad * 2, h);
             var textX = cell + h * 0.22f;
-            Txt(c, AimUi, text, (int)Mathf.Clamp(h * 0.3f, 9f, 16f), FontBold, TextAnchor.MiddleLeft, config.AimTextColour, textX, 0, w - textX - 6, h, h);
+            Txt(c, root, text, (int)Mathf.Clamp(h * 0.3f, 9f, 16f), FontBold, TextAnchor.MiddleLeft, config.AimTextColour, textX, 0, w - textX - 6, h, h);
+            // Match Rust's plant panel: ~0.2 s fade in and out. Each part is named so it can fade out on its own.
+            var n = 0;
+            foreach (var el in c)
+            {
+                if (el.Name != root) el.Name = $"{root}.{n++}";
+                el.FadeOut = AimFade;
+                foreach (var comp in el.Components)
+                {
+                    var img = comp as CuiImageComponent; if (img != null) img.FadeIn = AimFade;
+                    var raw = comp as CuiRawImageComponent; if (raw != null) raw.FadeIn = AimFade;
+                    var txt = comp as CuiTextComponent; if (txt != null) txt.FadeIn = AimFade;
+                }
+            }
+            aimParts[player.userID] = n;
             CuiHelper.AddUi(player, c);
         }
 
@@ -1548,7 +1590,7 @@ namespace Oxide.Plugins
             }
             SaveConfig();
             aimShowing.Clear(); // force a redraw with the new layout
-            foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, AimUi);
+            foreach (var p in BasePlayer.activePlayerList) DestroyAimLabel(p, true);
             DrawTest(player);
         }
 
