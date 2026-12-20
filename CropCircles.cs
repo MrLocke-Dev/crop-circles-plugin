@@ -382,6 +382,7 @@ namespace Oxide.Plugins
                 CuiHelper.DestroyUi(p, RootUi);
                 CuiHelper.DestroyUi(p, TestUi);
                 CuiHelper.DestroyUi(p, PreloadUi);
+                CuiHelper.DestroyUi(p, PreloadIconsUi);
             }
             foreach (var bush in buds.Values.Concat(topBuds.Values).Concat(dryOverlays.Values).ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
             buds.Clear();
@@ -600,6 +601,7 @@ namespace Oxide.Plugins
             }
             Puts($"Loaded {iconCrc.Count} clone inventory icons.");
             IconMember();
+            foreach (var p in BasePlayer.activePlayerList) PreloadIcons(p);
             iconLoader = null;
         }
 
@@ -611,7 +613,10 @@ namespace Oxide.Plugins
             uint crc = 0;
             var strain = string.IsNullOrEmpty(item.name) ? null : config.Strains.FirstOrDefault(s => s != null && item.name == s.Name + " Clone");
             if (strain != null ? iconCrc.TryGetValue(strain.Key, out crc) : (string.IsNullOrEmpty(item.name) && iconCrc.TryGetValue("home", out crc)))
+            {
                 SetItemIcon(item, crc);
+                RefreshIconLater(item);
+            }
         }
 
         // Clones with different pictures (or a strain clone and a plain one) must not merge into one stack,
@@ -648,6 +653,14 @@ namespace Oxide.Plugins
                 PrintWarning("This Rust version has no per-item picture field, so clones keep Rust's icon. Item has: " + string.Join(", ", names));
             }
             return iconMember;
+        }
+
+        // A player's game draws the item before it has fetched the picture, and only redraws when the item changes.
+        // Nudging the item a moment later makes the picture appear without the player moving it.
+        private void RefreshIconLater(Item item)
+        {
+            foreach (var delay in new[] { 0.5f, 1.5f })
+                timer.Once(delay, () => { if (item != null && item.parent != null) item.MarkDirty(); });
         }
 
         private uint GetItemIcon(Item item)
@@ -758,7 +771,11 @@ namespace Oxide.Plugins
             var hasIcon = iconCrc.TryGetValue(strain.Key, out icon);
             var item = ItemManager.CreateByName("clone.hemp", amount);
             if (item == null) return null;
-            if (hasIcon) SetItemIcon(item, icon);
+            if (hasIcon)
+            {
+                SetItemIcon(item, icon);
+                RefreshIconLater(item);
+            }
             item.name = strain.Name + " Clone";
             item.instanceData = new ProtoBuf.Item.InstanceData { ShouldPool = false, dataInt = encodedGenes[strain.Key] };
             item.MarkDirty();
@@ -1518,8 +1535,27 @@ namespace Oxide.Plugins
         // downloads and keeps them all before the panel is ever opened.
         private readonly HashSet<ulong> preloaded = new HashSet<ulong>();
 
+        private const string PreloadIconsUi = "CropCircles.PreloadIcons";
+
+        // The clone icon pictures, drawn 1 pixel big off-screen, so the player's game has them before any clone arrives.
+        private void PreloadIcons(BasePlayer player)
+        {
+            if (player == null || !player.IsConnected || iconCrc.Count == 0) return;
+            CuiHelper.DestroyUi(player, PreloadIconsUi);
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "-4 -4", OffsetMax = "-2 -2" } }, "Under", PreloadIconsUi);
+            foreach (var crc in iconCrc.Values.Distinct())
+                c.Add(new CuiElement
+                {
+                    Parent = PreloadIconsUi,
+                    Components = { new CuiRawImageComponent { Png = crc.ToString(), Color = "1 1 1 0.01" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" } }
+                });
+            CuiHelper.AddUi(player, c);
+        }
+
         private void PreloadImages(BasePlayer player)
         {
+            PreloadIcons(player);
             if (!config.PreloadImages || player == null || !player.IsConnected || preloaded.Contains(player.userID)) return;
             preloaded.Add(player.userID);
             CuiHelper.DestroyUi(player, PreloadUi);
