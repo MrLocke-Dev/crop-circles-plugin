@@ -14,6 +14,12 @@ Works on **Oxide/uMod** and **Carbon**.
 
 ---
 
+
+## Design and plugin stay in sync
+
+The welcome panel design canvas and this plugin must always match. Every change to one is made
+to the other at the same time: layout, text, colours and pictures. See `CLAUDE.md` for the full rule.
+
 ## 1. Install
 
 1. Images: nothing to do. The plugin loads them from this repo's `images/` folder by default (`https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/`). If you host them elsewhere, keep the file names and change `Image base URL`.

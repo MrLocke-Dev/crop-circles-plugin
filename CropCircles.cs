@@ -1349,16 +1349,16 @@ namespace Oxide.Plugins
         private void DrawWipe(CuiElementContainer c)
         {
             Heading(c, "Harvest day");
-            Img(c, ContentUi, "hero_wipe.png", 0, 50, 784, 120, ContentH);
-            Txt(c, ContentUi, "NEXT WIPE · MAP + BLUEPRINTS", 10, FontBold, TextAnchor.UpperLeft, ColGold, 30, 72, 400, 16, ContentH);
+            Img(c, ContentUi, "hero_wipe.png", 0, 50, 784, 150, ContentH);
+            Txt(c, ContentUi, "NEXT WIPE · MAP + BLUEPRINTS", 10, FontBold, TextAnchor.UpperLeft, ColGold, 30, 86, 400, 16, ContentH);
             var t = NextWipe();
             Txt(c, ContentUi, t.HasValue ? t.Value.ToString("dddd d MMMM yyyy · HH:mm", CultureInfo.InvariantCulture) + " GMT" : config.NextWipeUtc,
-                22, FontBold, TextAnchor.UpperLeft, ColText, 30, 92, 600, 30, ContentH);
+                22, FontBold, TextAnchor.UpperLeft, ColText, 30, 106, 600, 30, ContentH);
             if (t.HasValue)
             {
                 var left = t.Value - DateTime.UtcNow;
                 var label = left.TotalSeconds <= 0 ? "Wiping now" : $"{(int)left.TotalDays}d {left.Hours}h to go";
-                Txt(c, ContentUi, label, 14, FontMono, TextAnchor.UpperLeft, ColGold, 30, 128, 300, 20, ContentH);
+                Txt(c, ContentUi, label, 14, FontMono, TextAnchor.UpperLeft, ColGold, 30, 142, 300, 20, ContentH);
             }
 
             var info = new[]
@@ -1370,10 +1370,10 @@ namespace Oxide.Plugins
             for (var i = 0; i < info.Length; i++)
             {
                 var x = i * 265f;
-                Img(c, ContentUi, "info.png", x, 186, 254, 84, ContentH);
-                Txt(c, ContentUi, info[i][0], 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 20, 202, 220, 16, ContentH);
-                Txt(c, ContentUi, info[i][1], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 20, 220, 220, 20, ContentH);
-                Txt(c, ContentUi, info[i][2], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, 242, 220, 18, ContentH);
+                Img(c, ContentUi, "info.png", x, 216, 254, 84, ContentH);
+                Txt(c, ContentUi, info[i][0], 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 20, 232, 220, 16, ContentH);
+                Txt(c, ContentUi, info[i][1], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 20, 250, 220, 20, ContentH);
+                Txt(c, ContentUi, info[i][2], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, 272, 220, 18, ContentH);
             }
         }
 
