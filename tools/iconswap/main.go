@@ -40,7 +40,7 @@ func main() {
 		tmp = os.TempDir()
 	}
 	fmt.Println("==============================================")
-	fmt.Println("  Crop Circles - Workshop Icon Swap")
+	fmt.Println("  Crop Circles - Workshop Icon Swap  v2")
 	fmt.Println("==============================================")
 	fmt.Println("Watching temp folder:", tmp)
 
@@ -85,71 +85,91 @@ func main() {
 	}
 }
 
-// watch looks for folders created in tmp after it starts, and overwrites icon.png and
-// icon_background.png inside them with img until the folder goes away or 2 minutes pass.
+// watch looks anywhere under tmp (4 folders deep, which covers Unity's
+// "%TEMP%\Facepunch Studios LTD\Rust\<number>") for icon.png / icon_background.png files written
+// after it starts, and overwrites them with img. It also prints every new folder it sees, so a
+// failed run shows where Rust actually put its upload.
 func watch(tmp string, img []byte) {
-	before := map[string]bool{}
-	if entries, err := os.ReadDir(tmp); err == nil {
-		for _, e := range entries {
-			before[e.Name()] = true
-		}
-	}
-	fmt.Println("Waiting for Rust to start the upload... (Ctrl+C to cancel)")
 	start := time.Now()
-	watching := map[string]time.Time{}
+	before := map[string]bool{}
+	walk(tmp, 4, func(p string, d os.DirEntry) {
+		if d.IsDir() {
+			before[p] = true
+		}
+	})
+	fmt.Println("Waiting for Rust to start the upload... (Ctrl+C to cancel)")
 	swapped := map[string]bool{}
+	reported := map[string]bool{}
+	var lastSwap time.Time
 	announced := false
-
 	for time.Since(start) < 10*time.Minute {
-		if entries, err := os.ReadDir(tmp); err == nil {
-			for _, e := range entries {
-				if e.IsDir() && !before[e.Name()] {
-					p := filepath.Join(tmp, e.Name())
-					if _, ok := watching[p]; !ok {
-						watching[p] = time.Now()
-					}
+		walk(tmp, 4, func(p string, d os.DirEntry) {
+			if d.IsDir() {
+				if !before[p] && !reported[p] {
+					reported[p] = true
+					fmt.Println("  new folder:", p)
 				}
+				return
 			}
+			name := strings.ToLower(d.Name())
+			if !targets[name] && !(strings.HasPrefix(name, "icon") && strings.HasSuffix(name, ".png")) {
+				return
+			}
+			info, err := d.Info()
+			if err != nil || info.ModTime().Before(start) {
+				return
+			}
+			if !targets[name] {
+				if !reported[p] {
+					reported[p] = true
+					fmt.Println("  icon-like file (not swapped):", p)
+				}
+				return
+			}
+			if cur, err := os.ReadFile(p); err == nil && bytes.Equal(cur, img) {
+				return
+			}
+			if err := os.WriteFile(p, img, 0644); err != nil {
+				if !reported[p+"!"] {
+					reported[p+"!"] = true
+					fmt.Println("  couldn't write", p, "-", err)
+				}
+				return
+			}
+			lastSwap = time.Now()
+			if !swapped[p] {
+				swapped[p] = true
+				fmt.Println("Icon swapped:", p)
+			}
+		})
+		if len(swapped) >= 2 && !announced {
+			announced = true
+			fmt.Println("\nBoth icons replaced. Reconnect your internet now if you disconnected it.")
 		}
-		for dir, seen := range watching {
-			if _, err := os.Stat(dir); err != nil {
-				delete(watching, dir)
-				if len(swapped) > 0 {
-					fmt.Println("\nUpload folder closed: the upload has finished.")
-					fmt.Println("Open the item on Steam, check the picture, and copy its Workshop ID")
-					fmt.Println("(the number at the end of the page link).")
-					return
-				}
-				continue
-			}
-			if time.Since(seen) > 2*time.Minute {
-				continue
-			}
-			filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-				if err != nil || d.IsDir() || !targets[strings.ToLower(d.Name())] {
-					return nil
-				}
-				if cur, err := os.ReadFile(path); err == nil && bytes.Equal(cur, img) {
-					return nil
-				}
-				if err := os.WriteFile(path, img, 0644); err == nil {
-					if !swapped[path] {
-						swapped[path] = true
-						fmt.Println("Icon swapped:", path)
-					}
-				}
-				return nil
-			})
-			if len(swapped) >= 2 && !announced {
-				announced = true
-				fmt.Println("\nBoth icons replaced. Reconnect your internet now if you disconnected it.")
-			}
+		if len(swapped) > 0 && time.Since(lastSwap) > 20*time.Second {
+			fmt.Println("\nDone. Check the item's picture on Steam and copy its Workshop ID")
+			fmt.Println("(the number at the end of the page link).")
+			return
 		}
-		time.Sleep(20 * time.Millisecond)
+		time.Sleep(40 * time.Millisecond)
 	}
-	if len(swapped) == 0 {
-		fmt.Println("\nNo upload seen. Pick the strain again and click Submit in Rust right after pressing Enter.")
-	} else {
-		fmt.Println("\nDone. Check the item's picture on Steam and copy its Workshop ID.")
+	fmt.Println("\nNo icon files seen. Please send a screenshot of this window so we can see the folders above.")
+}
+
+// walk visits files and folders under root, up to depth levels down.
+func walk(root string, depth int, fn func(string, os.DirEntry)) {
+	if depth == 0 {
+		return
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		p := filepath.Join(root, e.Name())
+		fn(p, e)
+		if e.IsDir() {
+			walk(p, depth-1, fn)
+		}
 	}
 }
