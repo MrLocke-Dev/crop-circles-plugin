@@ -180,7 +180,7 @@ namespace Oxide.Plugins
                 }
                 else if (!config.ImageBaseUrl.EndsWith("/")) config.ImageBaseUrl += "/";
                 if (config.AimPos != null && config.AimSize != null && Mathf.Approximately(config.AimPos[0], 0f) && Mathf.Approximately(config.AimPos[1], 91f)
-                    && Mathf.Approximately(config.AimSize[0], 280f) && !config.AimSolid)
+                    && Mathf.Approximately(config.AimSize[0], 280f))
                 {
                     config.AimPos = new[] { 200f, 147f };
                     config.AimSize = new[] { 247f, 39f };
@@ -384,9 +384,16 @@ namespace Oxide.Plugins
             return GrowableGeneEncoding.EncodeGenesToInt(g);
         }
 
+        // Sets genes as the plant's original genes (first set), so Rust shows one clean row instead of a crossbreed change.
+        private static void SetGenes(GrowableGenes genes, string pattern)
+        {
+            if (genes?.Genes == null) return;
+            for (var i = 0; i < genes.Genes.Length && i < pattern.Length; i++) genes.Genes[i].Set(CharToGene(pattern[i]), true);
+        }
+
         private void ApplyGenes(GrowableEntity plant, Strain strain)
         {
-            GrowableGeneEncoding.DecodeIntToGenes(encodedGenes[strain.Key], plant.Genes);
+            SetGenes(plant.Genes, strain.Genes);
             plant.SendNetworkUpdate();
         }
 
@@ -458,6 +465,8 @@ namespace Oxide.Plugins
 
             data.PlantStrains[plant.net.ID.Value] = strain.Key;
             strainPlants[plant.net.ID.Value] = plant;
+            var planted = strain;
+            NextTick(() => { if (plant != null && !plant.IsDestroyed) ApplyGenes(plant, planted); });
         }
 
         private object OnGrowableStateChange(GrowableEntity growable, PlantProperties.State state)
@@ -529,7 +538,7 @@ namespace Oxide.Plugins
             budIds.Add(bush.net.ID.Value);
             map[plantId] = bush;
             // If a player's crosshair lands on the bush, Rust shows its plant panel: give it the strain's genes so that panel is right.
-            GrowableGeneEncoding.DecodeIntToGenes(encodedGenes[strain.Key], bush.Genes);
+            SetGenes(bush.Genes, strain.Genes);
 
             bypassStateHook = true;
             try { bush.ChangeState(stage, false); }
