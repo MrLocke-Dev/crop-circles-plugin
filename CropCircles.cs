@@ -1196,16 +1196,9 @@ namespace Oxide.Plugins
             Img(c, FrameUi, "close.png", 962, 24, 46, 46, PanelH);
             Btn(c, FrameUi, "cropcircles.ui.close", 962, 24, 46, 46, PanelH);
 
-            // footer: website in a read-only box (CUI can't open links, so players select and copy it)
+            // footer: the website as plain centred text
             if (!string.IsNullOrEmpty(config.Website))
-            {
-                Txt(c, FrameUi, "Website", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 318, 552, 56, 34, PanelH);
-                Img(c, FrameUi, "field.png", 386, 552, 240, 34, PanelH);
-                ReadOnlyField(c, config.Website, 386, 552, 240, 34);
-                Img(c, FrameUi, "buy.png", 638, 553, 84, 32, PanelH);
-                Txt(c, FrameUi, "COPY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 638, 553, 84, 32, PanelH);
-                Btn(c, FrameUi, "cropcircles.ui.website", 638, 553, 84, 32, PanelH);
-            }
+                Txt(c, FrameUi, config.Website, 13, FontRegular, TextAnchor.MiddleCenter, ColMuted, 0, 552, PanelW, 34, PanelH);
 
             CuiHelper.AddUi(player, c);
             DrawNavAndContent(player, tab);
@@ -1434,17 +1427,6 @@ namespace Oxide.Plugins
             if (!openTab.TryGetValue(player.userID, out current)) { OpenWelcome(player, tab); return; }
             openTab[player.userID] = tab;
             DrawNavAndContent(player, tab);
-        }
-
-        // Rust gives servers no way to write to a player's clipboard, so COPY puts the link where it can be copied:
-        // in chat, and as a plain line in the F1 console.
-        [ConsoleCommand("cropcircles.ui.website")]
-        private void CmdWebsite(ConsoleSystem.Arg arg)
-        {
-            var player = arg.Player();
-            if (player == null || string.IsNullOrEmpty(config.Website)) return;
-            player.ChatMessage($"Website: <color=#9BE33A>{config.Website}</color>  (click the box in the panel and press Ctrl+C to copy)");
-            player.ConsoleMessage(config.Website);
         }
 
         [ConsoleCommand("cropcircles.ui.close")]
