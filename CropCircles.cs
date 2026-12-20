@@ -124,7 +124,7 @@ namespace Oxide.Plugins
             [JsonProperty("Team limit label")] public string TeamLimit = "5";
             [JsonProperty("Next wipe (UTC, ISO 8601)")] public string NextWipeUtc = "2027-01-07T19:00:00Z";
             [JsonProperty("Map label")] public string MapLabel = "[MAP SIZE] · [SEED]";
-            [JsonProperty("Website (shown in the footer)")] public string Website = "www.cropcirclerust.co.uk";
+            [JsonProperty("Website (shown in the footer)")] public string Website = "www.cropcirclesrust.co.uk";
             [JsonProperty("Discord invite")] public string Discord = "discord.gg/[YOUR-INVITE]";
             [JsonProperty("Store URL")] public string Store = "[YOUR-STORE-URL]";
 
