@@ -608,7 +608,7 @@ namespace Oxide.Plugins
         private void OnItemAddedToContainer(ItemContainer container, Item item)
         {
             if (item?.info == null || iconCrc.Count == 0 || item.info.shortname != "clone.hemp" || item.skin != 0 || GetItemIcon(item) != 0) return;
-            uint crc;
+            uint crc = 0;
             var strain = string.IsNullOrEmpty(item.name) ? null : config.Strains.FirstOrDefault(s => s != null && item.name == s.Name + " Clone");
             if (strain != null && strain.SkinId != 0) return;   // that strain uses its Workshop skin
             if (strain != null ? iconCrc.TryGetValue(strain.Key, out crc) : (string.IsNullOrEmpty(item.name) && iconCrc.TryGetValue("home", out crc)))
@@ -754,7 +754,7 @@ namespace Oxide.Plugins
 
         private Item CreateCloneItem(Strain strain, int amount)
         {
-            uint icon;
+            uint icon = 0;
             var hasIcon = strain.SkinId == 0 && iconCrc.TryGetValue(strain.Key, out icon);
             var item = ItemManager.CreateByName("clone.hemp", amount, strain.SkinId);
             if (item == null) return null;
@@ -1767,7 +1767,7 @@ namespace Oxide.Plugins
             if (!IsAdmin(player)) return;
             var strain = StrainByKey(args.Length > 0 ? args[0] : "og") ?? config.Strains.FirstOrDefault();
             if (strain == null) return;
-            uint crc;
+            uint crc = 0;
             if (!iconCrc.TryGetValue(strain.Key, out crc)) { player.ChatMessage($"{strain.Name}'s icon {strain.Icon} isn't loaded - check the server console."); return; }
             var clone = CreateCloneItem(strain, 1);
             var sticks = ItemManager.CreateByName("sticks", 5);
