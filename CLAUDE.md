@@ -15,3 +15,8 @@ https://claude.ai/artifact/Ldnq6CEkVtHtiPyTmxai3J) and this plugin must match at
 - If Rust CUI can't draw something, it comes out of both.
 - A change isn't finished until both sides match. Before a release, open every tab on the
   canvas and in game side by side.
+
+## Send the plugin file after every change
+
+After every change to `CropCircles.cs`, send the user the updated file straight away so they can drop it on
+their server. Do this every time, without being asked.
