@@ -1104,7 +1104,7 @@ namespace Oxide.Plugins
             // or anything else solid. Otherwise Rust shows PICKUP / OPEN and keeps its plant panel shut.
             float at;
             var p = PlantInView(player, showing, out at);
-            if (p == null || at > blockedAt + 0.03f) return null;
+            if (p == null || at > blockedAt + 0.1f) return null; // leaves lie over the soil right round the stem
             return p;
         }
 
@@ -1172,7 +1172,6 @@ namespace Oxide.Plugins
                 }
                 if (t < 0.2f || t > config.AimRange) continue;
                 var gap = Vector3.Distance(origin + dir * t, a + seg * u);
-                // a little more slack for the plant already labelled, so the label doesn't flicker at the edge
                 // On the plant = within its leaf spread. A little extra for the plant already labelled, so it doesn't flicker.
                 var slack = PlantSpread(plant) + (plant.net != null && plant.net.ID.Value == showing ? 0.04f : 0f);
                 if (gap > slack || gap >= bestGap) continue;
