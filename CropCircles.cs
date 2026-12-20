@@ -61,7 +61,6 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, GrowableEntity> buds = new Dictionary<ulong, GrowableEntity>();
         private readonly Dictionary<ulong, GrowableEntity> topBuds = new Dictionary<ulong, GrowableEntity>();
         private readonly Dictionary<ulong, GrowableEntity> dryOverlays = new Dictionary<ulong, GrowableEntity>();
-        private readonly Dictionary<ulong, PlantProperties.State> dryShownStage = new Dictionary<ulong, PlantProperties.State>();
         private readonly Dictionary<ulong, GrowableEntity> strainPlants = new Dictionary<ulong, GrowableEntity>();
         private Timer aimTimer;
         private const string AimUi = "CropCircles.Aim";
@@ -74,6 +73,9 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, float> buyCooldown = new Dictionary<ulong, float>();
         private bool bypassStateHook;
         private readonly HashSet<ulong> openTest = new HashSet<ulong>();
+        private readonly Dictionary<ulong, string> testPage = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, string> dryEditStage = new Dictionary<ulong, string>();
+        private static readonly string[] DryStageNames = { "Seedling", "Sapling", "Mature", "Fruiting", "Ripe" };
 
         #endregion
 
@@ -91,6 +93,13 @@ namespace Oxide.Plugins
             [JsonProperty("Clone image file")] public string Image;
             [JsonProperty("Clone item skin id (0 = none)")] public ulong SkinId;
             [JsonProperty("Dry-looking plant")] public bool DryPlant = false;
+        }
+
+        private class DryStage
+        {
+            public bool Show = true;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Offset (x, y, z)")] public float[] Offset = { 0f, 0f, 0f };
+            public float Turn = 37f;
         }
 
         private class Configuration
@@ -141,6 +150,15 @@ namespace Oxide.Plugins
             [JsonProperty("Mature top bud extra turn (degrees)")] public float MatureTopYaw = 45f;
             [JsonProperty("Mature top bud growth stage")] public string MatureTopStage = "Sapling";
             [JsonProperty("Mature top bud flip upside down")] public bool MatureTopFlip = true;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Dry plant per stage (full dry plant sunk to match the real plant's size)")]
+            public Dictionary<string, DryStage> DryStages = new Dictionary<string, DryStage>
+            {
+                { "Seedling", new DryStage { Offset = new[] { 0f, -0.9f, 0f } } },
+                { "Sapling", new DryStage { Offset = new[] { 0f, -0.7f, 0f } } },
+                { "Mature", new DryStage { Offset = new[] { 0f, -0.4f, 0f } } },
+                { "Fruiting", new DryStage { Offset = new[] { 0f, -0.15f, 0f } } },
+                { "Ripe", new DryStage { Offset = new[] { 0f, 0f, 0f } } }
+            };
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Top bud offset from plant base (x, y, z)")] public float[] TopBudOffset = { 0.05f, 1.1f, -0.05f };
             [JsonProperty("Top bud growth stage (younger = smaller: Sapling, Mature, Fruiting, Ripe)")] public string TopBudStage = "Sapling";
             [JsonProperty("Top bud flip upside down")] public bool TopBudFlip = true;
@@ -220,6 +238,8 @@ namespace Oxide.Plugins
                     Puts("Config updated to version 3: strain name label now matches Rust's panel style.");
                 }
                 if (config.ConfigVersion < 4) config.ConfigVersion = 4;
+                if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
+                foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };
                 // Older versions appended default lists on every load; collapse any duplicates.
                 var before = config.Strains.Count + config.Rules.Count + config.Commands.Count + config.BudStages.Count;
                 config.Strains = config.Strains.Where(x => x != null && !string.IsNullOrEmpty(x.Key)).GroupBy(x => x.Key).Select(grp => grp.First()).ToList();
@@ -282,7 +302,6 @@ namespace Oxide.Plugins
             buds.Clear();
             topBuds.Clear();
             dryOverlays.Clear();
-            dryShownStage.Clear();
             aimTimer?.Destroy();
             foreach (var p in BasePlayer.activePlayerList) DestroyAimLabel(p, true);
             budIds.Clear();
@@ -534,7 +553,7 @@ namespace Oxide.Plugins
             // Dry look: a decorative hemp frozen at Dying, tucked inside the real plant (which keeps growing normally).
             if (strain != null && strain.DryPlant && hempPrefab != null && plant.State != PlantProperties.State.Seed && plant.State != PlantProperties.State.Dying)
                 UpdateDryOverlay(id, plant, strain);
-            else { KillBush(dryOverlays, id); dryShownStage.Remove(id); }
+            else KillBush(dryOverlays, id);
 
             var full = strain != null && ShouldShowBuds(plant);
             var topOnly = strain != null && !full && config.BudsEnabled && config.TopBudEnabled && config.TopOnlyStages != null
@@ -606,33 +625,16 @@ namespace Oxide.Plugins
             bush.SendNetworkUpdate();
         }
 
-        // The dry plant should be the same size as the real one. A plant that dies keeps the look of the stage it died at,
-        // so: grow the decorative plant to the real plant's stage, let players receive that, then switch it to Dying.
+        // Rust has one full-size Dying model, so the dry plant is sunk into the soil per stage to match the real plant's size.
         private void UpdateDryOverlay(ulong plantId, GrowableEntity plant, Strain strain)
         {
-            var stage = plant.State;
-            GrowableEntity overlay;
-            dryOverlays.TryGetValue(plantId, out overlay);
-            PlantProperties.State shown;
-            if (overlay != null && !overlay.IsDestroyed && dryShownStage.TryGetValue(plantId, out shown) && shown == stage) return;
-
-            EnsureBush(dryOverlays, plantId, plant, hempPrefab, new[] { 0f, 0f, 0f }, false, stage, 37f, strain);
-            if (!dryOverlays.TryGetValue(plantId, out overlay) || overlay == null || overlay.IsDestroyed) return;
-
-            bypassStateHook = true;
-            try { if (overlay.State != stage) overlay.ChangeState(stage, false); }
-            finally { bypassStateHook = false; }
-            overlay.SendNetworkUpdateImmediate();
-            dryShownStage[plantId] = stage;
-
-            timer.Once(0.3f, () =>
+            DryStage st;
+            if (config.DryStages == null || !config.DryStages.TryGetValue(plant.State.ToString(), out st) || st == null || !st.Show)
             {
-                if (overlay == null || overlay.IsDestroyed) return;
-                bypassStateHook = true;
-                try { overlay.ChangeState(PlantProperties.State.Dying, false); }
-                finally { bypassStateHook = false; }
-                overlay.SendNetworkUpdate();
-            });
+                KillBush(dryOverlays, plantId);
+                return;
+            }
+            EnsureBush(dryOverlays, plantId, plant, hempPrefab, st.Offset, false, PlantProperties.State.Dying, st.Turn, strain);
         }
 
         private void KillBush(Dictionary<ulong, GrowableEntity> map, ulong plantId)
@@ -650,7 +652,6 @@ namespace Oxide.Plugins
             KillBush(buds, plantId);
             KillBush(topBuds, plantId);
             KillBush(dryOverlays, plantId);
-            dryShownStage.Remove(plantId);
         }
 
         private void RebuildAllBuds()
@@ -1419,7 +1420,11 @@ namespace Oxide.Plugins
                 CursorEnabled = true
             }, "Overlay", TestUi);
 
-            Txt(c, TestUi, "Strain test bench", 18, FontBold, TextAnchor.MiddleLeft, ColNeon, 16, 8, 400, 28, h);
+            string page;
+            if (!testPage.TryGetValue(player.userID, out page)) page = "buds";
+            Txt(c, TestUi, "Strain test bench", 18, FontBold, TextAnchor.MiddleLeft, ColNeon, 16, 8, 200, 28, h);
+            Btn(c, TestUi, "cropcircles.test.page buds", 300, 8, 110, 28, h, "BUDS", page == "buds" ? "0.61 0.89 0.23 1" : g, 10, page == "buds" ? ColOnGreen : ColText);
+            Btn(c, TestUi, "cropcircles.test.page dry", 414, 8, 120, 28, h, "DRY PLANT", page == "dry" ? "0.61 0.89 0.23 1" : g, 10, page == "dry" ? ColOnGreen : ColText);
             Btn(c, TestUi, "cropcircles.test.close", w - 44, 8, 30, 28, h, "X", "0.35 0.12 0.15 1", 13);
 
             var budsOk = config.Strains.Count(x => berryPrefabs.ContainsKey(x.BudColour.ToLowerInvariant()));
@@ -1453,40 +1458,91 @@ namespace Oxide.Plugins
             Btn(c, TestUi, "cropcircles.test.aim info", 392, top + 18, 96, 28, h, "WHAT IS THIS?", g, 9);
             Btn(c, TestUi, "cropcircles.test.puff", 492, top + 18, 92, 28, h, "PLAY PUFF", g, 9);
 
-            top += 54f;
-            Txt(c, TestUi, "MAIN BUDS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
-            Btn(c, TestUi, "cropcircles.test.buds toggle", 16, top + 18, 76, 28, h, config.BudsEnabled ? "BUDS OFF" : "BUDS ON", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds flip", 96, top + 18, 76, 28, h, config.BudFlip ? "UNFLIP" : "FLIP", purple, 9);
-            Btn(c, TestUi, "cropcircles.test.buds up", 176, top + 18, 60, 28, h, "UP 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds down", 240, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds up25", 310, top + 18, 64, 28, h, "UP 25cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds down25", 378, top + 18, 72, 28, h, "DOWN 25cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds respawn", 454, top + 18, 130, 28, h, "RESPAWN ALL BUDS", g, 9);
+            if (page == "buds")
+            {
+                top += 54f;
+                Txt(c, TestUi, "MAIN BUDS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
+                Btn(c, TestUi, "cropcircles.test.buds toggle", 16, top + 18, 76, 28, h, config.BudsEnabled ? "BUDS OFF" : "BUDS ON", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds flip", 96, top + 18, 76, 28, h, config.BudFlip ? "UNFLIP" : "FLIP", purple, 9);
+                Btn(c, TestUi, "cropcircles.test.buds up", 176, top + 18, 60, 28, h, "UP 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds down", 240, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds up25", 310, top + 18, 64, 28, h, "UP 25cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds down25", 378, top + 18, 72, 28, h, "DOWN 25cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds respawn", 454, top + 18, 130, 28, h, "RESPAWN ALL BUDS", g, 9);
 
-            Btn(c, TestUi, "cropcircles.test.buds left", 16, top + 50, 70, 28, h, "LEFT 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds right", 90, top + 50, 70, 28, h, "RIGHT 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds fwd", 164, top + 50, 80, 28, h, "FORWARD 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds back", 248, top + 50, 70, 28, h, "BACK 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds turn", 322, top + 50, 70, 28, h, "TURN 45°", g, 9);
-            Btn(c, TestUi, "cropcircles.test.buds centre", 396, top + 50, 188, 28, h, "RESET SIDEWAYS + TURN", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds left", 16, top + 50, 70, 28, h, "LEFT 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds right", 90, top + 50, 70, 28, h, "RIGHT 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds fwd", 164, top + 50, 80, 28, h, "FORWARD 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds back", 248, top + 50, 70, 28, h, "BACK 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds turn", 322, top + 50, 70, 28, h, "TURN 45°", g, 9);
+                Btn(c, TestUi, "cropcircles.test.buds centre", 396, top + 50, 188, 28, h, "RESET SIDEWAYS + TURN", g, 9);
 
-            top += 86f;
-            Txt(c, TestUi, $"TOP BUD (SMALLER) · {(config.TopBudEnabled ? "ON" : "OFF")} · height {F(config.TopBudOffset[1])} m · extra X/Z {F(config.TopBudOffset[0])}/{F(config.TopBudOffset[2])} · turn +{F(config.TopBudYaw)}° · {config.TopBudStage}{(config.TopBudFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
-            Btn(c, TestUi, "cropcircles.test.top toggle", 16, top + 18, 70, 28, h, config.TopBudEnabled ? "TOP OFF" : "TOP ON", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top up", 90, top + 18, 60, 28, h, "UP 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top down", 154, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top up25", 224, top + 18, 64, 28, h, "UP 25cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top down25", 292, top + 18, 72, 28, h, "DOWN 25cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top stage", 368, top + 18, 136, 28, h, "SIZE: NEXT STAGE", purple, 9);
-            Btn(c, TestUi, "cropcircles.test.top flip", 508, top + 18, 76, 28, h, config.TopBudFlip ? "UNFLIP" : "FLIP", g, 9);
+                top += 86f;
+                Txt(c, TestUi, $"TOP BUD (SMALLER) · {(config.TopBudEnabled ? "ON" : "OFF")} · height {F(config.TopBudOffset[1])} m · extra X/Z {F(config.TopBudOffset[0])}/{F(config.TopBudOffset[2])} · turn +{F(config.TopBudYaw)}° · {config.TopBudStage}{(config.TopBudFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
+                Btn(c, TestUi, "cropcircles.test.top toggle", 16, top + 18, 70, 28, h, config.TopBudEnabled ? "TOP OFF" : "TOP ON", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top up", 90, top + 18, 60, 28, h, "UP 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top down", 154, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top up25", 224, top + 18, 64, 28, h, "UP 25cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top down25", 292, top + 18, 72, 28, h, "DOWN 25cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top stage", 368, top + 18, 136, 28, h, "SIZE: NEXT STAGE", purple, 9);
+                Btn(c, TestUi, "cropcircles.test.top flip", 508, top + 18, 76, 28, h, config.TopBudFlip ? "UNFLIP" : "FLIP", g, 9);
 
-            Btn(c, TestUi, "cropcircles.test.top left", 16, top + 50, 70, 28, h, "LEFT 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top right", 90, top + 50, 70, 28, h, "RIGHT 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top fwd", 164, top + 50, 80, 28, h, "FORWARD 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top back", 248, top + 50, 70, 28, h, "BACK 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top turn", 322, top + 50, 70, 28, h, "TURN 45°", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top follow", 396, top + 50, 110, 28, h, config.TopFollowsMain ? "FOLLOW MAIN: ON" : "FOLLOW MAIN: OFF", g, 9);
-            Btn(c, TestUi, "cropcircles.test.top centre", 510, top + 50, 74, 28, h, "RESET", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top left", 16, top + 50, 70, 28, h, "LEFT 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top right", 90, top + 50, 70, 28, h, "RIGHT 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top fwd", 164, top + 50, 80, 28, h, "FORWARD 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top back", 248, top + 50, 70, 28, h, "BACK 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top turn", 322, top + 50, 70, 28, h, "TURN 45°", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top follow", 396, top + 50, 110, 28, h, config.TopFollowsMain ? "FOLLOW MAIN: ON" : "FOLLOW MAIN: OFF", g, 9);
+                Btn(c, TestUi, "cropcircles.test.top centre", 510, top + 50, 74, 28, h, "RESET", g, 9);
+
+                top += 86f;
+                Txt(c, TestUi, $"TOP BUD AT MATURE · height {F(config.MatureTopOffset[1])} m · extra X/Z {F(config.MatureTopOffset[0])}/{F(config.MatureTopOffset[2])} · turn +{F(config.MatureTopYaw)}° · {config.MatureTopStage}{(config.MatureTopFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
+                Btn(c, TestUi, "cropcircles.test.mtop up", 16, top + 18, 60, 28, h, "UP 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop down", 80, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop up25", 150, top + 18, 64, 28, h, "UP 25cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop down25", 218, top + 18, 72, 28, h, "DOWN 25cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop stage", 294, top + 18, 120, 28, h, "SIZE: NEXT STAGE", purple, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop flip", 418, top + 18, 60, 28, h, config.MatureTopFlip ? "UNFLIP" : "FLIP", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop copy", 482, top + 18, 102, 28, h, "COPY FROM TOP", g, 9);
+
+                Btn(c, TestUi, "cropcircles.test.mtop left", 16, top + 50, 70, 28, h, "LEFT 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop right", 90, top + 50, 70, 28, h, "RIGHT 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop fwd", 164, top + 50, 80, 28, h, "FORWARD 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop back", 248, top + 50, 70, 28, h, "BACK 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop turn", 322, top + 50, 70, 28, h, "TURN 45°", g, 9);
+                Btn(c, TestUi, "cropcircles.test.mtop centre", 396, top + 50, 188, 28, h, "RESET SIDEWAYS + TURN", g, 9);
+
+            }
+            else
+            {
+                top += 54f;
+                string es;
+                if (!dryEditStage.TryGetValue(player.userID, out es)) es = "Sapling";
+                DryStage ds;
+                if (!config.DryStages.TryGetValue(es, out ds)) { ds = new DryStage(); config.DryStages[es] = ds; }
+                Txt(c, TestUi, $"DRY PLANT · editing {es.ToUpperInvariant()} · {(ds.Show ? "shown" : "hidden")} · offset X/Y/Z {F(ds.Offset[0])} / {F(ds.Offset[1])} / {F(ds.Offset[2])} m · turn {F(ds.Turn)}°", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
+                for (var k = 0; k < DryStageNames.Length; k++)
+                {
+                    var on = DryStageNames[k] == es;
+                    Btn(c, TestUi, "cropcircles.test.dry edit " + DryStageNames[k], 16 + k * 92, top + 18, 88, 28, h, DryStageNames[k].ToUpperInvariant(), on ? "0.61 0.89 0.23 1" : g, 9, on ? ColOnGreen : ColText);
+                }
+                Btn(c, TestUi, "cropcircles.test.dry show", 476, top + 18, 108, 28, h, ds.Show ? "HIDE AT STAGE" : "SHOW AT STAGE", purple, 9);
+
+                Btn(c, TestUi, "cropcircles.test.dry up", 16, top + 50, 60, 28, h, "UP 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.dry down", 80, top + 50, 66, 28, h, "DOWN 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.dry up25", 150, top + 50, 64, 28, h, "UP 25cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.dry down25", 218, top + 50, 72, 28, h, "DOWN 25cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.dry turn", 294, top + 50, 70, 28, h, "TURN 45°", g, 9);
+                Btn(c, TestUi, "cropcircles.test.dry spawn", 368, top + 50, 216, 28, h, "SPAWN TEST PLANT AT THIS STAGE", "0.61 0.89 0.23 1", 9, ColOnGreen);
+
+                Btn(c, TestUi, "cropcircles.test.dry left", 16, top + 82, 70, 28, h, "LEFT 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.dry right", 90, top + 82, 70, 28, h, "RIGHT 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.dry fwd", 164, top + 82, 80, 28, h, "FORWARD 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.dry back", 248, top + 82, 70, 28, h, "BACK 5cm", g, 9);
+                Btn(c, TestUi, "cropcircles.test.dry reset", 322, top + 82, 120, 28, h, "RESET SIDEWAYS", g, 9);
+                Txt(c, TestUi, "Turn DRY PLANT on for a strain above first.", 9, FontRegular, TextAnchor.MiddleLeft, ColMuted, 448, top + 82, 140, 28, h);
+                top += 32f;
+            }
 
             top += 86f;
             Txt(c, TestUi, "TEST PLANTS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, 400, 16, h);
@@ -1495,23 +1551,6 @@ namespace Oxide.Plugins
             var matureTop = config.TopOnlyStages != null && config.TopOnlyStages.Contains("Mature");
             Btn(c, TestUi, "cropcircles.test.top mature", 264, top + 18, 150, 28, h, matureTop ? "MATURE: TOP BUD ON" : "MATURE: TOP BUD OFF", purple, 9);
             Btn(c, TestUi, "cropcircles.test.clear", 454, top + 18, 130, 28, h, "REMOVE TEST PLANTS", "0.45 0.14 0.18 1", 9);
-            top += 54f;
-            Txt(c, TestUi, $"TOP BUD AT MATURE · height {F(config.MatureTopOffset[1])} m · extra X/Z {F(config.MatureTopOffset[0])}/{F(config.MatureTopOffset[2])} · turn +{F(config.MatureTopYaw)}° · {config.MatureTopStage}{(config.MatureTopFlip ? " · flipped" : "")}", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 16, top, w - 32, 16, h);
-            Btn(c, TestUi, "cropcircles.test.mtop up", 16, top + 18, 60, 28, h, "UP 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop down", 80, top + 18, 66, 28, h, "DOWN 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop up25", 150, top + 18, 64, 28, h, "UP 25cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop down25", 218, top + 18, 72, 28, h, "DOWN 25cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop stage", 294, top + 18, 120, 28, h, "SIZE: NEXT STAGE", purple, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop flip", 418, top + 18, 60, 28, h, config.MatureTopFlip ? "UNFLIP" : "FLIP", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop copy", 482, top + 18, 102, 28, h, "COPY FROM TOP", g, 9);
-
-            Btn(c, TestUi, "cropcircles.test.mtop left", 16, top + 50, 70, 28, h, "LEFT 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop right", 90, top + 50, 70, 28, h, "RIGHT 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop fwd", 164, top + 50, 80, 28, h, "FORWARD 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop back", 248, top + 50, 70, 28, h, "BACK 5cm", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop turn", 322, top + 50, 70, 28, h, "TURN 45°", g, 9);
-            Btn(c, TestUi, "cropcircles.test.mtop centre", 396, top + 50, 188, 28, h, "RESET SIDEWAYS + TURN", g, 9);
-
             CuiHelper.AddUi(player, c);
             openTest.Add(player.userID);
         }
@@ -1550,6 +1589,12 @@ namespace Oxide.Plugins
             var strain = StrainByKey(arg.GetString(0));
             PlantProperties.State stage;
             if (player == null || strain == null || !Enum.TryParse(arg.GetString(1), true, out stage)) return;
+            SpawnTestPlant(player, strain, stage);
+            DrawTest(player);
+        }
+
+        private void SpawnTestPlant(BasePlayer player, Strain strain, PlantProperties.State stage)
+        {
             if (hempPrefab == null) { player.ChatMessage("Hemp prefab not found — see console."); return; }
 
             RaycastHit hit;
@@ -1573,7 +1618,6 @@ namespace Oxide.Plugins
             plant.SendNetworkUpdate();
             UpdateBuds(plant);
             player.ChatMessage($"Spawned {strain.Name} at {stage}.");
-            DrawTest(player);
         }
 
         private GrowableEntity AimedPlant(BasePlayer player)
@@ -1762,6 +1806,57 @@ namespace Oxide.Plugins
             var strain = StrainByKey(arg.GetString(0));
             if (player == null || strain == null) return;
             strain.DryPlant = !strain.DryPlant;
+            SaveConfig();
+            RebuildAllBuds();
+            DrawTest(player);
+        }
+
+        [ConsoleCommand("cropcircles.test.page")]
+        private void CmdTestPage(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            testPage[player.userID] = arg.GetString(0) == "dry" ? "dry" : "buds";
+            DrawTest(player);
+        }
+
+        [ConsoleCommand("cropcircles.test.dry")]
+        private void CmdTestDry(ConsoleSystem.Arg arg)
+        {
+            var player = AdminFrom(arg);
+            if (player == null) return;
+            string es;
+            if (!dryEditStage.TryGetValue(player.userID, out es)) es = "Sapling";
+            DryStage ds;
+            if (!config.DryStages.TryGetValue(es, out ds)) { ds = new DryStage(); config.DryStages[es] = ds; }
+
+            switch (arg.GetString(0))
+            {
+                case "edit":
+                    var pick = arg.GetString(1);
+                    if (DryStageNames.Contains(pick)) dryEditStage[player.userID] = pick;
+                    DrawTest(player);
+                    return;
+                case "show": ds.Show = !ds.Show; break;
+                case "up": ds.Offset[1] += 0.05f; break;
+                case "down": ds.Offset[1] -= 0.05f; break;
+                case "up25": ds.Offset[1] += 0.25f; break;
+                case "down25": ds.Offset[1] -= 0.25f; break;
+                case "left": ds.Offset[0] -= 0.05f; break;
+                case "right": ds.Offset[0] += 0.05f; break;
+                case "fwd": ds.Offset[2] += 0.05f; break;
+                case "back": ds.Offset[2] -= 0.05f; break;
+                case "turn": ds.Turn = (ds.Turn + 45f) % 360f; break;
+                case "reset": ds.Offset[0] = 0f; ds.Offset[2] = 0f; ds.Turn = 37f; break;
+                case "spawn":
+                {
+                    var strain = config.Strains.FirstOrDefault(x => x.DryPlant);
+                    if (strain == null) { player.ChatMessage("Turn DRY PLANT on for a strain first (the FRESH / DRY PLANT button on its row)."); return; }
+                    SpawnTestPlant(player, strain, (PlantProperties.State)Enum.Parse(typeof(PlantProperties.State), es));
+                    DrawTest(player);
+                    return;
+                }
+            }
             SaveConfig();
             RebuildAllBuds();
             DrawTest(player);
