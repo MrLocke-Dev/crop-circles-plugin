@@ -1104,7 +1104,7 @@ namespace Oxide.Plugins
             var p = PlantInView(player, showing);
             if (p == null) return null;
             if ((p.transform.position - player.eyes.position).magnitude <= blockedAt + 0.3f) return p;
-            if (blockedAt < float.MaxValue && Vector3.Distance(blockedPoint, p.transform.position) <= 0.45f) return p;
+            if (blockedAt < float.MaxValue && Vector3.Distance(blockedPoint, p.transform.position) <= 0.7f) return p;
             return null;
         }
 
@@ -1128,7 +1128,7 @@ namespace Oxide.Plugins
             var dir = player.eyes.HeadForward().normalized;
             var maxDist = config.AimRange + 1f;
             GrowableEntity best = null;
-            var bestT = float.MaxValue;
+            var bestGap = float.MaxValue;
 
             var candidates = new List<GrowableEntity>(strainPlants.Values);
             if (config.HomeGrownLabel)
@@ -1160,9 +1160,13 @@ namespace Oxide.Plugins
                 if (t < 0.2f || t > config.AimRange) continue;
                 var gap = Vector3.Distance(origin + dir * t, a + seg * u);
                 // a little more slack for the plant already labelled, so the label doesn't flicker at the edge
-                var slack = plant.net != null && plant.net.ID.Value == showing ? 0.38f : 0.28f;
-                if (gap > slack || t >= bestT) continue;
-                bestT = t;
+                // Rust opens its plant panel well to the side of a plant, so be as forgiving, and pick the plant
+                // nearest the crosshair (not the nearest to the player) so neighbours in a planter don't mix up.
+                var slack = Mathf.Max(0.4f, t * 0.17f);
+                if (plant.net != null && plant.net.ID.Value == showing) slack += 0.12f;
+                var score = gap - (plant.net != null && plant.net.ID.Value == showing ? 0.08f : 0f);
+                if (gap > slack || score >= bestGap) continue;
+                bestGap = score;
                 best = plant;
             }
             return best;
