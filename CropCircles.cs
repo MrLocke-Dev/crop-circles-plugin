@@ -1755,6 +1755,19 @@ namespace Oxide.Plugins
             var uints = typeof(Item).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .Where(f => f.FieldType == typeof(uint) || f.FieldType == typeof(ulong)).Select(f => f.Name + "=" + f.GetValue(clone));
             Puts("Clone number fields: " + string.Join(", ", uints));
+            // Every Item member that mentions image/icon/sprite, to spot the one the game draws from.
+            const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static;
+            var named = typeof(Item).GetMembers(all).Where(m => System.Text.RegularExpressions.Regex.IsMatch(m.Name, "image|icon|sprite", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                .Select(m => m.MemberType + " " + m.Name).Distinct();
+            Puts("Item members about pictures: " + string.Join(", ", named));
+            // Show the stored picture in a small box for 10 seconds: if it appears here, the game can fetch it.
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel { Image = { Color = "0.1 0.08 0.14 0.95" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-90 -90", OffsetMax = "90 110" } }, "Overlay", "CropCircles.IconTest");
+            c.Add(new CuiElement { Parent = "CropCircles.IconTest", Components = { new CuiRawImageComponent { Png = crc.ToString() }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "10 10", OffsetMax = "-10 -30" } } });
+            c.Add(new CuiLabel { Text = { Text = "STORED PICTURE TEST", FontSize = 12, Align = TextAnchor.MiddleCenter, Color = "1 1 1 1" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -26", OffsetMax = "0 0" } }, "CropCircles.IconTest");
+            CuiHelper.DestroyUi(player, "CropCircles.IconTest");
+            CuiHelper.AddUi(player, c);
+            timer.Once(10f, () => { if (player != null && player.IsConnected) CuiHelper.DestroyUi(player, "CropCircles.IconTest"); });
         }
 
         [ChatCommand("cctest")]
