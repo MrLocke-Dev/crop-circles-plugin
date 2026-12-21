@@ -1075,6 +1075,9 @@ namespace Oxide.Plugins
 
         // Mirrors Rust's own targeting as closely as a server can: a ray that also hits trigger colliders (how plants are
         // targeted for interaction), skipping the player and other triggers, stopping at the first solid thing in the way.
+        private static readonly int PreventBuildingLayer = LayerMask.NameToLayer("Prevent Building");
+        private const float UseReach = 3f; // how far Rust's crosshair reaches to use something (and open its plant panel)
+
         private GrowableEntity PlantUnderCrosshair(BasePlayer player, ulong showing = 0)
         {
             var ray = player.eyes.HeadRay();
@@ -1097,20 +1100,20 @@ namespace Oxide.Plugins
                         continue;
                     }
                     if (hit.collider != null && hit.collider.isTrigger) continue;
+                    // the big invisible "no building" box round planters and deployables: Rust's crosshair ignores it
+                    if (hit.collider != null && hit.collider.gameObject.layer == PreventBuildingLayer) continue;
                     blockedAt = hit.distance; // something solid (wall, planter rim, ground) is in the way
                     blockedPoint = hit.point;
                     blockedBy = ent;
                     break;
                 }
             }
-            // Fallback when plant colliders don't register: a slim post that hugs the visible plant.
+            // Plants' hit shapes exist only in the player's game, so the server checks against the plant's real size instead.
             // Like Rust's own prompt: the plant counts only if the crosshair line reaches it before the soil, planter
             // or anything else solid. Otherwise Rust shows PICKUP / OPEN and keeps its plant panel shut.
             float at;
             var p = PlantInView(player, showing, out at);
             if (p == null) return null;
-            // A planter's hit shape sits above the soil its plants grow from, so it never hides its own plants.
-            if (blockedBy != null && p.GetParentEntity() == blockedBy) return at <= blockedAt + 0.6f ? p : null;
             if (at > blockedAt + 0.1f) return null; // leaves lie over the soil right round the stem
             return p;
         }
@@ -1177,7 +1180,8 @@ namespace Oxide.Plugins
                     u = Mathf.Clamp01((ee - bb * dd) / denom);
                     t = Vector3.Dot(a + seg * u - origin, dir);
                 }
-                if (t < 0.2f || t > config.AimRange) continue;
+                // within Rust's reach, measured to the front of the leaves
+                if (t < 0.2f || t - PlantSpread(plant) * 0.5f > UseReach) continue;
                 var gap = Vector3.Distance(origin + dir * t, a + seg * u);
                 // On the plant = within its leaf spread. A little extra for the plant already labelled, so it doesn't flicker.
                 var slack = PlantSpread(plant) + (plant.net != null && plant.net.ID.Value == showing ? 0.04f : 0f);
