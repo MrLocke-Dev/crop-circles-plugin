@@ -216,20 +216,15 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: inventory icon for Home Grown buds")] public string HomeGrownBudIcon = "buds_home_grown.png";
             [JsonProperty("Buds: Home Grown yield per healthy plant (grams)")] public int HomeGrownBudYield = 224;
             [JsonProperty("Buds: seconds between sales (big deals are quicker, small deals pay more)")] public float SellCooldown = 10f;
-            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Buds: sell prices (real UK street prices; bigger deals pay less per gram)")]
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Buds: sell prices (UK deals; bigger deals pay less per gram)")]
             public List<BudDeal> BudDeals = new List<BudDeal>
             {
-                // UK weights and street names. Up to an ounce these are real UK street prices; the bigger deals carry on
-                // the same bulk discount (estimates).
-                new BudDeal { Name = "Key (kilo)", Grams = 1000f, Price = 5000, Button = "KEY" },
-                new BudDeal { Name = "Half key", Grams = 500f, Price = 2750 },
-                new BudDeal { Name = "Nine bar", Grams = 252f, Price = 1500, Button = "9 BAR" },
-                new BudDeal { Name = "Four and a half", Grams = 126f, Price = 800, Button = "4.5" },
+                // UK weights and names (scrap = £)
+                new BudDeal { Name = "Box", Grams = 1008f, Price = 4000, Button = "BOX" },
+                new BudDeal { Name = "Half a box", Grams = 504f, Price = 2000, Button = "HALF BOX" },
+                new BudDeal { Name = "9-bar", Grams = 252f, Price = 1250, Button = "9-BAR" },
                 new BudDeal { Name = "Oz", Grams = 28f, Price = 200, Button = "OZ" },
-                new BudDeal { Name = "Half", Grams = 14f, Price = 110 },
-                new BudDeal { Name = "Q (quarter)", Grams = 7f, Price = 60 },
-                new BudDeal { Name = "Eighth", Grams = 3.5f, Price = 30 },
-                new BudDeal { Name = "Ten (a gram)", Grams = 1f, Price = 10, Button = "TEN" }
+                new BudDeal { Name = "Bag", Grams = 1f, Price = 10, Button = "BAG" }
             };
             [JsonProperty("Look-at label text ({NAME} = capitals, {name}, {genes}, {stage})")] public string AimFormat = "{NAME}";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 200f, 147f };
@@ -259,7 +254,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 14 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 15 };
 
         protected override void LoadConfig()
         {
@@ -366,12 +361,12 @@ namespace Oxide.Plugins
                     config.ConfigVersion = 12;
                     Puts("Config updated to version 12: packs of 100 clones, priced at 10x the strain's grams per plant.");
                 }
-                if (config.ConfigVersion < 14)
+                if (config.ConfigVersion < 15)
                 {
-                    // UK weights and names: ten, eighth, Q, half, oz, four and a half, nine bar, half key, key.
+                    // UK deals: bag (1 g), oz (28 g), 9-bar (252 g), half a box (504 g), box (1008 g).
                     config.BudDeals = new Configuration().BudDeals;
-                    config.ConfigVersion = 14;
-                    Puts("Config updated to version 14: UK bud deals (ten, oz, 4.5, nine bar, key).");
+                    config.ConfigVersion = 15;
+                    Puts("Config updated to version 15: bud deals bag, oz, 9-bar, half a box, box.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
