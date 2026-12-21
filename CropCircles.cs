@@ -215,7 +215,7 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
             [JsonProperty("Buds: inventory icon for Home Grown buds")] public string HomeGrownBudIcon = "buds_home_grown.png";
             [JsonProperty("Buds: Home Grown yield per healthy plant (grams)")] public int HomeGrownBudYield = 224;
-            [JsonProperty("Buds: Home Grown sell discount on oz and up (0.2 = 20% less; bags pay the same)")] public float HomeGrownSellDiscount = 0.2f;
+            [JsonProperty("Buds: Home Grown sell discount on oz and up (0.4 = 40% less; bags pay the same)")] public float HomeGrownSellDiscount = 0.4f;
             [JsonProperty("Buds: seconds between sales (big deals are quicker, small deals pay more)")] public float SellCooldown = 10f;
             [JsonProperty("Buds: Sell all discount (0.25 = pays 25% less than selling the deals one by one)")] public float SellAllDiscount = 0.25f;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Buds: sell prices (UK deals; bigger deals pay less per gram)")]
@@ -256,7 +256,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 18 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 19 };
 
         protected override void LoadConfig()
         {
@@ -395,6 +395,12 @@ namespace Oxide.Plugins
                 if (config.ConfigVersion < 18)
                 {
                     config.ConfigVersion = 18;
+                }
+                if (config.ConfigVersion < 19)
+                {
+                    if (Mathf.Approximately(config.HomeGrownSellDiscount, 0.2f)) config.HomeGrownSellDiscount = 0.4f;
+                    config.ConfigVersion = 19;
+                    Puts("Config updated to version 19: Home Grown sells 40% cheaper (oz and up).");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
