@@ -363,8 +363,31 @@ namespace Oxide.Plugins
             LoadData();
         }
 
+        // Every hemp plant on the map. Plants have no hit shape on the server, so they can't be found by looking around.
+        private readonly HashSet<GrowableEntity> allPlants = new HashSet<GrowableEntity>();
+
+        private void OnEntitySpawned(GrowableEntity plant)
+        {
+            if (plant != null && IsHemp(plant)) allPlants.Add(plant);
+        }
+
+        private List<GrowableEntity> PlantsNear(Vector3 pos, float radius)
+        {
+            var list = new List<GrowableEntity>();
+            var r2 = radius * radius;
+            allPlants.RemoveWhere(p => p == null || p.IsDestroyed);
+            foreach (var p in allPlants)
+                if (p.net != null && !budIds.Contains(p.net.ID.Value) && (p.transform.position - pos).sqrMagnitude <= r2) list.Add(p);
+            return list;
+        }
+
         private void OnServerInitialized()
         {
+            foreach (var e in BaseNetworkable.serverEntities)
+            {
+                var g = e as GrowableEntity;
+                if (g != null && IsHemp(g)) allPlants.Add(g);
+            }
             FindPrefabs();
             foreach (var s in config.Strains) encodedGenes[s.Key] = EncodeGenes(s.Genes);
             RegisterImages();
@@ -995,6 +1018,7 @@ namespace Oxide.Plugins
         private void OnEntityKill(BaseNetworkable entity)
         {
             if (entity?.net == null || !(entity is GrowableEntity)) return;
+            allPlants.Remove((GrowableEntity)entity);
             var id = entity.net.ID.Value;
             if (budIds.Remove(id))
             {
@@ -1156,9 +1180,7 @@ namespace Oxide.Plugins
             var candidates = new List<GrowableEntity>(strainPlants.Values);
             if (config.HomeGrownLabel)
             {
-                var near = new List<GrowableEntity>();
-                Vis.Entities(origin, maxDist, near);
-                foreach (var g in near)
+                foreach (var g in PlantsNear(origin, maxDist))
                     if (g?.net != null && IsHemp(g) && !budIds.Contains(g.net.ID.Value) && !strainPlants.ContainsKey(g.net.ID.Value)) candidates.Add(g);
             }
             foreach (var plant in candidates)
@@ -1886,9 +1908,7 @@ namespace Oxide.Plugins
                     break;
                 }
 
-                var near = new List<GrowableEntity>();
-                Vis.Entities(origin, 6f, near);
-                foreach (var plant in near)
+                foreach (var plant in PlantsNear(origin, 6f))
                 {
                     if (plant?.net == null || budIds.Contains(plant.net.ID.Value)) continue;
                     var a = plant.transform.position;
