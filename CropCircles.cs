@@ -164,7 +164,8 @@ namespace Oxide.Plugins
 
             [JsonProperty("Shop currency (Scrap, Economics, ServerRewards)")] public string Currency = "Scrap";
             [JsonProperty("Scrap item shortname")] public string ScrapItem = "scrap";
-            [JsonProperty("Clones per purchase")] public int PackSize = 5;
+            [JsonProperty("Clones per purchase")] public int PackSize = 100;
+            [JsonProperty("Clone pack price = the strain's grams per plant x this (0 = use each strain's Price)")] public float PackPricePerGram = 10f;
             [JsonProperty("Purchase cooldown (seconds)")] public float BuyCooldown = 1f;
 
             [JsonProperty("Coloured buds enabled")] public bool BudsEnabled = true;
@@ -251,7 +252,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 11 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 12 };
 
         protected override void LoadConfig()
         {
@@ -351,6 +352,12 @@ namespace Oxide.Plugins
                     if (config.BudStackSize == 1000) config.BudStackSize = 28;
                     config.ConfigVersion = 11;
                     Puts("Config updated to version 11: real bud weights and UK street prices; clone packs now 2500.");
+                }
+                if (config.ConfigVersion < 12)
+                {
+                    if (config.PackSize == 5) config.PackSize = 100;
+                    config.ConfigVersion = 12;
+                    Puts("Config updated to version 12: packs of 100 clones, priced at 10x the strain's grams per plant.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -1011,6 +1018,30 @@ namespace Oxide.Plugins
             NextTick(() => { RedrawBalance(player); RedrawSell(player); });
         }
 
+        // A pack costs 10 scrap per gram the strain yields per plant (OG Kush 450 g -> 4500), unless set to 0.
+        private int PackPrice(Strain strain) => config.PackPricePerGram > 0f ? Mathf.RoundToInt(BudYield(strain) * config.PackPricePerGram) : strain.Price;
+
+        private int FreeSlots(BasePlayer player) =>
+            (player.inventory.containerMain.capacity - player.inventory.containerMain.itemList.Count) +
+            (player.inventory.containerBelt.capacity - player.inventory.containerBelt.itemList.Count);
+
+        // Gives clones in as many stacks as the clone item allows. Returns false (giving nothing) if there isn't room.
+        private bool GiveClones(BasePlayer player, Strain strain, int amount)
+        {
+            var def = ItemManager.FindItemDefinition("clone.hemp");
+            var stack = Mathf.Max(1, def != null ? def.stackable : amount);
+            if (FreeSlots(player) < (amount + stack - 1) / stack) return false;
+            while (amount > 0)
+            {
+                var n = Mathf.Min(amount, stack);
+                amount -= n;
+                var item = CreateCloneItem(strain, n);
+                if (item == null) return false;
+                if (!player.inventory.GiveItem(item)) item.Drop(player.GetDropPosition(), player.GetDropVelocity());
+            }
+            return true;
+        }
+
         private Item CreateCloneItem(Strain strain, int amount)
         {
             uint icon = 0;
@@ -1584,33 +1615,34 @@ namespace Oxide.Plugins
             if (buyCooldown.TryGetValue(player.userID, out last) && Time.realtimeSinceStartup - last < config.BuyCooldown) return;
             buyCooldown[player.userID] = Time.realtimeSinceStartup;
 
-            if (GetBalance(player) < strain.Price)
+            var price = PackPrice(strain);
+            if (GetBalance(player) < price)
             {
-                player.ChatMessage($"<color=#FF8A8A>Not enough {CurrencyName()}</color> for {strain.Name} ({strain.Price}).");
+                player.ChatMessage($"<color=#FF8A8A>Not enough {CurrencyName()}</color> for {strain.Name} ({price}).");
                 return;
             }
 
-            if (player.inventory.containerMain.IsFull() && player.inventory.containerBelt.IsFull())
+            var def = ItemManager.FindItemDefinition("clone.hemp");
+            var stacks = def != null && def.stackable > 0 ? (config.PackSize + def.stackable - 1) / def.stackable : 1;
+            if (FreeSlots(player) < stacks)
             {
-                player.ChatMessage("<color=#FF8A8A>No room in your inventory</color> for the clones. Nothing was charged.");
+                player.ChatMessage($"<color=#FF8A8A>No room in your inventory</color> for the clones (needs {stacks} free slots). Nothing was charged.");
                 return;
             }
-            if (!TakeBalance(player, strain.Price))
+            if (!TakeBalance(player, price))
             {
                 player.ChatMessage("<color=#FF8A8A>Payment failed</color>. Nothing was charged.");
                 return;
             }
-            var item = CreateCloneItem(strain, config.PackSize);
-            if (item == null || !player.inventory.GiveItem(item))
+            if (!GiveClones(player, strain, config.PackSize))
             {
-                item?.Remove();
-                Refund(player, strain.Price);
+                Refund(player, price);
                 player.ChatMessage("<color=#FF8A8A>Couldn't give the clones</color>, so your payment was refunded.");
                 return;
             }
 
-            player.ChatMessage($"Bought <color=#9BE33A>{config.PackSize}x {strain.Name} Clone</color> for {strain.Price} {CurrencyName()}.");
-            LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) bought {config.PackSize}x {strain.Name} for {strain.Price} {CurrencyName()}", this);
+            player.ChatMessage($"Bought <color=#9BE33A>{config.PackSize}x {strain.Name} Clone</color> for {price} {CurrencyName()}.");
+            LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) bought {config.PackSize}x {strain.Name} for {price} {CurrencyName()}", this);
             RedrawBalance(player);
         }
 
@@ -1912,7 +1944,7 @@ namespace Oxide.Plugins
                 Txt(c, page, s.Type.ToUpperInvariant(), 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 100, y + 38, 140, 16, ContentH);
                 Txt(c, page, string.Join(" ", s.Genes.ToCharArray()), 14, FontMono, TextAnchor.UpperLeft, ColNeon, x + 100, y + 56, 140, 20, ContentH);
                 Txt(c, page, s.Description, 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 16, y + 90, 222, 18, ContentH);
-                Txt(c, page, $"{s.Price} {CurrencyName()}  <size=10><color=#9BE33A>×{config.PackSize} CLONES</color></size>", 15, FontBold, TextAnchor.MiddleLeft, ColText, x + 16, y + 108, 140, 32, ContentH);
+                Txt(c, page, $"{PackPrice(s)} {CurrencyName()}  <size=10><color=#9BE33A>×{config.PackSize} CLONES</color></size>", 15, FontBold, TextAnchor.MiddleLeft, ColText, x + 16, y + 108, 140, 32, ContentH);
                 Img(c, page, "buy.png", x + 148, y + 108, 88, 32, ContentH);
                 Txt(c, page, "BUY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, x + 148, y + 108, 88, 32, ContentH);
                 Btn(c, page, "cropcircles.shop.buy " + s.Key, x + 148, y + 108, 88, 32, ContentH);
@@ -2420,9 +2452,7 @@ namespace Oxide.Plugins
             var player = AdminFrom(arg);
             var strain = StrainByKey(arg.GetString(0));
             if (player == null || strain == null) return;
-            var item = CreateCloneItem(strain, config.PackSize);
-            if (item == null) return;
-            if (!player.inventory.GiveItem(item)) { item.Remove(); player.ChatMessage("Inventory full."); return; }
+            if (!GiveClones(player, strain, config.PackSize)) { player.ChatMessage("Not enough free inventory slots."); return; }
             player.ChatMessage($"Gave {config.PackSize}x {strain.Name} Clone (genes {strain.Genes}).");
         }
 
