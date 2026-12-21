@@ -636,21 +636,29 @@ namespace Oxide.Plugins
         {
             if (item?.info == null || item.info.shortname != "clone.hemp") return;
             var homeName = HomeGrown().Name + " Clone";
+
+            // which strain is it? shop clones carry the strain's name; any other clone (cut from a plant) is matched by its
+            // genes, so a clone with exactly a strain's genes is that strain, whoever grew it. Everything else is Home Grown.
             var strain = string.IsNullOrEmpty(item.name) ? null : config.Strains.FirstOrDefault(s => s != null && item.name == s.Name + " Clone");
-            var home = strain == null && (string.IsNullOrEmpty(item.name) || item.name == homeName);
-            // plain hemp clones are Home Grown: give them the name as well as the picture (Rust calls them "Hemp Clone")
-            if (home && config.HomeGrownLabel && item.name != homeName)
+            var unnamed = string.IsNullOrEmpty(item.name) || item.name == homeName;
+            if (strain == null && unnamed && config.MatchByGenes && item.instanceData != null)
             {
-                item.name = homeName;
-                item.MarkDirty();
+                var code = item.instanceData.dataInt;
+                strain = config.Strains.FirstOrDefault(s => s != null && encodedGenes.ContainsKey(s.Key) && encodedGenes[s.Key] == code);
             }
-            if (iconCrc.Count == 0 || GetItemIcon(item) != 0) return;
+            if (strain == null && !unnamed) return; // a name from somewhere else: leave it alone
+
+            var wantName = strain != null ? strain.Name + " Clone" : (config.HomeGrownLabel ? homeName : item.name);
             uint crc = 0;
-            if (strain != null ? iconCrc.TryGetValue(strain.Key, out crc) : (home && iconCrc.TryGetValue("home", out crc)))
+            var hasIcon = iconCrc.TryGetValue(strain != null ? strain.Key : "home", out crc);
+            var nameChanged = wantName != item.name;
+            if (nameChanged) item.name = wantName;
+            if (hasIcon && GetItemIcon(item) != crc)
             {
                 SetItemIcon(item, crc);
                 RefreshIconLater(item);
             }
+            else if (nameChanged) item.MarkDirty();
         }
 
         // Clones with different pictures (or a strain clone and a plain one) must not merge into one stack,
