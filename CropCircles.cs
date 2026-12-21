@@ -377,11 +377,13 @@ namespace Oxide.Plugins
 
         private void Unload()
         {
+            foreach (var ht in hitTests.Values) ht?.Destroy();
             foreach (var p in BasePlayer.activePlayerList)
             {
                 CuiHelper.DestroyUi(p, RootUi);
                 CuiHelper.DestroyUi(p, TestUi);
                 CuiHelper.DestroyUi(p, PreloadUi);
+                CuiHelper.DestroyUi(p, HitUi);
                 CuiHelper.DestroyUi(p, PreloadIconsUi);
             }
             foreach (var bush in buds.Values.Concat(topBuds.Values).Concat(dryOverlays.Values).ToList()) if (bush != null && !bush.IsDestroyed) bush.Kill();
@@ -1839,6 +1841,54 @@ namespace Oxide.Plugins
         // /ccicontest [strain]: gives one strain clone and 5 sticks carrying the same picture, then reports what the
         // server set. If the sticks show it but the clone doesn't, Rust ignores pictures on clones; if neither does,
         // the picture isn't reaching the game.
+        // ---- Aim test (admin) ----
+        // Shows on screen everything the server's crosshair line passes through, so the strain label can use the same
+        // hit shapes as Rust's own plant panel.
+        private readonly Dictionary<ulong, Timer> hitTests = new Dictionary<ulong, Timer>();
+        private const string HitUi = "CropCircles.HitTest";
+
+        [ChatCommand("cchit")]
+        private void ChatHit(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) return;
+            Timer t;
+            if (hitTests.TryGetValue(player.userID, out t))
+            {
+                t?.Destroy(); hitTests.Remove(player.userID);
+                CuiHelper.DestroyUi(player, HitUi);
+                player.ChatMessage("Aim test off.");
+                return;
+            }
+            var described = new HashSet<ulong>();
+            hitTests[player.userID] = timer.Every(0.2f, () =>
+            {
+                if (player == null || !player.IsConnected) return;
+                var ray = new Ray(player.eyes.position, player.eyes.HeadForward());
+                var hits = Physics.RaycastAll(ray, 6f, ~0, QueryTriggerInteraction.Collide);
+                Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
+                var sb = new System.Text.StringBuilder("AIM TEST  (crosshair line, nearest first)\n");
+                var n = 0;
+                foreach (var hit in hits)
+                {
+                    if (n++ >= 6) break;
+                    var ent = hit.GetEntity();
+                    var col = hit.collider;
+                    sb.Append($"{hit.distance:F2} m   {(ent != null ? ent.ShortPrefabName : "world")}   shape '{col.name}' {col.GetType().Name.Replace("Collider", "")}   layer {LayerMask.LayerToName(col.gameObject.layer)}{(col.isTrigger ? "   TRIGGER" : "")}\n");
+                    var g = ent as GrowableEntity;
+                    if (g?.net != null && described.Add(g.net.ID.Value))
+                        foreach (var c in g.GetComponentsInChildren<Collider>(true))
+                            Puts($"[cchit] {g.ShortPrefabName} {g.State}: shape '{c.name}' {c.GetType().Name} trigger={c.isTrigger} enabled={c.enabled} layer={LayerMask.LayerToName(c.gameObject.layer)} size={c.bounds.size.ToString("F2")} centre above base={(c.bounds.center - g.transform.position).ToString("F2")}");
+                }
+                if (n == 0) sb.Append("nothing");
+                CuiHelper.DestroyUi(player, HitUi);
+                var ui = new CuiElementContainer();
+                ui.Add(new CuiPanel { Image = { Color = "0 0 0 0.6" }, RectTransform = { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = "-420 120", OffsetMax = "-40 300" } }, "Overlay", HitUi);
+                ui.Add(new CuiLabel { Text = { Text = sb.ToString(), FontSize = 11, Align = TextAnchor.UpperLeft, Color = "1 1 1 0.95" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "8 6", OffsetMax = "-8 -6" } }, HitUi);
+                CuiHelper.AddUi(player, ui);
+            });
+            player.ChatMessage("Aim test on. Type /cchit again to stop.");
+        }
+
         [ChatCommand("ccicontest")]
         private void CmdIconTest(BasePlayer player, string command, string[] args)
         {
