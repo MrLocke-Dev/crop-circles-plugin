@@ -690,7 +690,7 @@ namespace Oxide.Plugins
         {
             var files = new List<string>
             {
-                "frame.png", "logo.png", "tag.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
+                "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
@@ -1799,8 +1799,7 @@ namespace Oxide.Plugins
             Img(c, FrameUi, "frame.png", 0, 0, PanelW, PanelH, PanelH);
             Img(c, FrameUi, "logo.png", 36, 26, 46, 46, PanelH);
             Txt(c, FrameUi, "Crop Circles", 30, FontMarker, TextAnchor.MiddleLeft, ColNeon, 97, 22, 230, 50, PanelH);
-            Img(c, FrameUi, "tag.png", 323, 35, 112, 28, PanelH);
-            Txt(c, FrameUi, "5x Monthly", 15, FontMarker, TextAnchor.MiddleCenter, ColNeon, 323, 35, 112, 28, PanelH);
+            Txt(c, FrameUi, "5x Monthly", 30, FontMarker, TextAnchor.MiddleLeft, ColText, 326, 22, 260, 50, PanelH);
             Txt(c, FrameUi, "PLAYERS ONLINE", 11, FontRegular, TextAnchor.UpperRight, ColMuted, 760, 28, 192, 16, PanelH);
             Txt(c, FrameUi, $"{BasePlayer.activePlayerList.Count} / {ConVar.Server.maxplayers}", 16, FontBold, TextAnchor.UpperRight, ColText, 760, 44, 192, 22, PanelH);
             Img(c, FrameUi, "close.png", 962, 24, 46, 46, PanelH);
