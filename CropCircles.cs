@@ -1039,7 +1039,7 @@ namespace Oxide.Plugins
         private void StartLabelTimer()
         {
             aimTimer?.Destroy();
-            aimTimer = timer.Every(0.1f, UpdateAimLabels);
+            aimTimer = timer.Every(0.05f, UpdateAimLabels); // 20 checks a second, so the label keeps pace with Rust's panel
         }
 
         // Shows the strain name in the UI while a player's crosshair is on a strain plant (or its buds).
@@ -1074,7 +1074,9 @@ namespace Oxide.Plugins
                 {
                     int misses;
                     aimMisses.TryGetValue(player.userID, out misses);
-                    if (++misses < 3) { aimMisses[player.userID] = misses; continue; }
+                    // Rust's panel starts fading the moment the crosshair leaves the plant, so hide on the first miss
+                    // (the hit box already gives the labelled plant a little extra edge, which stops flicker)
+                    if (++misses < 1) { aimMisses[player.userID] = misses; continue; }
                 }
                 aimMisses.Remove(player.userID);
                 if (target == showing) continue;
@@ -1208,7 +1210,7 @@ namespace Oxide.Plugins
             return best;
         }
 
-        private const float AimFade = 0.2f;
+        private const float AimFade = 0.15f; // same fade time as Rust's own plant panel (measured from video)
         private readonly Dictionary<ulong, int> aimParts = new Dictionary<ulong, int>();
 
         private readonly Dictionary<ulong, string> aimRoot = new Dictionary<ulong, string>();
