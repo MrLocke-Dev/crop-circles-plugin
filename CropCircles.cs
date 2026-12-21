@@ -102,8 +102,6 @@ namespace Oxide.Plugins
             [JsonProperty("Dry-looking plant")] public bool DryPlant = false;
             [JsonProperty("Buds inventory icon file (PNG in the image folder)")] public string BudIcon;
             [JsonProperty("Buds yield per healthy plant (grams)")] public int BudYield = -1;
-            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Deal prices for this strain (deal name -> scrap; missing = the standard price)")]
-            public Dictionary<string, int> DealPrices = new Dictionary<string, int>();
         }
 
         private class BudDeal
@@ -217,8 +215,7 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
             [JsonProperty("Buds: inventory icon for Home Grown buds")] public string HomeGrownBudIcon = "buds_home_grown.png";
             [JsonProperty("Buds: Home Grown yield per healthy plant (grams)")] public int HomeGrownBudYield = 224;
-            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Buds: Home Grown deal prices (deal name -> scrap; missing = the standard price)")]
-            public Dictionary<string, int> HomeGrownDealPrices = new Dictionary<string, int>();
+            [JsonProperty("Buds: Home Grown sell discount (0.2 = 20% less than strain buds)")] public float HomeGrownSellDiscount = 0.2f;
             [JsonProperty("Buds: seconds between sales (big deals are quicker, small deals pay more)")] public float SellCooldown = 10f;
             [JsonProperty("Buds: Sell all discount (0.25 = pays 25% less than selling the deals one by one)")] public float SellAllDiscount = 0.25f;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Buds: sell prices (UK deals; bigger deals pay less per gram)")]
@@ -409,7 +406,6 @@ namespace Oxide.Plugins
                     if (st.Icon == null && def != null) st.Icon = def.Icon;
                     if (st.BudIcon == null) st.BudIcon = def != null ? def.BudIcon : "";
                     if (st.BudYield < 0) st.BudYield = def != null ? def.BudYield : 224;
-                    if (st.DealPrices == null) st.DealPrices = new Dictionary<string, int>();
                 }
                 if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
                 foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };
@@ -942,13 +938,9 @@ namespace Oxide.Plugins
 
         // What a dealer pays for this many grams: the biggest deals first (ounces, halves, quarters, eighths, grams),
         // so a big sale earns less per gram, like real street prices. Worked in half grams because an eighth is 3.5 g.
-        // A strain's own price for a deal if it has one, otherwise the standard price.
-        private int DealPrice(BudDeal d, Strain strain)
-        {
-            var own = strain.Key == "home" ? config.HomeGrownDealPrices : strain.DealPrices;
-            int p;
-            return own != null && own.TryGetValue(d.Name, out p) && p > 0 ? p : d.Price;
-        }
+        // Every strain sells at the same prices; Home Grown sells for less.
+        private int DealPrice(BudDeal d, Strain strain) =>
+            strain.Key == "home" ? (int)Math.Round(d.Price * (1.0 - (double)(decimal)Mathf.Clamp01(config.HomeGrownSellDiscount)), MidpointRounding.AwayFromZero) : d.Price;
 
         private int DealValue(int grams, Strain strain)
         {
