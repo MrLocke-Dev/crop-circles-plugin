@@ -634,10 +634,19 @@ namespace Oxide.Plugins
         // ("OG Kush Clone"), plain clones cut from ordinary hemp get the Home Grown icon.
         private void OnItemAddedToContainer(ItemContainer container, Item item)
         {
-            if (item?.info == null || iconCrc.Count == 0 || item.info.shortname != "clone.hemp" || GetItemIcon(item) != 0) return;
-            uint crc = 0;
+            if (item?.info == null || item.info.shortname != "clone.hemp") return;
+            var homeName = HomeGrown().Name + " Clone";
             var strain = string.IsNullOrEmpty(item.name) ? null : config.Strains.FirstOrDefault(s => s != null && item.name == s.Name + " Clone");
-            if (strain != null ? iconCrc.TryGetValue(strain.Key, out crc) : (string.IsNullOrEmpty(item.name) && iconCrc.TryGetValue("home", out crc)))
+            var home = strain == null && (string.IsNullOrEmpty(item.name) || item.name == homeName);
+            // plain hemp clones are Home Grown: give them the name as well as the picture (Rust calls them "Hemp Clone")
+            if (home && config.HomeGrownLabel && item.name != homeName)
+            {
+                item.name = homeName;
+                item.MarkDirty();
+            }
+            if (iconCrc.Count == 0 || GetItemIcon(item) != 0) return;
+            uint crc = 0;
+            if (strain != null ? iconCrc.TryGetValue(strain.Key, out crc) : (home && iconCrc.TryGetValue("home", out crc)))
             {
                 SetItemIcon(item, crc);
                 RefreshIconLater(item);
