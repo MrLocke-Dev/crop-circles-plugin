@@ -1040,12 +1040,12 @@ namespace Oxide.Plugins
             if (sellCooldown.TryGetValue(player.userID, out last))
             {
                 var wait = config.SellCooldown - (Time.realtimeSinceStartup - last);
-                if (wait > 0f) { player.ChatMessage($"<color=#FF8A8A>The dealer's busy.</color> You can sell again in {Mathf.CeilToInt(wait)}s."); return; }
+                if (wait > 0f) { SellNote(player, $"<color=#FF8A8A>Dealer's busy</color> · sell again in {Mathf.CeilToInt(wait)}s"); return; }
             }
 
             var items = BudItems(player);
             var have = items.Sum(it => it.amount);
-            if (have == 0) { player.ChatMessage("<color=#FF8A8A>No buds to sell.</color> Harvest a hemp plant first."); return; }
+            if (have == 0) { SellNote(player, "<color=#FF8A8A>No buds to sell</color> · harvest first"); return; }
 
             int sold, total;
             var want = arg.GetInt(0, 0);
@@ -1062,7 +1062,7 @@ namespace Oxide.Plugins
                 // one deal is one strain: the strain you hold the most of
                 var pick = items.GroupBy(it => BudStrain(it).Key).Select(grp => new { Strain = BudStrain(grp.First()), Items = grp.ToList(), Grams = grp.Sum(it => it.amount) })
                     .Where(x => x.Grams >= want).OrderByDescending(x => x.Grams).FirstOrDefault();
-                if (pick == null) { player.ChatMessage($"<color=#FF8A8A>Not enough of one strain</color> for that deal ({want} g of the same buds needed)."); return; }
+                if (pick == null) { SellNote(player, $"<color=#FF8A8A>Need {want} g of one strain</color>"); return; }
                 var left = want;
                 foreach (var it in pick.Items.OrderBy(it => it.amount))
                 {
@@ -1076,9 +1076,9 @@ namespace Oxide.Plugins
             }
             sellCooldown[player.userID] = Time.realtimeSinceStartup;
             if (total > 0) Refund(player, total);
-            player.ChatMessage(want > 0 ? $"Sold <color=#9BE33A>{sold} g</color> of buds for {total} {CurrencyName()}." : $"Sold <color=#9BE33A>{sold} g</color> of buds for {total} {CurrencyName()} (Sell all: {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off).");
+            SellNote(player, $"Sold <color=#9BE33A>{sold} g</color> for {total} {CurrencyName()}");
             LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) sold {sold} g of buds for {total} {CurrencyName()}", this);
-            NextTick(() => { RedrawBalance(player); RedrawSell(player); });
+            NextTick(() => { RedrawBalance(player); RedrawSell(player); StartSellCountdown(player); });
         }
 
         // A pack costs 10 scrap per gram the strain yields per plant (OG Kush 115 g -> 1150), unless set to 0.
@@ -1681,7 +1681,7 @@ namespace Oxide.Plugins
             var price = PackPrice(strain);
             if (GetBalance(player) < price)
             {
-                player.ChatMessage($"<color=#FF8A8A>Not enough {CurrencyName()}</color> for {strain.Name} ({price}).");
+                ShopNote(player, $"<color=#FF8A8A>Not enough {CurrencyName()}</color> for {strain.Name} ({price})");
                 return;
             }
 
@@ -1689,22 +1689,22 @@ namespace Oxide.Plugins
             var stacks = def != null && def.stackable > 0 ? (config.PackSize + def.stackable - 1) / def.stackable : 1;
             if (FreeSlots(player) < stacks)
             {
-                player.ChatMessage($"<color=#FF8A8A>No room in your inventory</color> for the clones (needs {stacks} free slots). Nothing was charged.");
+                ShopNote(player, $"<color=#FF8A8A>No room</color> · needs {stacks} free slots · nothing charged");
                 return;
             }
             if (!TakeBalance(player, price))
             {
-                player.ChatMessage("<color=#FF8A8A>Payment failed</color>. Nothing was charged.");
+                ShopNote(player, "<color=#FF8A8A>Payment failed</color> · nothing charged");
                 return;
             }
             if (!GiveClones(player, strain, config.PackSize))
             {
                 Refund(player, price);
-                player.ChatMessage("<color=#FF8A8A>Couldn't give the clones</color>, so your payment was refunded.");
+                ShopNote(player, "<color=#FF8A8A>Couldn't give the clones</color> · refunded");
                 return;
             }
 
-            player.ChatMessage($"Bought <color=#9BE33A>{config.PackSize}x {strain.Name} Clone</color> for {price} {CurrencyName()}.");
+            ShopNote(player, $"Bought <color=#9BE33A>{config.PackSize}x {strain.Name} Clone</color> for {price} {CurrencyName()}");
             LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) bought {config.PackSize}x {strain.Name} for {price} {CurrencyName()}", this);
             RedrawBalance(player);
         }
@@ -1990,7 +1990,7 @@ namespace Oxide.Plugins
         private void DrawShop(CuiElementContainer c, BasePlayer player)
         {
             Heading(c, "Clone shop");
-            Txt(c, page, $"Packs of {config.PackSize} pre-bred clones · genes locked in", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 230, 6, 340, 32, ContentH);
+            DrawShopNote(c, player, page);
             Img(c, page, "balance.png", 584, 6, 200, 32, ContentH);
             Txt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 598, 6, 80, 32, ContentH);
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, page, BalanceUi);
@@ -2019,20 +2019,68 @@ namespace Oxide.Plugins
             Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
             Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
             DrawSellLine(c, player, page);
-            var bx = 328f;
+            DrawSellButtons(c, player, page);
+        }
+
+        // The deal buttons and Sell all. While the dealer's busy each button shows the seconds left instead of its price.
+        private const string SellBtnsUi = "CropCircles.Welcome.SellBtns";
+        private readonly Dictionary<ulong, Timer> sellTickTimers = new Dictionary<ulong, Timer>();
+
+        private int SellWait(BasePlayer player)
+        {
+            float last;
+            if (!sellCooldown.TryGetValue(player.userID, out last)) return 0;
+            return Mathf.Max(0, Mathf.CeilToInt(config.SellCooldown - (Time.realtimeSinceStartup - last)));
+        }
+
+        private void DrawSellButtons(CuiElementContainer c, BasePlayer player, string parent)
+        {
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"328 {F(ContentH - 425)}", OffsetMax = $"768 {F(ContentH - 393)}" } }, parent, SellBtnsUi);
+            var wait = SellWait(player);
+            // menu opened (or redrawn) mid-wait: keep the countdown going
+            if (wait > 0 && !sellTickTimers.ContainsKey(player.userID)) NextTick(() => { if (player != null && !sellTickTimers.ContainsKey(player.userID)) StartSellCountdown(player); });
+            var waitText = $"<size=9>WAIT {wait}s</size>";
+            var bx = 0f;
             foreach (var d in config.BudDeals.Where(d => d != null && !string.IsNullOrEmpty(d.Button) && d.Grams >= 1f && Mathf.Approximately(d.Grams, Mathf.Round(d.Grams))).OrderBy(d => d.Grams).Take(5))
             {
-                Img(c, page, "buy.png", bx, 393, 64, 32, ContentH);
+                Img(c, SellBtnsUi, "buy.png", bx, 0, 64, 32, 32);
                 var prices = config.Strains.Where(st => st != null).Concat(new[] { HomeGrown() }).Select(st => DealPrice(d, st)).ToList();
                 var lo = prices.Min(); var hi = prices.Max();
-                Txt(c, page, $"{d.Button}\n<size=9>{(lo == hi ? lo.ToString() : lo + "-" + hi)}</size>", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, bx, 393, 64, 32, ContentH);
-                Btn(c, page, "cropcircles.shop.sellbuds " + Mathf.RoundToInt(d.Grams), bx, 393, 64, 32, ContentH);
+                var sub = wait > 0 ? waitText : $"<size=9>{(lo == hi ? lo.ToString() : lo + "-" + hi)}</size>";
+                Txt(c, SellBtnsUi, $"{d.Button}\n{sub}", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, bx, 0, 64, 32, 32);
+                Btn(c, SellBtnsUi, "cropcircles.shop.sellbuds " + Mathf.RoundToInt(d.Grams), bx, 0, 64, 32, 32);
                 bx += 72;
             }
-            Img(c, page, "buy.png", 688, 393, 80, 32, ContentH);
-            var allLabel = config.SellAllDiscount > 0f ? $"SELL ALL\n<size=9>-{Mathf.RoundToInt(config.SellAllDiscount * 100)}%</size>" : "SELL ALL";
-            Txt(c, page, allLabel, 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 688, 393, 80, 32, ContentH);
-            Btn(c, page, "cropcircles.shop.sellbuds", 688, 393, 80, 32, ContentH);
+            var allSub = wait > 0 ? waitText : config.SellAllDiscount > 0f ? $"<size=9>-{Mathf.RoundToInt(config.SellAllDiscount * 100)}%</size>" : "";
+            Img(c, SellBtnsUi, "buy.png", 360, 0, 80, 32, 32);
+            Txt(c, SellBtnsUi, allSub.Length > 0 ? $"SELL ALL\n{allSub}" : "SELL ALL", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 360, 0, 80, 32, 32);
+            Btn(c, SellBtnsUi, "cropcircles.shop.sellbuds", 360, 0, 80, 32, 32);
+        }
+
+        private void RedrawSellButtons(BasePlayer player)
+        {
+            if (player == null || !player.IsConnected || !openTab.ContainsKey(player.userID)) return;
+            CuiHelper.DestroyUi(player, SellBtnsUi);
+            var c = new CuiElementContainer();
+            DrawSellButtons(c, player, PageName("shop"));
+            CuiHelper.AddUi(player, c);
+        }
+
+        // Counts the buttons down once a second until the dealer's free again.
+        private void StartSellCountdown(BasePlayer player)
+        {
+            var id = player.userID;
+            Timer old;
+            if (sellTickTimers.TryGetValue(id, out old)) old?.Destroy();
+            Timer t = null;
+            t = timer.Every(1f, () =>
+            {
+                var done = player == null || !player.IsConnected || SellWait(player) <= 0;
+                RedrawSellButtons(player);
+                if (done) { t?.Destroy(); sellTickTimers.Remove(id); }
+            });
+            sellTickTimers[id] = t;
+            RedrawSellButtons(player);
         }
 
         private const string SellUi = "CropCircles.Welcome.Sell";
@@ -2042,12 +2090,59 @@ namespace Oxide.Plugins
             int grams, value;
             CountBuds(player, out grams, out value);
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"70 {F(ContentH - 430)}", OffsetMax = $"320 {F(ContentH - 408)}" } }, parent, SellUi);
-            Txt(c, SellUi, $"You have <color=#9BE33A>{grams} g</color> · all: {value} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleLeft, ColText, 0, 0, 250, 22, 22);
+            string note;
+            if (sellNotes.TryGetValue(player.userID, out note))
+                Txt(c, SellUi, note, 14, FontBold, TextAnchor.MiddleLeft, ColText, 0, 0, 250, 22, 22);
+            else
+                Txt(c, SellUi, $"You have <color=#9BE33A>{grams} g</color> · all: {value} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleLeft, ColText, 0, 0, 250, 22, 22);
+        }
+
+        // Shop messages show in the menu for a few seconds: buying in the header (where the subtitle is),
+        // selling on the sell bar (where "You have" is). If the menu is closed they go to chat instead.
+        private const string ShopNoteUi = "CropCircles.Welcome.ShopNote";
+        private const float NoteSeconds = 4f;
+        private readonly Dictionary<ulong, string> shopNotes = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, string> sellNotes = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, Timer> shopNoteTimers = new Dictionary<ulong, Timer>();
+        private readonly Dictionary<ulong, Timer> sellNoteTimers = new Dictionary<ulong, Timer>();
+
+        private void DrawShopNote(CuiElementContainer c, BasePlayer player, string parent)
+        {
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"230 {F(ContentH - 38)}", OffsetMax = $"570 {F(ContentH - 6)}" } }, parent, ShopNoteUi);
+            string note;
+            if (shopNotes.TryGetValue(player.userID, out note))
+                Txt(c, ShopNoteUi, note, 13, FontBold, TextAnchor.MiddleRight, ColText, 0, 0, 340, 32, 32);
+            else
+                Txt(c, ShopNoteUi, $"Packs of {config.PackSize} pre-bred clones · genes locked in", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 0, 0, 340, 32, 32);
+        }
+
+        private void RedrawShopNote(BasePlayer player)
+        {
+            if (player == null || !player.IsConnected || !openTab.ContainsKey(player.userID)) return;
+            CuiHelper.DestroyUi(player, ShopNoteUi);
+            var c = new CuiElementContainer();
+            DrawShopNote(c, player, PageName("shop"));
+            CuiHelper.AddUi(player, c);
+        }
+
+        private void ShopNote(BasePlayer player, string text) => Note(player, text, shopNotes, shopNoteTimers, RedrawShopNote);
+        private void SellNote(BasePlayer player, string text) => Note(player, text, sellNotes, sellNoteTimers, RedrawSell);
+
+        private void Note(BasePlayer player, string text, Dictionary<ulong, string> notes, Dictionary<ulong, Timer> timers, Action<BasePlayer> redraw)
+        {
+            if (player == null) return;
+            if (!openTab.ContainsKey(player.userID)) { player.ChatMessage(text + "."); return; }
+            var id = player.userID;
+            notes[id] = text;
+            Timer old;
+            if (timers.TryGetValue(id, out old)) old?.Destroy();
+            redraw(player);
+            timers[id] = timer.Once(NoteSeconds, () => { notes.Remove(id); timers.Remove(id); redraw(player); });
         }
 
         private void RedrawSell(BasePlayer player)
         {
-            if (!openTab.ContainsKey(player.userID)) return;
+            if (player == null || !player.IsConnected || !openTab.ContainsKey(player.userID)) return;
             CuiHelper.DestroyUi(player, SellUi);
             var c = new CuiElementContainer();
             DrawSellLine(c, player, PageName("shop"));
