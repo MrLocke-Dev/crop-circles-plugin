@@ -216,6 +216,7 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: inventory icon for Home Grown buds")] public string HomeGrownBudIcon = "buds_home_grown.png";
             [JsonProperty("Buds: Home Grown yield per healthy plant (grams)")] public int HomeGrownBudYield = 224;
             [JsonProperty("Buds: seconds between sales (big deals are quicker, small deals pay more)")] public float SellCooldown = 10f;
+            [JsonProperty("Buds: Sell all discount (0.25 = pays 25% less than selling the deals one by one)")] public float SellAllDiscount = 0.25f;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Buds: sell prices (UK deals; bigger deals pay less per gram)")]
             public List<BudDeal> BudDeals = new List<BudDeal>
             {
@@ -989,15 +990,16 @@ namespace Oxide.Plugins
             }
         }
 
-        // Grams held and what selling them all would pay (each strain sold as its own deals).
+        // Grams held and what Sell all would pay: each strain sold as its own deals, less the Sell all discount.
         private void CountBuds(BasePlayer player, out int grams, out int value)
         {
-            grams = 0; value = 0;
+            grams = 0; var full = 0;
             foreach (var grp in BudItems(player).GroupBy(it => BudStrain(it).Key))
             {
                 var g = grp.Sum(it => it.amount);
-                grams += g; value += DealValue(g);
+                grams += g; full += DealValue(g);
             }
+            value = Mathf.FloorToInt(full * (1f - Mathf.Clamp01(config.SellAllDiscount)));
         }
 
         // cropcircles.shop.sellbuds        -> sell everything (biggest deals first)
@@ -1996,7 +1998,8 @@ namespace Oxide.Plugins
                 bx += 72;
             }
             Img(c, page, "buy.png", 688, 393, 80, 32, ContentH);
-            Txt(c, page, "SELL ALL", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 688, 393, 80, 32, ContentH);
+            var allLabel = config.SellAllDiscount > 0f ? $"SELL ALL\n<size=9>-{Mathf.RoundToInt(config.SellAllDiscount * 100)}%</size>" : "SELL ALL";
+            Txt(c, page, allLabel, 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 688, 393, 80, 32, ContentH);
             Btn(c, page, "cropcircles.shop.sellbuds", 688, 393, 80, 32, ContentH);
         }
 
