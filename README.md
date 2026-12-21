@@ -148,8 +148,30 @@ Each strain's icon is the config setting "Inventory icon file"; the Home Grown o
 
 ## Buds
 
-Harvesting a hemp plant gives that strain's **Buds** (e.g. "OG Kush Buds"; plain hemp gives "Home Grown Buds"), one per cloth by default, on top of the cloth. Buds are Rust's unused `bleach` item with the strain's name and the plugin's own icon (`images/buds_*.png`), so nobody can get them any other way. Different strains never stack together.
+Harvesting a hemp plant gives that strain's **Buds** (e.g. "OG Kush Buds"; plain hemp gives "Home Grown Buds"). **1 bud = 1 gram**, stacks of 28 (an ounce). Each strain gives its real-world outdoor yield from a healthy plant, less if the plant is unhealthy:
 
-Players sell all their buds at once from the **Sell buds** bar at the bottom of the Shop tab, paid in the shop currency.
+| Strain | Grams per plant |
+|---|---|
+| OG Kush | 450 |
+| Blue Dream | 600 |
+| Purple Haze | 400 |
+| Northern Lights | 400 |
+| Sour Diesel | 575 |
+| White Widow | 575 |
+| Home Grown | 224 |
 
-Config: `Buds: …` settings (on/off, base item, name, keep cloth, buds per cloth, stack size, Home Grown icon and price) and, per strain, `Buds inventory icon file` and `Buds sell price (each)` (default 2; Home Grown 1).
+Buds are Rust's unused `bleach` item with the strain's name and the plugin's own icon (`images/buds_*.png`), so nobody can get them any other way. Different strains never stack together.
+
+**Selling** (Sell buds bar in the Shop tab) uses real UK street prices, so bigger deals pay less per gram:
+
+| Deal | Grams | Scrap |
+|---|---|---|
+| Gram | 1 | 10 |
+| Eighth | 3.5 | 30 |
+| Quarter | 7 | 60 |
+| Half | 14 | 110 |
+| Ounce | 28 | 200 |
+
+Players can sell one deal at a time (1 g, 7 g, 14 g, 28 g buttons) or **Sell all** (biggest deals first, each strain separately). There's a 10-second wait between sales, so selling in bulk is quicker but pays less, and selling gram by gram pays more but takes longer. Clone packs cost 2500 scrap to match.
+
+Config: `Buds: …` settings (on/off, base item, name, keep cloth, scale by health, stack size, Home Grown icon and yield, sell prices, seconds between sales) and, per strain, `Buds inventory icon file` and `Buds yield per healthy plant (grams)`.
