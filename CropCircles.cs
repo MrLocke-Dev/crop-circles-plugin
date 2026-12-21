@@ -204,6 +204,12 @@ namespace Oxide.Plugins
             [JsonProperty("Show strain name in the UI when looking at a strain plant")] public bool AimLabel = true;
             [JsonProperty("Look-at label range (metres)")] public float AimRange = 3f;
             [JsonProperty("Show a label on ordinary hemp plants too")] public bool HomeGrownLabel = true;
+            // Rust keeps its own plant panel shut while you hold a weapon or tool, so the label does too.
+            [JsonProperty("Plant label: hide while holding melee tools/weapons (axes, picks, swords, hammers...)")] public bool AimHideMelee = true;
+            [JsonProperty("Plant label: hide while holding guns and bows")] public bool AimHideGuns = true;
+            [JsonProperty("Plant label: hide while holding throwables (grenades, spears thrown...)")] public bool AimHideThrown = true;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Plant label: also hide while holding these items (shortnames)")] public List<string> AimHideItems = new List<string>();
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Plant label: always show while holding these items (shortnames)")] public List<string> AimShowItems = new List<string>();
             [JsonProperty("Name for ordinary hemp plants")] public string HomeGrownName = "Home Grown";
             [JsonProperty("Picture for ordinary hemp plants")] public string HomeGrownImage = "strain_home_grown.png";
             [JsonProperty("Inventory icon for ordinary hemp clones (blank = Rust's own)")] public string HomeGrownIcon = "icon_home_grown.png";
@@ -1369,7 +1375,7 @@ namespace Oxide.Plugins
                 ulong target = 0;
                 Strain strain = null;
                 GrowableEntity plant = null;
-                if (config.AimLabel && (strainPlants.Count > 0 || config.HomeGrownLabel) && !player.IsSleeping() && !player.IsDead())
+                if (config.AimLabel && (strainPlants.Count > 0 || config.HomeGrownLabel) && !player.IsSleeping() && !player.IsDead() && !HeldHidesLabel(player))
                 {
                     plant = PlantUnderCrosshair(player, showing);
                     string key;
@@ -1400,6 +1406,22 @@ namespace Oxide.Plugins
                 aimShowing[player.userID] = target;
                 DrawAimLabel(player, strain, plant);
             }
+        }
+
+        // Rust hides its plant panel while a weapon or tool is out (axe, gun...), so the label follows the same rule.
+        private bool HeldHidesLabel(BasePlayer player)
+        {
+            var item = player.GetActiveItem();
+            if (item == null) return false;
+            var name = item.info.shortname;
+            if (config.AimShowItems != null && config.AimShowItems.Contains(name)) return false;
+            if (config.AimHideItems != null && config.AimHideItems.Contains(name)) return true;
+            var held = player.GetHeldEntity();
+            if (held == null) return false;
+            if (config.AimHideThrown && held is ThrownWeapon) return true;
+            if (config.AimHideGuns && held is BaseProjectile) return true;
+            if (config.AimHideMelee && held is BaseMelee) return true;
+            return false;
         }
 
         private static bool IsHemp(GrowableEntity plant) =>
@@ -2374,7 +2396,8 @@ namespace Oxide.Plugins
         {
             if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
             var item = player.GetActiveItem();
-            var lines = new List<string> { $"Holding: <color=#9BE33A>{(item == null ? "nothing" : item.info.shortname)}</color>" };
+            var heldEnt = player.GetHeldEntity();
+            var lines = new List<string> { $"Holding: <color=#9BE33A>{(item == null ? "nothing" : item.info.shortname)}</color>{(heldEnt != null ? " (" + heldEnt.GetType().Name + ")" : "")}{(HeldHidesLabel(player) ? " · <color=#FF8A8A>hides the label</color>" : "")}" };
             var hits = Physics.RaycastAll(player.eyes.HeadRay(), config.AimRange, ~0, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             var n = 0;
