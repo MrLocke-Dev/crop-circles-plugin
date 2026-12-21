@@ -215,7 +215,7 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
             [JsonProperty("Buds: inventory icon for Home Grown buds")] public string HomeGrownBudIcon = "buds_home_grown.png";
             [JsonProperty("Buds: Home Grown yield per healthy plant (grams)")] public int HomeGrownBudYield = 224;
-            [JsonProperty("Buds: Home Grown sell discount (0.2 = 20% less than strain buds)")] public float HomeGrownSellDiscount = 0.2f;
+            [JsonProperty("Buds: Home Grown sell discount on oz and up (0.2 = 20% less; bags pay the same)")] public float HomeGrownSellDiscount = 0.2f;
             [JsonProperty("Buds: seconds between sales (big deals are quicker, small deals pay more)")] public float SellCooldown = 10f;
             [JsonProperty("Buds: Sell all discount (0.25 = pays 25% less than selling the deals one by one)")] public float SellAllDiscount = 0.25f;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Buds: sell prices (UK deals; bigger deals pay less per gram)")]
@@ -938,9 +938,9 @@ namespace Oxide.Plugins
 
         // What a dealer pays for this many grams: the biggest deals first (ounces, halves, quarters, eighths, grams),
         // so a big sale earns less per gram, like real street prices. Worked in half grams because an eighth is 3.5 g.
-        // Every strain sells at the same prices; Home Grown sells for less.
+        // Every strain sells at the same prices; Home Grown sells for less on the bigger deals (a bag is a bag).
         private int DealPrice(BudDeal d, Strain strain) =>
-            strain.Key == "home" ? (int)Math.Round(d.Price * (1.0 - (double)(decimal)Mathf.Clamp01(config.HomeGrownSellDiscount)), MidpointRounding.AwayFromZero) : d.Price;
+            strain.Key == "home" && d.Grams > 1f ? (int)Math.Round(d.Price * (1.0 - (double)(decimal)Mathf.Clamp01(config.HomeGrownSellDiscount)), MidpointRounding.AwayFromZero) : d.Price;
 
         private int DealValue(int grams, Strain strain)
         {
