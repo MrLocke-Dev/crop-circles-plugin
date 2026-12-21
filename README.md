@@ -145,3 +145,11 @@ their icon the next time they're moved into an inventory or box.
 Each strain's icon is the config setting "Inventory icon file"; the Home Grown one is
 "Inventory icon for ordinary hemp clones". Leave either blank to keep Rust's own clone icon. Admins can test with
 `/ccicontest og`.
+
+## Buds
+
+Harvesting a hemp plant gives that strain's **Buds** (e.g. "OG Kush Buds"; plain hemp gives "Home Grown Buds"), one per cloth by default, on top of the cloth. Buds are Rust's unused `bleach` item with the strain's name and the plugin's own icon (`images/buds_*.png`), so nobody can get them any other way. Different strains never stack together.
+
+Players sell all their buds at once from the **Sell buds** bar at the bottom of the Shop tab, paid in the shop currency.
+
+Config: `Buds: …` settings (on/off, base item, name, keep cloth, buds per cloth, stack size, Home Grown icon and price) and, per strain, `Buds inventory icon file` and `Buds sell price (each)` (default 2; Home Grown 1).

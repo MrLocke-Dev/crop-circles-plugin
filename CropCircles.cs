@@ -99,6 +99,8 @@ namespace Oxide.Plugins
             [JsonProperty("Clone item skin id (Workshop; 0 = none, then the inventory icon file is used)")] public ulong SkinId;
             public bool ShouldSerializeSkinId() => false;
             [JsonProperty("Dry-looking plant")] public bool DryPlant = false;
+            [JsonProperty("Buds inventory icon file (PNG in the image folder)")] public string BudIcon;
+            [JsonProperty("Buds sell price (each)")] public int BudPrice = -1;
         }
 
         private class StageTop
@@ -195,6 +197,14 @@ namespace Oxide.Plugins
             [JsonProperty("Name for ordinary hemp plants")] public string HomeGrownName = "Home Grown";
             [JsonProperty("Picture for ordinary hemp plants")] public string HomeGrownImage = "strain_home_grown.png";
             [JsonProperty("Inventory icon for ordinary hemp clones (blank = Rust's own)")] public string HomeGrownIcon = "icon_home_grown.png";
+            [JsonProperty("Buds: give buds when a hemp plant is harvested")] public bool BudsEnabled = true;
+            [JsonProperty("Buds: item they are made from (an item players can't get otherwise)")] public string BudItem = "bleach";
+            [JsonProperty("Buds: name ({name} = strain name)")] public string BudsNameFormat = "{name} Buds";
+            [JsonProperty("Buds: keep the cloth a harvest normally gives")] public bool BudsKeepCloth = true;
+            [JsonProperty("Buds: buds per cloth harvested")] public float BudsPerCloth = 1f;
+            [JsonProperty("Buds: stack size")] public int BudStackSize = 1000;
+            [JsonProperty("Buds: inventory icon for Home Grown buds")] public string HomeGrownBudIcon = "buds_home_grown.png";
+            [JsonProperty("Buds: Home Grown sell price (each)")] public int HomeGrownBudPrice = 1;
             [JsonProperty("Look-at label text ({NAME} = capitals, {name}, {genes}, {stage})")] public string AimFormat = "{NAME}";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 200f, 147f };
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label size (width, height)")] public float[] AimSize = { 247f, 39f };
@@ -214,16 +224,16 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
             public List<Strain> Strains = new List<Strain>
             {
-                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "strain_og_kush.png", Icon = "icon_og_kush.png" },
-                new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 100, BudColour = "blue", Image = "strain_blue_dream.png", Icon = "icon_blue_dream.png" },
-                new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 100, BudColour = "black", Image = "strain_purple_haze.png", Icon = "icon_purple_haze.png" },
-                new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 100, BudColour = "red", Image = "strain_northern_lights.png", Icon = "icon_northern_lights.png" },
-                new Strain { Key = "sd", Name = "Sour Diesel", Type = "Sativa", Genes = "GGYYYY", Description = "Big yields, quick turnaround.", Price = 100, BudColour = "yellow", Image = "strain_sour_diesel.png", Icon = "icon_sour_diesel.png" },
-                new Strain { Key = "ww", Name = "White Widow", Type = "Hybrid", Genes = "GYYYYH", Description = "Max yield with a hardy gene.", Price = 100, BudColour = "white", Image = "strain_white_widow.png", Icon = "icon_white_widow.png" }
+                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 100, BudColour = "green", Image = "strain_og_kush.png", Icon = "icon_og_kush.png", BudIcon = "buds_og_kush.png", BudPrice = 2 },
+                new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 100, BudColour = "blue", Image = "strain_blue_dream.png", Icon = "icon_blue_dream.png", BudIcon = "buds_blue_dream.png", BudPrice = 2 },
+                new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 100, BudColour = "black", Image = "strain_purple_haze.png", Icon = "icon_purple_haze.png", BudIcon = "buds_purple_haze.png", BudPrice = 2 },
+                new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 100, BudColour = "red", Image = "strain_northern_lights.png", Icon = "icon_northern_lights.png", BudIcon = "buds_northern_lights.png", BudPrice = 2 },
+                new Strain { Key = "sd", Name = "Sour Diesel", Type = "Sativa", Genes = "GGYYYY", Description = "Big yields, quick turnaround.", Price = 100, BudColour = "yellow", Image = "strain_sour_diesel.png", Icon = "icon_sour_diesel.png", BudIcon = "buds_sour_diesel.png", BudPrice = 2 },
+                new Strain { Key = "ww", Name = "White Widow", Type = "Hybrid", Genes = "GYYYYH", Description = "Max yield with a hardy gene.", Price = 100, BudColour = "white", Image = "strain_white_widow.png", Icon = "icon_white_widow.png", BudIcon = "buds_white_widow.png", BudPrice = 2 }
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 9 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 10 };
 
         protected override void LoadConfig()
         {
@@ -311,13 +321,20 @@ namespace Oxide.Plugins
                     config.ConfigVersion = 9;
                     Puts("Config updated to version 9: Workshop skins removed; every clone uses the plugin's own icons.");
                 }
-                // Fill in inventory icons that ship with the plugin, for strains that don't have one yet.
+                if (config.ConfigVersion < 10)
+                {
+                    config.ConfigVersion = 10;
+                    Puts("Config updated to version 10: strain Buds (harvest, sell in the shop).");
+                }
+                // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
                 var defaultStrains = new Configuration().Strains;
                 foreach (var st in config.Strains)
                 {
-                    if (st == null || st.Icon != null) continue;
+                    if (st == null) continue;
                     var def = defaultStrains.FirstOrDefault(d => d.Key == st.Key);
-                    if (def != null) st.Icon = def.Icon;
+                    if (st.Icon == null && def != null) st.Icon = def.Icon;
+                    if (st.BudIcon == null) st.BudIcon = def != null ? def.BudIcon : "";
+                    if (st.BudPrice < 0) st.BudPrice = def != null ? def.BudPrice : 2;
                 }
                 if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
                 foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };
@@ -392,6 +409,7 @@ namespace Oxide.Plugins
             foreach (var s in config.Strains) encodedGenes[s.Key] = EncodeGenes(s.Genes);
             RegisterImages();
             LoadIcons();
+            SetBudStackSize();
             // give ImageLibrary a moment to have its copies ready, then preload for everyone already online
             timer.Once(5f, () => { foreach (var p in BasePlayer.activePlayerList) PreloadImages(p); });
             RebuildAllBuds();
@@ -400,6 +418,7 @@ namespace Oxide.Plugins
 
         private void Unload()
         {
+            if (budDef != null && budStackBefore > 0) budDef.stackable = budStackBefore;
             foreach (var ht in hitTests.Values) ht?.Destroy();
             foreach (var p in BasePlayer.activePlayerList)
             {
@@ -584,7 +603,7 @@ namespace Oxide.Plugins
                 "frame.png", "logo.png", "tag.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "balance.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
-                "icon_grow.png", "icon_wipe.png", "icon_cmds.png"
+                "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             if (!string.IsNullOrEmpty(config.HomeGrownImage)) files.Add(config.HomeGrownImage);
@@ -603,6 +622,9 @@ namespace Oxide.Plugins
             iconCrc.Clear();
             var jobs = config.Strains.Where(s => s != null && !string.IsNullOrEmpty(s.Icon)).Select(s => new KeyValuePair<string, string>(s.Key, s.Icon)).ToList();
             if (!string.IsNullOrEmpty(config.HomeGrownIcon)) jobs.Add(new KeyValuePair<string, string>("home", config.HomeGrownIcon));
+            foreach (var st in config.Strains)
+                if (st != null && !string.IsNullOrEmpty(st.BudIcon)) jobs.Add(new KeyValuePair<string, string>("bud:" + st.Key, st.BudIcon));
+            if (!string.IsNullOrEmpty(config.HomeGrownBudIcon)) jobs.Add(new KeyValuePair<string, string>("bud:home", config.HomeGrownBudIcon));
             iconLoader = ServerMgr.Instance.StartCoroutine(DownloadIcons(jobs));
         }
 
@@ -624,7 +646,7 @@ namespace Oxide.Plugins
                     if (crc != 0) iconCrc[job.Key] = crc;
                 }
             }
-            Puts($"Loaded {iconCrc.Count} clone inventory icons.");
+            Puts($"Loaded {iconCrc.Count} inventory icons (clones and buds).");
             IconMember();
             foreach (var p in BasePlayer.activePlayerList) PreloadIcons(p);
             iconLoader = null;
@@ -634,6 +656,13 @@ namespace Oxide.Plugins
         // ("OG Kush Clone"), plain clones cut from ordinary hemp get the Home Grown icon.
         private void OnItemAddedToContainer(ItemContainer container, Item item)
         {
+            if (item?.info != null && item.info.shortname == config.BudItem)
+            {
+                var bs = BudStrain(item);
+                uint bc;
+                if (bs != null && iconCrc.TryGetValue("bud:" + bs.Key, out bc) && GetItemIcon(item) != bc) { SetItemIcon(item, bc); RefreshIconLater(item); }
+                return;
+            }
             if (item?.info == null || item.info.shortname != "clone.hemp") return;
             var homeName = HomeGrown().Name + " Clone";
 
@@ -665,6 +694,9 @@ namespace Oxide.Plugins
         // or the stack keeps the old look and the new picture disappears.
         private object CanStackItem(Item item, Item targetItem)
         {
+            // different strains' buds never merge
+            if (item?.info != null && targetItem?.info != null && item.info.shortname == config.BudItem && targetItem.info.shortname == config.BudItem
+                && (item.name != targetItem.name)) return false;
             if (item?.info == null || targetItem?.info == null || item.info.shortname != "clone.hemp" || targetItem.info.shortname != "clone.hemp") return null;
             if (IconMember() == null) return null;
             if (GetItemIcon(item) != GetItemIcon(targetItem) || item.name != targetItem.name) return false;
@@ -806,6 +838,95 @@ namespace Oxide.Plugins
         #region Strains and buds
 
         private Strain StrainByKey(string key) => config.Strains.FirstOrDefault(s => s.Key == key);
+
+        // ---- Buds ----
+        // Buds are an unused item (bleach by default) given the strain's name ("OG Kush Buds") and the plugin's own icon.
+        private ItemDefinition budDef;
+        private int budStackBefore;
+
+        private void SetBudStackSize()
+        {
+            budDef = ItemManager.FindItemDefinition(config.BudItem);
+            if (budDef == null) { PrintWarning($"Buds item '{config.BudItem}' not found; buds are off."); return; }
+            budStackBefore = budDef.stackable;
+            if (config.BudStackSize > 0) budDef.stackable = config.BudStackSize;
+        }
+
+        private string BudName(Strain strain) => config.BudsNameFormat.Replace("{name}", strain.Name);
+
+        private Strain BudStrain(Item item)
+        {
+            if (item?.info == null || item.info.shortname != config.BudItem || string.IsNullOrEmpty(item.name)) return null;
+            var s = config.Strains.FirstOrDefault(x => x != null && BudName(x) == item.name);
+            if (s != null) return s;
+            return BudName(HomeGrown()) == item.name ? HomeGrown() : null;
+        }
+
+        private int BudPrice(Strain strain) => strain.Key == "home" ? config.HomeGrownBudPrice : Math.Max(0, strain.BudPrice);
+
+        private Item CreateBudItem(Strain strain, int amount)
+        {
+            var item = ItemManager.CreateByName(config.BudItem, amount);
+            if (item == null) return null;
+            item.name = BudName(strain);
+            uint crc;
+            if (iconCrc.TryGetValue("bud:" + strain.Key, out crc)) { SetItemIcon(item, crc); RefreshIconLater(item); }
+            else item.MarkDirty();
+            return item;
+        }
+
+        // Harvesting a hemp plant gives its strain's buds (Home Grown for plain hemp), one per cloth by default.
+        private void OnGrowableGathered(GrowableEntity plant, Item item, BasePlayer player)
+        {
+            if (!config.BudsEnabled || budDef == null || plant?.net == null || player == null || item?.info == null) return;
+            if (!IsHemp(plant) || budIds.Contains(plant.net.ID.Value) || item.info.shortname != "cloth") return;
+            string key;
+            var strain = data.PlantStrains.TryGetValue(plant.net.ID.Value, out key) ? StrainByKey(key) : null;
+            if (strain == null) strain = HomeGrown();
+            var amount = Mathf.Max(1, Mathf.RoundToInt(item.amount * config.BudsPerCloth));
+            var buds = CreateBudItem(strain, amount);
+            if (buds != null && !player.inventory.GiveItem(buds)) buds.Drop(player.GetDropPosition(), player.GetDropVelocity());
+            if (!config.BudsKeepCloth)
+            {
+                var clothId = item.info.itemid; var clothAmount = item.amount;
+                NextTick(() => { if (player != null && player.inventory != null) player.inventory.Take(null, clothId, clothAmount); });
+            }
+        }
+
+        private void CountBuds(BasePlayer player, out int count, out int value)
+        {
+            count = 0; value = 0;
+            foreach (var it in player.inventory.containerMain.itemList.Concat(player.inventory.containerBelt.itemList))
+            {
+                var st = BudStrain(it);
+                if (st == null) continue;
+                count += it.amount; value += it.amount * BudPrice(st);
+            }
+        }
+
+        [ConsoleCommand("cropcircles.shop.sellbuds")]
+        private void CmdSellBuds(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null) return;
+            float last;
+            if (buyCooldown.TryGetValue(player.userID, out last) && Time.realtimeSinceStartup - last < config.BuyCooldown) return;
+            buyCooldown[player.userID] = Time.realtimeSinceStartup;
+
+            var sold = 0; var total = 0;
+            foreach (var it in player.inventory.containerMain.itemList.Concat(player.inventory.containerBelt.itemList).ToList())
+            {
+                var st = BudStrain(it);
+                if (st == null) continue;
+                sold += it.amount; total += it.amount * BudPrice(st);
+                it.RemoveFromContainer(); it.Remove();
+            }
+            if (sold == 0) { player.ChatMessage("<color=#FF8A8A>No buds to sell.</color> Harvest a hemp plant first."); return; }
+            if (total > 0) Refund(player, total);
+            player.ChatMessage($"Sold <color=#9BE33A>{sold} buds</color> for {total} {CurrencyName()}.");
+            LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) sold {sold} buds for {total} {CurrencyName()}", this);
+            NextTick(() => { RedrawBalance(player); RedrawSell(player); });
+        }
 
         private Item CreateCloneItem(Strain strain, int amount)
         {
@@ -1592,7 +1713,7 @@ namespace Oxide.Plugins
                 Move(NavItemName(to, true), NavUi, 0, Array.IndexOf(Tabs, to) * 54f, 184, 48, Tabs.Length * 54f)
             };
             CuiHelper.AddUi(player, JsonConvert.SerializeObject(moves));
-            if (to == "shop") RedrawBalance(player);
+            if (to == "shop") { RedrawBalance(player); RedrawSell(player); }
         }
 
         private object Move(string name, string parent, float x, float y, float w, float h, float ph) => new Dictionary<string, object>
@@ -1701,18 +1822,46 @@ namespace Oxide.Plugins
             {
                 var s = config.Strains[i];
                 var x = (i % 3) * 266f;
-                var y = 58f + (i / 3) * 192f;
-                Img(c, page, "shop_card.png", x, y, 252, 180, ContentH);
-                Img(c, page, s.Image, x + 16, y + 14, 72, 72, ContentH);
-                Txt(c, page, s.Name, 16, FontBold, TextAnchor.UpperLeft, ColText, x + 100, y + 16, 145, 22, ContentH);
-                Txt(c, page, s.Type.ToUpperInvariant(), 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 100, y + 40, 140, 16, ContentH);
-                Txt(c, page, string.Join(" ", s.Genes.ToCharArray()), 14, FontMono, TextAnchor.UpperLeft, ColNeon, x + 100, y + 58, 140, 20, ContentH);
-                Txt(c, page, s.Description, 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 16, y + 98, 222, 20, ContentH);
-                Txt(c, page, $"{s.Price} {CurrencyName()}  <size=10><color=#9BE33A>×{config.PackSize} CLONES</color></size>", 15, FontBold, TextAnchor.MiddleLeft, ColText, x + 16, y + 134, 140, 32, ContentH);
-                Img(c, page, "buy.png", x + 148, y + 134, 88, 32, ContentH);
-                Txt(c, page, "BUY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, x + 148, y + 134, 88, 32, ContentH);
-                Btn(c, page, "cropcircles.shop.buy " + s.Key, x + 148, y + 134, 88, 32, ContentH);
+                var y = 58f + (i / 3) * 162f;
+                Img(c, page, "shop_card.png", x, y, 252, 150, ContentH);
+                Img(c, page, s.Image, x + 16, y + 12, 72, 72, ContentH);
+                Txt(c, page, s.Name, 16, FontBold, TextAnchor.UpperLeft, ColText, x + 100, y + 14, 145, 22, ContentH);
+                Txt(c, page, s.Type.ToUpperInvariant(), 10, FontBold, TextAnchor.UpperLeft, ColMuted, x + 100, y + 38, 140, 16, ContentH);
+                Txt(c, page, string.Join(" ", s.Genes.ToCharArray()), 14, FontMono, TextAnchor.UpperLeft, ColNeon, x + 100, y + 56, 140, 20, ContentH);
+                Txt(c, page, s.Description, 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 16, y + 90, 222, 18, ContentH);
+                Txt(c, page, $"{s.Price} {CurrencyName()}  <size=10><color=#9BE33A>×{config.PackSize} CLONES</color></size>", 15, FontBold, TextAnchor.MiddleLeft, ColText, x + 16, y + 108, 140, 32, ContentH);
+                Img(c, page, "buy.png", x + 148, y + 108, 88, 32, ContentH);
+                Txt(c, page, "BUY", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, x + 148, y + 108, 88, 32, ContentH);
+                Btn(c, page, "cropcircles.shop.buy " + s.Key, x + 148, y + 108, 88, 32, ContentH);
             }
+
+            // Sell buds bar
+            Img(c, page, "sell_bar.png", 0, 382, 784, 54, ContentH);
+            Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
+            Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 200, 16, ContentH);
+            DrawSellLine(c, player, page);
+            Img(c, page, "buy.png", 680, 393, 88, 32, ContentH);
+            Txt(c, page, "SELL ALL", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 680, 393, 88, 32, ContentH);
+            Btn(c, page, "cropcircles.shop.sellbuds", 680, 393, 88, 32, ContentH);
+        }
+
+        private const string SellUi = "CropCircles.Welcome.Sell";
+
+        private void DrawSellLine(CuiElementContainer c, BasePlayer player, string parent)
+        {
+            int count, value;
+            CountBuds(player, out count, out value);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"70 {F(ContentH - 430)}", OffsetMax = $"660 {F(ContentH - 408)}" } }, parent, SellUi);
+            Txt(c, SellUi, $"You have <color=#9BE33A>{count} buds</color> · worth {value} {CurrencyName()}", 15, FontBold, TextAnchor.MiddleLeft, ColText, 0, 0, 590, 22, 22);
+        }
+
+        private void RedrawSell(BasePlayer player)
+        {
+            if (!openTab.ContainsKey(player.userID)) return;
+            CuiHelper.DestroyUi(player, SellUi);
+            var c = new CuiElementContainer();
+            DrawSellLine(c, player, PageName("shop"));
+            CuiHelper.AddUi(player, c);
         }
 
         private void RedrawBalance(BasePlayer player)
