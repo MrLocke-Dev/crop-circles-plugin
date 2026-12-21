@@ -168,8 +168,8 @@ Buds are Rust's unused `bleach` item with the strain's name and the plugin's own
 |---|---|---|
 | Bag | 1 | 10 |
 | Oz | 28 | 200 |
-| 9-bar | 252 | 1500 |
-| Half a box | 504 | 2500 |
+| 9-bar | 252 | 1250 |
+| Half a box | 504 | 2250 |
 | Box | 1008 | 4000 |
 
 Players can sell one deal at a time (BAG, OZ, 9-BAR, HALF BOX, BOX buttons) or **Sell all** (biggest deals first, each strain separately). There's a 10-second wait between sales, so selling in bulk is quicker but pays less, and selling gram by gram pays more but takes longer. The shop lists strains most expensive first. Clone packs hold 100 clones and cost 10 scrap per gram the strain yields per plant (OG Kush 4500, Blue Dream 6000, Purple Haze 4000, Northern Lights 4000, Sour Diesel 5750, White Widow 5750).

@@ -221,8 +221,8 @@ namespace Oxide.Plugins
             {
                 // UK weights and names (scrap = £)
                 new BudDeal { Name = "Box", Grams = 1008f, Price = 4000, Button = "BOX" },
-                new BudDeal { Name = "Half a box", Grams = 504f, Price = 2500, Button = "HALF BOX" },
-                new BudDeal { Name = "9-bar", Grams = 252f, Price = 1500, Button = "9-BAR" },
+                new BudDeal { Name = "Half a box", Grams = 504f, Price = 2250, Button = "HALF BOX" },
+                new BudDeal { Name = "9-bar", Grams = 252f, Price = 1250, Button = "9-BAR" },
                 new BudDeal { Name = "Oz", Grams = 28f, Price = 200, Button = "OZ" },
                 new BudDeal { Name = "Bag", Grams = 1f, Price = 10, Button = "BAG" }
             };
@@ -254,7 +254,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 16 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 17 };
 
         protected override void LoadConfig()
         {
@@ -378,6 +378,17 @@ namespace Oxide.Plugins
                     }
                     config.ConfigVersion = 16;
                     Puts("Config updated to version 16: 9-bar 1500, half a box 2500.");
+                }
+                if (config.ConfigVersion < 17)
+                {
+                    foreach (var d in config.BudDeals ?? new List<BudDeal>())
+                    {
+                        if (d == null) continue;
+                        if (Mathf.Approximately(d.Grams, 252f) && (d.Price == 1500 || d.Price == 1250)) d.Price = 1250;
+                        if (Mathf.Approximately(d.Grams, 504f) && (d.Price == 2500 || d.Price == 2000)) d.Price = 2250;
+                    }
+                    config.ConfigVersion = 17;
+                    Puts("Config updated to version 17: 9-bar 1250, half a box 2250.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
