@@ -692,7 +692,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "tag.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "balance.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2040,20 +2040,22 @@ namespace Oxide.Plugins
             // menu opened (or redrawn) mid-wait: keep the countdown going
             if (wait > 0 && !sellTickTimers.ContainsKey(player.userID)) NextTick(() => { if (player != null && !sellTickTimers.ContainsKey(player.userID)) StartSellCountdown(player); });
             var waitText = $"<size=9>WAIT {wait}s</size>";
+            var btnImg = wait > 0 ? "buy_off.png" : "buy.png";       // greyed out while the dealer's busy
+            var btnCol = wait > 0 ? ColMuted : ColOnGreen;
             var bx = 0f;
             foreach (var d in config.BudDeals.Where(d => d != null && !string.IsNullOrEmpty(d.Button) && d.Grams >= 1f && Mathf.Approximately(d.Grams, Mathf.Round(d.Grams))).OrderBy(d => d.Grams).Take(5))
             {
-                Img(c, SellBtnsUi, "buy.png", bx, 0, 64, 32, 32);
+                Img(c, SellBtnsUi, btnImg, bx, 0, 64, 32, 32);
                 var prices = config.Strains.Where(st => st != null).Concat(new[] { HomeGrown() }).Select(st => DealPrice(d, st)).ToList();
                 var lo = prices.Min(); var hi = prices.Max();
                 var sub = wait > 0 ? waitText : $"<size=9>{(lo == hi ? lo.ToString() : lo + "-" + hi)}</size>";
-                Txt(c, SellBtnsUi, $"{d.Button}\n{sub}", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, bx, 0, 64, 32, 32);
+                Txt(c, SellBtnsUi, $"{d.Button}\n{sub}", 12, FontBold, TextAnchor.MiddleCenter, btnCol, bx, 0, 64, 32, 32);
                 Btn(c, SellBtnsUi, "cropcircles.shop.sellbuds " + Mathf.RoundToInt(d.Grams), bx, 0, 64, 32, 32);
                 bx += 72;
             }
             var allSub = wait > 0 ? waitText : config.SellAllDiscount > 0f ? $"<size=9>-{Mathf.RoundToInt(config.SellAllDiscount * 100)}%</size>" : "";
-            Img(c, SellBtnsUi, "buy.png", 360, 0, 80, 32, 32);
-            Txt(c, SellBtnsUi, allSub.Length > 0 ? $"SELL ALL\n{allSub}" : "SELL ALL", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 360, 0, 80, 32, 32);
+            Img(c, SellBtnsUi, btnImg, 360, 0, 80, 32, 32);
+            Txt(c, SellBtnsUi, allSub.Length > 0 ? $"SELL ALL\n{allSub}" : "SELL ALL", 12, FontBold, TextAnchor.MiddleCenter, btnCol, 360, 0, 80, 32, 32);
             Btn(c, SellBtnsUi, "cropcircles.shop.sellbuds", 360, 0, 80, 32, 32);
         }
 
