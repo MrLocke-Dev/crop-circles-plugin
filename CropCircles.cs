@@ -111,6 +111,7 @@ namespace Oxide.Plugins
             public float Grams;
             public int Price;
             [JsonProperty("Button label (blank = no sell button for this deal)")] public string Button = "";
+            [JsonProperty("Round strain prices to the nearest (0 = no rounding)")] public int RoundTo = 0;
         }
 
         private class StageTop
@@ -224,8 +225,8 @@ namespace Oxide.Plugins
             {
                 // UK weights and names (scrap = £)
                 new BudDeal { Name = "Box", Grams = 1008f, Price = 4000, Button = "BOX" },
-                new BudDeal { Name = "Half a box", Grams = 504f, Price = 2250, Button = "HALF BOX" },
-                new BudDeal { Name = "9-bar", Grams = 252f, Price = 1250, Button = "9-BAR" },
+                new BudDeal { Name = "Half a box", Grams = 504f, Price = 2250, Button = "HALF BOX", RoundTo = 100 },
+                new BudDeal { Name = "9-bar", Grams = 252f, Price = 1250, Button = "9-BAR", RoundTo = 50 },
                 new BudDeal { Name = "Oz", Grams = 28f, Price = 200, Button = "OZ" },
                 new BudDeal { Name = "Bag", Grams = 1f, Price = 10, Button = "BAG" }
             };
@@ -257,7 +258,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 17 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 18 };
 
         protected override void LoadConfig()
         {
@@ -392,6 +393,17 @@ namespace Oxide.Plugins
                     }
                     config.ConfigVersion = 17;
                     Puts("Config updated to version 17: 9-bar 1250, half a box 2250.");
+                }
+                if (config.ConfigVersion < 18)
+                {
+                    foreach (var d in config.BudDeals ?? new List<BudDeal>())
+                    {
+                        if (d == null || d.RoundTo != 0) continue;
+                        if (Mathf.Approximately(d.Grams, 252f)) d.RoundTo = 50;
+                        if (Mathf.Approximately(d.Grams, 504f)) d.RoundTo = 100;
+                    }
+                    config.ConfigVersion = 18;
+                    Puts("Config updated to version 18: 9-bar prices round to 50, half a box to 100.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -939,8 +951,13 @@ namespace Oxide.Plugins
         private float DealMultiplier(Strain strain) => strain.Key == "home" ? config.HomeGrownDealMultiplier : (strain.DealMultiplier < 0f ? 1f : strain.DealMultiplier);
 
         // Bags (1 g) pay the same for every strain; bigger deals are scaled by the strain's multiplier.
-        private int DealPrice(BudDeal d, Strain strain) =>
-            d.Grams <= 1f ? d.Price : (int)Math.Round(d.Price * (double)(decimal)DealMultiplier(strain), MidpointRounding.AwayFromZero);
+        private int DealPrice(BudDeal d, Strain strain)
+        {
+            if (d.Grams <= 1f) return d.Price;
+            var raw = d.Price * (double)(decimal)DealMultiplier(strain);
+            var step = Math.Max(1, d.RoundTo);
+            return (int)(Math.Round(raw / step, MidpointRounding.AwayFromZero) * step);
+        }
 
         private int DealValue(int grams, Strain strain)
         {
