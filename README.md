@@ -148,17 +148,17 @@ Each strain's icon is the config setting "Inventory icon file"; the Home Grown o
 
 ## Buds
 
-Harvesting a hemp plant gives that strain's **Buds** (e.g. "OG Kush Buds"; plain hemp gives "Home Grown Buds"). **1 bud = 1 gram**, stacks of 28 (an ounce). Each strain gives its real-world outdoor yield from a healthy plant, less if the plant is unhealthy:
+Harvesting a hemp plant gives that strain's **Buds** (e.g. "OG Kush Buds"; plain hemp gives "Home Grown Buds"). **1 bud = 1 gram**, stacks of 28 (an ounce). Each strain gives a real-world indoor yield for a typical healthy plant, less if the plant is unhealthy:
 
 | Strain | Grams per plant |
 |---|---|
-| OG Kush | 450 |
-| Blue Dream | 600 |
-| Purple Haze | 400 |
-| Northern Lights | 400 |
-| Sour Diesel | 575 |
-| White Widow | 575 |
-| Home Grown | 224 |
+| OG Kush | 115 |
+| Blue Dream | 150 |
+| Purple Haze | 100 |
+| Northern Lights | 100 |
+| Sour Diesel | 145 |
+| White Widow | 145 |
+| Home Grown | 56 |
 
 Buds are Rust's unused `bleach` item with the strain's name and the plugin's own icon (`images/buds_*.png`), so nobody can get them any other way. Different strains never stack together.
 
@@ -174,6 +174,6 @@ Buds are Rust's unused `bleach` item with the strain's name and the plugin's own
 
 Every strain sells at these prices; Home Grown buds sell for 40% less on oz and up (bags pay the same) (`Buds: Home Grown sell discount`). A single deal sells the strain you hold the most of.
 
-Players can sell one deal at a time (BAG, OZ, 9-BAR, HALF BOX, BOX buttons) or **Sell all** (biggest deals first, each strain separately, then 25% off for selling everything at once). There's a 10-second wait between sales, so selling in bulk is quicker but pays less, and selling gram by gram pays more but takes longer. The shop lists strains most expensive first. Clone packs hold 100 clones and cost 10 scrap per gram the strain yields per plant (OG Kush 4500, Blue Dream 6000, Purple Haze 4000, Northern Lights 4000, Sour Diesel 5750, White Widow 5750).
+Players can sell one deal at a time (BAG, OZ, 9-BAR, HALF BOX, BOX buttons) or **Sell all** (biggest deals first, each strain separately, then 25% off for selling everything at once). There's a 10-second wait between sales, so selling in bulk is quicker but pays less, and selling gram by gram pays more but takes longer. The shop lists strains most expensive first. Clone packs hold 100 clones and cost 10 scrap per gram the strain yields per plant (OG Kush 1150, Blue Dream 1500, Purple Haze 1000, Northern Lights 1000, Sour Diesel 1450, White Widow 1450).
 
 Config: `Buds: …` settings (on/off, base item, name, keep cloth, scale by health, stack size, Home Grown icon and yield, sell prices, seconds between sales) and, per strain, `Buds inventory icon file` and `Buds yield per healthy plant (grams)`.

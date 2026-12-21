@@ -214,7 +214,7 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: fewer grams from an unhealthy plant")] public bool BudsScaleByHealth = true;
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
             [JsonProperty("Buds: inventory icon for Home Grown buds")] public string HomeGrownBudIcon = "buds_home_grown.png";
-            [JsonProperty("Buds: Home Grown yield per healthy plant (grams)")] public int HomeGrownBudYield = 224;
+            [JsonProperty("Buds: Home Grown yield per healthy plant (grams)")] public int HomeGrownBudYield = 56;
             [JsonProperty("Buds: Home Grown sell discount on oz and up (0.4 = 40% less; bags pay the same)")] public float HomeGrownSellDiscount = 0.4f;
             [JsonProperty("Buds: seconds between sales (big deals are quicker, small deals pay more)")] public float SellCooldown = 10f;
             [JsonProperty("Buds: Sell all discount (0.25 = pays 25% less than selling the deals one by one)")] public float SellAllDiscount = 0.25f;
@@ -247,16 +247,16 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
             public List<Strain> Strains = new List<Strain>
             {
-                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 2500, BudColour = "green", Image = "strain_og_kush.png", Icon = "icon_og_kush.png", BudIcon = "buds_og_kush.png", BudYield = 450 },
-                new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 2500, BudColour = "blue", Image = "strain_blue_dream.png", Icon = "icon_blue_dream.png", BudIcon = "buds_blue_dream.png", BudYield = 600 },
-                new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 2500, BudColour = "black", Image = "strain_purple_haze.png", Icon = "icon_purple_haze.png", BudIcon = "buds_purple_haze.png", BudYield = 400 },
-                new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 2500, BudColour = "red", Image = "strain_northern_lights.png", Icon = "icon_northern_lights.png", BudIcon = "buds_northern_lights.png", BudYield = 400 },
-                new Strain { Key = "sd", Name = "Sour Diesel", Type = "Sativa", Genes = "GGYYYY", Description = "Big yields, quick turnaround.", Price = 2500, BudColour = "yellow", Image = "strain_sour_diesel.png", Icon = "icon_sour_diesel.png", BudIcon = "buds_sour_diesel.png", BudYield = 575 },
-                new Strain { Key = "ww", Name = "White Widow", Type = "Hybrid", Genes = "GYYYYH", Description = "Max yield with a hardy gene.", Price = 2500, BudColour = "white", Image = "strain_white_widow.png", Icon = "icon_white_widow.png", BudIcon = "buds_white_widow.png", BudYield = 575 }
+                new Strain { Key = "og", Name = "OG Kush", Type = "Hybrid", Genes = "YYYYGG", Description = "Heavy yield, classic all-rounder.", Price = 2500, BudColour = "green", Image = "strain_og_kush.png", Icon = "icon_og_kush.png", BudIcon = "buds_og_kush.png", BudYield = 115 },
+                new Strain { Key = "bd", Name = "Blue Dream", Type = "Sativa", Genes = "GGGYYY", Description = "Fast grower with solid harvests.", Price = 2500, BudColour = "blue", Image = "strain_blue_dream.png", Icon = "icon_blue_dream.png", BudIcon = "buds_blue_dream.png", BudYield = 150 },
+                new Strain { Key = "ph", Name = "Purple Haze", Type = "Sativa", Genes = "GGGGYY", Description = "Quickest to harvest.", Price = 2500, BudColour = "black", Image = "strain_purple_haze.png", Icon = "icon_purple_haze.png", BudIcon = "buds_purple_haze.png", BudYield = 100 },
+                new Strain { Key = "nl", Name = "Northern Lights", Type = "Indica", Genes = "YYYHHG", Description = "Hardy, made for cold biomes.", Price = 2500, BudColour = "red", Image = "strain_northern_lights.png", Icon = "icon_northern_lights.png", BudIcon = "buds_northern_lights.png", BudYield = 100 },
+                new Strain { Key = "sd", Name = "Sour Diesel", Type = "Sativa", Genes = "GGYYYY", Description = "Big yields, quick turnaround.", Price = 2500, BudColour = "yellow", Image = "strain_sour_diesel.png", Icon = "icon_sour_diesel.png", BudIcon = "buds_sour_diesel.png", BudYield = 145 },
+                new Strain { Key = "ww", Name = "White Widow", Type = "Hybrid", Genes = "GYYYYH", Description = "Max yield with a hardy gene.", Price = 2500, BudColour = "white", Image = "strain_white_widow.png", Icon = "icon_white_widow.png", BudIcon = "buds_white_widow.png", BudYield = 145 }
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 19 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 20 };
 
         protected override void LoadConfig()
         {
@@ -402,6 +402,18 @@ namespace Oxide.Plugins
                     config.ConfigVersion = 19;
                     Puts("Config updated to version 19: Home Grown sells 40% cheaper (oz and up).");
                 }
+                if (config.ConfigVersion < 20)
+                {
+                    // Real indoor yields per plant (a typical healthy plant), not big outdoor plants. Only old defaults change.
+                    var oldYields = new Dictionary<string, int> { { "og", 450 }, { "bd", 600 }, { "ph", 400 }, { "nl", 400 }, { "sd", 575 }, { "ww", 575 } };
+                    var newYields = new Dictionary<string, int> { { "og", 115 }, { "bd", 150 }, { "ph", 100 }, { "nl", 100 }, { "sd", 145 }, { "ww", 145 } };
+                    int o;
+                    foreach (var st in config.Strains ?? new List<Strain>())
+                        if (st != null && st.Key != null && oldYields.TryGetValue(st.Key, out o) && st.BudYield == o) st.BudYield = newYields[st.Key];
+                    if (config.HomeGrownBudYield == 224) config.HomeGrownBudYield = 56;
+                    config.ConfigVersion = 20;
+                    Puts("Config updated to version 20: real indoor yields per plant (Blue Dream 150 g, Home Grown 56 g).");
+                }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
                 var defaultStrains = new Configuration().Strains;
@@ -411,7 +423,7 @@ namespace Oxide.Plugins
                     var def = defaultStrains.FirstOrDefault(d => d.Key == st.Key);
                     if (st.Icon == null && def != null) st.Icon = def.Icon;
                     if (st.BudIcon == null) st.BudIcon = def != null ? def.BudIcon : "";
-                    if (st.BudYield < 0) st.BudYield = def != null ? def.BudYield : 224;
+                    if (st.BudYield < 0) st.BudYield = def != null ? def.BudYield : 56;
                 }
                 if (config.DryStages == null || config.DryStages.Count == 0) config.DryStages = new Configuration().DryStages;
                 foreach (var dsv in config.DryStages.Values) if (dsv != null && (dsv.Offset == null || dsv.Offset.Length != 3)) dsv.Offset = new[] { 0f, 0f, 0f };
@@ -1069,7 +1081,7 @@ namespace Oxide.Plugins
             NextTick(() => { RedrawBalance(player); RedrawSell(player); });
         }
 
-        // A pack costs 10 scrap per gram the strain yields per plant (OG Kush 450 g -> 4500), unless set to 0.
+        // A pack costs 10 scrap per gram the strain yields per plant (OG Kush 115 g -> 1150), unless set to 0.
         private int PackPrice(Strain strain) => config.PackPricePerGram > 0f ? Mathf.RoundToInt(BudYield(strain) * config.PackPricePerGram) : strain.Price;
 
         private int FreeSlots(BasePlayer player) =>
