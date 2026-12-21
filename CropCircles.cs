@@ -1100,7 +1100,6 @@ namespace Oxide.Plugins
         // Mirrors Rust's own targeting as closely as a server can: a ray that also hits trigger colliders (how plants are
         // targeted for interaction), skipping the player and other triggers, stopping at the first solid thing in the way.
         private static readonly int PreventBuildingLayer = LayerMask.NameToLayer("Prevent Building");
-        private const float UseReach = 3f; // how far Rust's crosshair reaches to use something (and open its plant panel)
 
         private GrowableEntity PlantUnderCrosshair(BasePlayer player, ulong showing = 0)
         {
@@ -1138,33 +1137,22 @@ namespace Oxide.Plugins
             float at;
             var p = PlantInView(player, showing, out at);
             if (p == null) return null;
-            if (at > blockedAt + 0.1f) return null; // leaves lie over the soil right round the stem
+            if (at > blockedAt + 0.05f) return null; // something solid before the front of the hit box
             return p;
         }
 
-        // Finds the strain plant the player is looking at without physics: plant colliders are unreliable for raycasts,
-        // so treat each plant as a short vertical post (base to 1.25 m) and pick the nearest one the view line passes close to.
-        // The plant's real size at each stage (height of the leaves, how far they spread from the stem), so the label
-        // only shows with the crosshair actually on the plant, as Rust's own prompt does.
-        private static float PlantHeight(GrowableEntity plant)
+        // Rust's own plant hit box, measured in game (crosshair recordings lined up with when Rust's plant panel opens):
+        // a rounded column round the stem that grows with the plant. Plants have no hit shape on the server, so the
+        // plugin checks against these sizes. Width = distance from the stem; top = height of the column; reach = how far
+        // from the player's eyes its front edge can be.
+        private static void PlantHitBox(GrowableEntity plant, out float width, out float top, out float reach)
         {
             switch (plant.State)
             {
-                case PlantProperties.State.Seed: return 0.18f;
-                case PlantProperties.State.Seedling: return 0.3f;
-                case PlantProperties.State.Sapling: return 0.6f;
-                default: return 1.2f;
-            }
-        }
-
-        private static float PlantSpread(GrowableEntity plant)
-        {
-            switch (plant.State)
-            {
-                case PlantProperties.State.Seed: return 0.16f;
-                case PlantProperties.State.Seedling: return 0.2f;
-                case PlantProperties.State.Sapling: return 0.3f;
-                default: return 0.45f;
+                case PlantProperties.State.Seed: width = 0.45f; top = 0.35f; reach = 2.0f; return;      // measured
+                case PlantProperties.State.Seedling: width = 0.5f; top = 0.55f; reach = 1.95f; return;  // between seed and grown
+                case PlantProperties.State.Sapling: width = 0.57f; top = 0.9f; reach = 1.9f; return;    // between seed and grown
+                default: width = 0.64f; top = 1.3f; reach = 1.8f; return;                                // measured (fruiting, ripe)
             }
         }
 
@@ -1189,8 +1177,10 @@ namespace Oxide.Plugins
                 var a = plant.transform.position;
                 if ((a - origin).sqrMagnitude > maxDist * maxDist) continue;
 
-                // closest approach between the view ray and the segment from the plant's base up to its height
-                var b = a + Vector3.up * PlantHeight(plant);
+                float width, top, reach;
+                PlantHitBox(plant, out width, out top, out reach);
+                // closest approach between the view ray and the stem, from the base up to the top of the hit box
+                var b = a + Vector3.up * top;
                 var seg = b - a;
                 var w0 = origin - a;
                 float bb = Vector3.Dot(dir, seg), cc = Vector3.Dot(seg, seg), dd = Vector3.Dot(dir, w0), ee = Vector3.Dot(seg, w0);
@@ -1202,15 +1192,18 @@ namespace Oxide.Plugins
                     u = Mathf.Clamp01((ee - bb * dd) / denom);
                     t = Vector3.Dot(a + seg * u - origin, dir);
                 }
-                // within Rust's reach, measured to the front of the leaves
-                if (t < 0.2f || t - PlantSpread(plant) * 0.5f > UseReach) continue;
+                if (t < 0.2f) continue;
                 var gap = Vector3.Distance(origin + dir * t, a + seg * u);
-                // On the plant = within its leaf spread. A little extra for the plant already labelled, so it doesn't flicker.
-                var slack = PlantSpread(plant) + (plant.net != null && plant.net.ID.Value == showing ? 0.04f : 0f);
-                if (gap > slack || gap >= bestGap) continue;
+                // inside the hit box (a little extra for the plant already labelled, so it doesn't flicker at the edge)
+                var slack = width + (plant.net != null && plant.net.ID.Value == showing ? 0.03f : 0f);
+                if (gap > slack) continue;
+                // where the crosshair line enters the hit box, which must be within Rust's reach
+                var front = t - Mathf.Sqrt(Mathf.Max(width * width - gap * gap, 0f));
+                if (front > reach + (plant.net != null && plant.net.ID.Value == showing ? 0.05f : 0f)) continue;
+                if (gap >= bestGap) continue;
                 bestGap = gap;
                 best = plant;
-                at = t;
+                at = front;
             }
             return best;
         }
