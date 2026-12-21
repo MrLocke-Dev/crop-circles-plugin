@@ -1845,9 +1845,9 @@ namespace Oxide.Plugins
         // /ccicontest [strain]: gives one strain clone and 5 sticks carrying the same picture, then reports what the
         // server set. If the sticks show it but the clone doesn't, Rust ignores pictures on clones; if neither does,
         // the picture isn't reaching the game.
-        // ---- Aim test (admin) ----
-        // Shows on screen everything the server's crosshair line passes through, so the strain label can use the same
-        // hit shapes as Rust's own plant panel.
+        // ---- Aim recording (admin) ----
+        // Numbers every moment on screen and logs where the crosshair line passes each nearby plant. A screen recording
+        // shows the same numbers and whether Rust's plant panel is open, so the two can be lined up to copy Rust's rule.
         private readonly Dictionary<ulong, Timer> hitTests = new Dictionary<ulong, Timer>();
         private const string HitUi = "CropCircles.HitTest";
 
@@ -1860,37 +1860,58 @@ namespace Oxide.Plugins
             {
                 t?.Destroy(); hitTests.Remove(player.userID);
                 CuiHelper.DestroyUi(player, HitUi);
-                player.ChatMessage("Aim test off.");
+                player.ChatMessage("Recording stopped. Send me the video and today's cropcircles_aim file from oxide/logs/CropCircles (Carbon: carbon/logs).");
                 return;
             }
-            var described = new HashSet<ulong>();
-            hitTests[player.userID] = timer.Every(0.2f, () =>
+            var tick = 0;
+            LogToFile("aim", $"--- start {DateTime.Now:HH:mm:ss} --- tick | plant | stage | eye-to-stem m | along line m | gap to stem m | height on stem m | blocked at m | blocked by", this);
+            hitTests[player.userID] = timer.Every(0.1f, () =>
             {
                 if (player == null || !player.IsConnected) return;
-                var ray = new Ray(player.eyes.position, player.eyes.HeadForward());
-                var hits = Physics.RaycastAll(ray, 6f, ~0, QueryTriggerInteraction.Collide);
+                tick++;
+                var origin = player.eyes.position;
+                var dir = player.eyes.HeadForward().normalized;
+
+                var blockedAt = float.MaxValue;
+                var blockedBy = "-";
+                var hits = Physics.RaycastAll(new Ray(origin, dir), 6f, ~0, QueryTriggerInteraction.Collide);
                 Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
-                var sb = new System.Text.StringBuilder("AIM TEST  (crosshair line, nearest first)\n");
-                var n = 0;
                 foreach (var hit in hits)
                 {
-                    if (n++ >= 6) break;
                     var ent = hit.GetEntity();
-                    var col = hit.collider;
-                    sb.Append($"{hit.distance:F2} m   {(ent != null ? ent.ShortPrefabName : "world")}   shape '{col.name}' {col.GetType().Name.Replace("Collider", "")}   layer {LayerMask.LayerToName(col.gameObject.layer)}{(col.isTrigger ? "   TRIGGER" : "")}\n");
-                    var g = ent as GrowableEntity;
-                    if (g?.net != null && described.Add(g.net.ID.Value))
-                        foreach (var c in g.GetComponentsInChildren<Collider>(true))
-                            Puts($"[cchit] {g.ShortPrefabName} {g.State}: shape '{c.name}' {c.GetType().Name} trigger={c.isTrigger} enabled={c.enabled} layer={LayerMask.LayerToName(c.gameObject.layer)} size={c.bounds.size.ToString("F2")} centre above base={(c.bounds.center - g.transform.position).ToString("F2")}");
+                    if (ent == player || ent is GrowableEntity) continue;
+                    if (hit.collider == null || hit.collider.isTrigger || hit.collider.gameObject.layer == PreventBuildingLayer) continue;
+                    blockedAt = hit.distance;
+                    blockedBy = ent != null ? ent.ShortPrefabName : hit.collider.name;
+                    break;
                 }
-                if (n == 0) sb.Append("nothing");
+
+                var near = new List<GrowableEntity>();
+                Vis.Entities(origin, 6f, near);
+                foreach (var plant in near)
+                {
+                    if (plant?.net == null || budIds.Contains(plant.net.ID.Value)) continue;
+                    var a = plant.transform.position;
+                    // closest approach between the crosshair line and the stem (base up to 2 m)
+                    var seg = Vector3.up * 2f;
+                    var w0 = origin - a;
+                    float bb = Vector3.Dot(dir, seg), cc = 4f, dd = Vector3.Dot(dir, w0), ee = Vector3.Dot(seg, w0);
+                    var denom = cc - bb * bb;
+                    var u = denom < 1e-5f ? Mathf.Clamp01(ee / cc) : Mathf.Clamp01((ee - bb * dd) / denom);
+                    var along = Vector3.Dot(a + seg * u - origin, dir);
+                    if (along < 0f) continue;
+                    var gap = Vector3.Distance(origin + dir * along, a + seg * u);
+                    if (gap > 1f) continue;
+                    LogToFile("aim", $"{tick} | {plant.net.ID.Value} | {plant.State} | {Vector3.Distance(origin, a):F2} | {along:F2} | {gap:F3} | {u * 2f:F2} | {(blockedAt == float.MaxValue ? "none" : blockedAt.ToString("F2"))} | {blockedBy}", this);
+                }
+
                 CuiHelper.DestroyUi(player, HitUi);
                 var ui = new CuiElementContainer();
-                ui.Add(new CuiPanel { Image = { Color = "0 0 0 0.6" }, RectTransform = { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = "-420 120", OffsetMax = "-40 300" } }, "Overlay", HitUi);
-                ui.Add(new CuiLabel { Text = { Text = sb.ToString(), FontSize = 11, Align = TextAnchor.UpperLeft, Color = "1 1 1 0.95" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "8 6", OffsetMax = "-8 -6" } }, HitUi);
+                ui.Add(new CuiPanel { Image = { Color = "0 0 0 1" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "0 1", OffsetMin = "20 -90", OffsetMax = "260 -30" } }, "Overlay", HitUi);
+                ui.Add(new CuiLabel { Text = { Text = $"TICK {tick}", FontSize = 30, Align = TextAnchor.MiddleCenter, Color = "1 1 1 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, HitUi);
                 CuiHelper.AddUi(player, ui);
             });
-            player.ChatMessage("Aim test on. Type /cchit again to stop.");
+            player.ChatMessage("Recording. Sweep slowly on and off plants, then type /cchit again.");
         }
 
         [ChatCommand("ccicontest")]
