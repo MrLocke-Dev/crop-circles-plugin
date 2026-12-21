@@ -1418,6 +1418,16 @@ namespace Oxide.Plugins
         // targeted for interaction), skipping the player and other triggers, stopping at the first solid thing in the way.
         private static readonly int PreventBuildingLayer = LayerMask.NameToLayer("Prevent Building");
 
+        // True for the player and anything hanging off them (held item, its world model, attachments). Some held items
+        // have solid hit shapes on the server right in front of the eyes, so without this they blocked the crosshair line.
+        private static bool OwnedBy(BaseEntity ent, BasePlayer player)
+        {
+            for (var e = ent; e != null; e = e.GetParentEntity())
+                if (e == player) return true;
+            var held = ent as HeldEntity;
+            return held != null && held.GetOwnerPlayer() == player;
+        }
+
         private GrowableEntity PlantUnderCrosshair(BasePlayer player, ulong showing = 0)
         {
             var ray = player.eyes.HeadRay();
@@ -1431,7 +1441,7 @@ namespace Oxide.Plugins
                 foreach (var hit in hits)
                 {
                     var ent = hit.GetEntity();
-                    if (ent == player) continue;
+                    if (OwnedBy(ent, player)) continue; // the player, the item in their hand, anything attached to them
                     var g = ent as GrowableEntity;
                     if (g != null)
                     {
@@ -2356,6 +2366,34 @@ namespace Oxide.Plugins
         // shows the same numbers and whether Rust's plant panel is open, so the two can be lined up to copy Rust's rule.
         private readonly Dictionary<ulong, Timer> hitTests = new Dictionary<ulong, Timer>();
         private const string HitUi = "CropCircles.HitTest";
+
+        // /ccwhy (admin): look at a plant and type it. Says what the crosshair line hits first and whether the label would
+        // show, with the item in your hand, so you can tell which items (or things in the way) stop the plant label.
+        [ChatCommand("ccwhy")]
+        private void ChatWhy(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            var item = player.GetActiveItem();
+            var lines = new List<string> { $"Holding: <color=#9BE33A>{(item == null ? "nothing" : item.info.shortname)}</color>" };
+            var hits = Physics.RaycastAll(player.eyes.HeadRay(), config.AimRange, ~0, QueryTriggerInteraction.Collide);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            var n = 0;
+            foreach (var hit in hits)
+            {
+                if (n++ >= 6) break;
+                var ent = hit.GetEntity();
+                var layer = hit.collider != null ? LayerMask.LayerToName(hit.collider.gameObject.layer) : "?";
+                var what = ent != null ? ent.ShortPrefabName : (hit.collider != null ? hit.collider.name : "?");
+                var note = OwnedBy(ent, player) ? " (yours, skipped)" : hit.collider != null && hit.collider.isTrigger ? " (trigger, skipped)" : "";
+                lines.Add($"{hit.distance:0.00} m  {what}  [{layer}]{note}");
+            }
+            if (hits.Length == 0) lines.Add("The line hits nothing.");
+            var plant = PlantUnderCrosshair(player);
+            lines.Add(plant != null ? "<color=#9BE33A>Label would show</color>" : "<color=#FF8A8A>Label would NOT show</color>");
+            var msg = string.Join("\n", lines);
+            player.ChatMessage(msg);
+            Puts($"ccwhy {player.displayName}: " + msg.Replace("\n", " | "));
+        }
 
         [ChatCommand("cchit")]
         private void ChatHit(BasePlayer player, string command, string[] args)

@@ -115,7 +115,7 @@ Send me the console error and I'll fix it.
 ## Commands
 
 Player: `/info` (toggle panel), `/shop`, `/rules`, `/grow`, `/wipe`
-Admin: `/cctest`
+Admin: `/cctest`, `/ccwhy` (look at a plant: shows what your crosshair hits, the item in your hand, and whether the plant label would show)
 Data: plant strains are kept in `oxide/data/CropCircles.json`. Purchases are logged to `oxide/logs/CropCircles/`.
 
 ### Home Grown label
