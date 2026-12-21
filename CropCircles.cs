@@ -1800,7 +1800,7 @@ namespace Oxide.Plugins
             Img(c, FrameUi, "logo.png", 36, 26, 46, 46, PanelH);
             Txt(c, FrameUi, "Crop Circles", 30, FontMarker, TextAnchor.MiddleLeft, ColNeon, 97, 22, 230, 50, PanelH);
             Img(c, FrameUi, "tag.png", 323, 35, 112, 28, PanelH);
-            Txt(c, FrameUi, "5x MONTHLY", 11, FontBold, TextAnchor.MiddleCenter, ColNeon, 323, 35, 112, 28, PanelH);
+            Txt(c, FrameUi, "5x Monthly", 15, FontMarker, TextAnchor.MiddleCenter, ColNeon, 323, 35, 112, 28, PanelH);
             Txt(c, FrameUi, "PLAYERS ONLINE", 11, FontRegular, TextAnchor.UpperRight, ColMuted, 760, 28, 192, 16, PanelH);
             Txt(c, FrameUi, $"{BasePlayer.activePlayerList.Count} / {ConVar.Server.maxplayers}", 16, FontBold, TextAnchor.UpperRight, ColText, 760, 44, 192, 22, PanelH);
             Img(c, FrameUi, "close.png", 962, 24, 46, 46, PanelH);
@@ -2170,10 +2170,45 @@ namespace Oxide.Plugins
                 var x = (i % 2) * 400f;
                 var y = 56f + (i / 2) * 96f;
                 Img(c, page, "tip.png", x, y, 384, 84, ContentH);
-                Txt(c, page, (i + 1).ToString("00"), 14, FontBold, TextAnchor.UpperLeft, ColNeon, x + 20, y + 16, 26, 20, ContentH);
-                Txt(c, page, r[0], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 54, y + 16, 316, 20, ContentH);
-                Txt(c, page, r[1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 54, y + 40, 316, 34, ContentH);
+                var top = CentredTop(y, 84, r[0], 15, r[1], 12, 316, 6);
+                Txt(c, page, (i + 1).ToString("00"), 14, FontBold, TextAnchor.UpperLeft, ColNeon, x + 20, top + 1, 26, 20, ContentH);
+                Txt(c, page, r[0], 15, FontBold, TextAnchor.UpperLeft, ColText, x + 54, top, 316, 20, ContentH);
+                Txt(c, page, r[1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 54, top + LineH(15) + 6, 316, 34, ContentH);
             }
+        }
+
+        // Text measuring, so a title + description block can sit in the middle of its box however many lines the
+        // description wraps to. Widths are Roboto Condensed's own (per 1000 em, ASCII 32-126); line height is its ascent + descent.
+        private static readonly short[] RcRegular = { 229,246,320,548,494,633,544,175,314,319,431,497,197,248,264,371,494,494,494,494,494,494,494,494,494,494,233,203,446,479,460,422,769,577,546,567,571,497,481,591,620,250,483,545,476,755,620,601,554,601,531,519,521,562,561,762,551,525,523,250,370,250,371,405,309,479,493,462,496,469,316,493,483,229,224,451,229,753,484,502,493,500,305,456,296,483,428,650,439,417,439,307,244,307,589 };
+        private static readonly short[] RcBold = { 230,261,321,528,505,638,579,162,323,324,454,476,245,361,291,332,505,505,505,505,505,505,505,505,505,505,273,253,447,503,454,447,766,597,561,570,565,491,476,585,614,270,490,553,479,758,612,604,568,604,553,540,542,571,578,750,560,542,530,264,381,264,391,400,331,471,495,460,496,479,328,503,492,252,245,478,252,742,492,498,495,497,331,454,307,492,449,633,452,445,452,298,253,298,558 };
+
+        private static float LineH(int size) => size * 1.172f;
+
+        private static float TextWidth(string s, int size, bool bold)
+        {
+            var t = bold ? RcBold : RcRegular; float w = 0;
+            foreach (var ch in s) w += ch >= 32 && ch <= 126 ? t[ch - 32] : ch == '\u2014' ? 678 : ch == '\u00B7' ? 244 : 500;
+            return w * size / 1000f;
+        }
+
+        // How many lines Unity's word wrap gives this text in a box this wide.
+        private static int TextLines(string s, int size, float width, bool bold)
+        {
+            var lines = 1; float line = 0; var space = TextWidth(" ", size, bold);
+            foreach (var word in s.Split(' '))
+            {
+                var w = TextWidth(word, size, bold);
+                if (line > 0 && line + space + w > width) { lines++; line = w; }
+                else line += (line > 0 ? space : 0) + w;
+            }
+            return lines;
+        }
+
+        // Top of a title line + gap + description lines, centred in a box from boxY that is boxH tall.
+        private static float CentredTop(float boxY, float boxH, string title, int titleSize, string desc, int descSize, float width, float gap)
+        {
+            var h = LineH(titleSize) + gap + TextLines(desc, descSize, width, false) * LineH(descSize);
+            return boxY + Mathf.Round((boxH - h) / 2f);
         }
 
         private void DrawGrow(CuiElementContainer c)
@@ -2193,8 +2228,9 @@ namespace Oxide.Plugins
                 var x = i * 159f;
                 Img(c, page, "gene.png", x, 62, 148, 66, ContentH);
                 Txt(c, page, genes[i][0], 22, FontMono, TextAnchor.MiddleLeft, genes[i][3], x + 14, 62, 24, 66, ContentH);
-                Txt(c, page, genes[i][1], 13, FontBold, TextAnchor.UpperLeft, ColText, x + 42, 76, 100, 18, ContentH);
-                Txt(c, page, genes[i][2], 11, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 42, 94, 100, 30, ContentH);
+                var top = CentredTop(62, 66, genes[i][1], 13, genes[i][2], 11, 100, 2);
+                Txt(c, page, genes[i][1], 13, FontBold, TextAnchor.UpperLeft, ColText, x + 42, top, 100, 18, ContentH);
+                Txt(c, page, genes[i][2], 11, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 42, top + LineH(13) + 2, 100, 30, ContentH);
             }
 
             Img(c, page, "target.png", 0, 142, 784, 64, ContentH);
@@ -2214,8 +2250,9 @@ namespace Oxide.Plugins
                 var x = (i % 2) * 400f;
                 var y = 220f + (i / 2) * 96f;
                 Img(c, page, "tip.png", x, y, 384, 84, ContentH);
-                Txt(c, page, tips[i][0], 14, FontBold, TextAnchor.UpperLeft, ColText, x + 20, y + 16, 344, 20, ContentH);
-                Txt(c, page, tips[i][1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, y + 40, 344, 34, ContentH);
+                var top = CentredTop(y, 84, tips[i][0], 14, tips[i][1], 12, 344, 6);
+                Txt(c, page, tips[i][0], 14, FontBold, TextAnchor.UpperLeft, ColText, x + 20, top, 344, 20, ContentH);
+                Txt(c, page, tips[i][1], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, x + 20, top + LineH(14) + 6, 344, 34, ContentH);
             }
         }
 
