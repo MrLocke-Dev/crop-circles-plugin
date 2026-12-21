@@ -219,14 +219,17 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Buds: sell prices (real UK street prices; bigger deals pay less per gram)")]
             public List<BudDeal> BudDeals = new List<BudDeal>
             {
-                new BudDeal { Name = "Pound", Grams = 448f, Price = 2000, Button = "1LB" },
-                new BudDeal { Name = "Half pound", Grams = 224f, Price = 1150, Button = "1/2LB" },
-                new BudDeal { Name = "Quarter pound", Grams = 112f, Price = 640, Button = "1/4LB" },
-                new BudDeal { Name = "Ounce", Grams = 28f, Price = 200, Button = "1OZ" },
+                // UK weights and street names. Up to an ounce these are real UK street prices; the bigger deals carry on
+                // the same bulk discount (estimates).
+                new BudDeal { Name = "Key (kilo)", Grams = 1000f, Price = 5000, Button = "KEY" },
+                new BudDeal { Name = "Half key", Grams = 500f, Price = 2750 },
+                new BudDeal { Name = "Nine bar", Grams = 252f, Price = 1500, Button = "9 BAR" },
+                new BudDeal { Name = "Four and a half", Grams = 126f, Price = 800, Button = "4.5" },
+                new BudDeal { Name = "Oz", Grams = 28f, Price = 200, Button = "OZ" },
                 new BudDeal { Name = "Half", Grams = 14f, Price = 110 },
-                new BudDeal { Name = "Quarter", Grams = 7f, Price = 60 },
+                new BudDeal { Name = "Q (quarter)", Grams = 7f, Price = 60 },
                 new BudDeal { Name = "Eighth", Grams = 3.5f, Price = 30 },
-                new BudDeal { Name = "Gram", Grams = 1f, Price = 10, Button = "1G" }
+                new BudDeal { Name = "Ten (a gram)", Grams = 1f, Price = 10, Button = "TEN" }
             };
             [JsonProperty("Look-at label text ({NAME} = capitals, {name}, {genes}, {stage})")] public string AimFormat = "{NAME}";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 200f, 147f };
@@ -256,7 +259,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 13 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 14 };
 
         protected override void LoadConfig()
         {
@@ -363,12 +366,12 @@ namespace Oxide.Plugins
                     config.ConfigVersion = 12;
                     Puts("Config updated to version 12: packs of 100 clones, priced at 10x the strain's grams per plant.");
                 }
-                if (config.ConfigVersion < 13)
+                if (config.ConfigVersion < 14)
                 {
-                    // Bigger deals (quarter pound, half pound, pound) and sell buttons 1g, 1oz, 1/4lb, 1/2lb, 1lb.
+                    // UK weights and names: ten, eighth, Q, half, oz, four and a half, nine bar, half key, key.
                     config.BudDeals = new Configuration().BudDeals;
-                    config.ConfigVersion = 13;
-                    Puts("Config updated to version 13: pound-size bud deals and new sell buttons.");
+                    config.ConfigVersion = 14;
+                    Puts("Config updated to version 14: UK bud deals (ten, oz, 4.5, nine bar, key).");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.

@@ -162,19 +162,20 @@ Harvesting a hemp plant gives that strain's **Buds** (e.g. "OG Kush Buds"; plain
 
 Buds are Rust's unused `bleach` item with the strain's name and the plugin's own icon (`images/buds_*.png`), so nobody can get them any other way. Different strains never stack together.
 
-**Selling** (Sell buds bar in the Shop tab) uses UK street prices up to an ounce, then carries the same bulk discount on for bigger deals, so bigger deals pay less per gram:
+**Selling** (Sell buds bar in the Shop tab) uses UK weights and street names. Up to an oz these are real UK street prices; the bigger deals carry on the same bulk discount (estimates), so bigger deals pay less per gram:
 
 | Deal | Grams | Scrap |
 |---|---|---|
-| Gram | 1 | 10 |
+| Ten (a gram) | 1 | 10 |
 | Eighth | 3.5 | 30 |
-| Quarter | 7 | 60 |
+| Q (quarter) | 7 | 60 |
 | Half | 14 | 110 |
-| Ounce | 28 | 200 |
-| Quarter pound | 112 | 640 |
-| Half pound | 224 | 1150 |
-| Pound | 448 | 2000 |
+| Oz | 28 | 200 |
+| Four and a half | 126 | 800 |
+| Nine bar | 252 | 1500 |
+| Half key | 500 | 2750 |
+| Key (kilo) | 1000 | 5000 |
 
-Players can sell one deal at a time (1G, 1OZ, 1/4LB, 1/2LB, 1LB buttons) or **Sell all** (biggest deals first, each strain separately). There's a 10-second wait between sales, so selling in bulk is quicker but pays less, and selling gram by gram pays more but takes longer. The shop lists strains most expensive first. Clone packs hold 100 clones and cost 10 scrap per gram the strain yields per plant (OG Kush 4500, Blue Dream 6000, Purple Haze 4000, Northern Lights 4000, Sour Diesel 5750, White Widow 5750).
+Players can sell one deal at a time (TEN, OZ, 4.5, 9 BAR, KEY buttons) or **Sell all** (biggest deals first, each strain separately). There's a 10-second wait between sales, so selling in bulk is quicker but pays less, and selling gram by gram pays more but takes longer. The shop lists strains most expensive first. Clone packs hold 100 clones and cost 10 scrap per gram the strain yields per plant (OG Kush 4500, Blue Dream 6000, Purple Haze 4000, Northern Lights 4000, Sour Diesel 5750, White Widow 5750).
 
 Config: `Buds: …` settings (on/off, base item, name, keep cloth, scale by health, stack size, Home Grown icon and yield, sell prices, seconds between sales) and, per strain, `Buds inventory icon file` and `Buds yield per healthy plant (grams)`.
