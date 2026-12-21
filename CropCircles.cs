@@ -197,7 +197,7 @@ namespace Oxide.Plugins
             [JsonProperty("Name for ordinary hemp plants")] public string HomeGrownName = "Home Grown";
             [JsonProperty("Picture for ordinary hemp plants")] public string HomeGrownImage = "strain_home_grown.png";
             [JsonProperty("Inventory icon for ordinary hemp clones (blank = Rust's own)")] public string HomeGrownIcon = "icon_home_grown.png";
-            [JsonProperty("Buds: give buds when a hemp plant is harvested")] public bool BudsEnabled = true;
+            [JsonProperty("Buds: give buds when a hemp plant is harvested")] public bool HarvestBuds = true;
             [JsonProperty("Buds: item they are made from (an item players can't get otherwise)")] public string BudItem = "bleach";
             [JsonProperty("Buds: name ({name} = strain name)")] public string BudsNameFormat = "{name} Buds";
             [JsonProperty("Buds: keep the cloth a harvest normally gives")] public bool BudsKeepCloth = true;
@@ -878,7 +878,7 @@ namespace Oxide.Plugins
         // Harvesting a hemp plant gives its strain's buds (Home Grown for plain hemp), one per cloth by default.
         private void OnGrowableGathered(GrowableEntity plant, Item item, BasePlayer player)
         {
-            if (!config.BudsEnabled || budDef == null || plant?.net == null || player == null || item?.info == null) return;
+            if (!config.HarvestBuds || budDef == null || plant?.net == null || player == null || item?.info == null) return;
             if (!IsHemp(plant) || budIds.Contains(plant.net.ID.Value) || item.info.shortname != "cloth") return;
             string key;
             var strain = data.PlantStrains.TryGetValue(plant.net.ID.Value, out key) ? StrainByKey(key) : null;
