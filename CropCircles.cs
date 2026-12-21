@@ -109,6 +109,7 @@ namespace Oxide.Plugins
             public string Name;
             public float Grams;
             public int Price;
+            [JsonProperty("Button label (blank = no sell button for this deal)")] public string Button = "";
         }
 
         private class StageTop
@@ -218,11 +219,14 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Buds: sell prices (real UK street prices; bigger deals pay less per gram)")]
             public List<BudDeal> BudDeals = new List<BudDeal>
             {
-                new BudDeal { Name = "Ounce", Grams = 28f, Price = 200 },
+                new BudDeal { Name = "Pound", Grams = 448f, Price = 2000, Button = "1LB" },
+                new BudDeal { Name = "Half pound", Grams = 224f, Price = 1150, Button = "1/2LB" },
+                new BudDeal { Name = "Quarter pound", Grams = 112f, Price = 640, Button = "1/4LB" },
+                new BudDeal { Name = "Ounce", Grams = 28f, Price = 200, Button = "1OZ" },
                 new BudDeal { Name = "Half", Grams = 14f, Price = 110 },
                 new BudDeal { Name = "Quarter", Grams = 7f, Price = 60 },
                 new BudDeal { Name = "Eighth", Grams = 3.5f, Price = 30 },
-                new BudDeal { Name = "Gram", Grams = 1f, Price = 10 }
+                new BudDeal { Name = "Gram", Grams = 1f, Price = 10, Button = "1G" }
             };
             [JsonProperty("Look-at label text ({NAME} = capitals, {name}, {genes}, {stage})")] public string AimFormat = "{NAME}";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Look-at label position from screen centre (x, y)")] public float[] AimPos = { 200f, 147f };
@@ -252,7 +256,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 12 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 13 };
 
         protected override void LoadConfig()
         {
@@ -358,6 +362,13 @@ namespace Oxide.Plugins
                     if (config.PackSize == 5) config.PackSize = 100;
                     config.ConfigVersion = 12;
                     Puts("Config updated to version 12: packs of 100 clones, priced at 10x the strain's grams per plant.");
+                }
+                if (config.ConfigVersion < 13)
+                {
+                    // Bigger deals (quarter pound, half pound, pound) and sell buttons 1g, 1oz, 1/4lb, 1/2lb, 1lb.
+                    config.BudDeals = new Configuration().BudDeals;
+                    config.ConfigVersion = 13;
+                    Puts("Config updated to version 13: pound-size bud deals and new sell buttons.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -1933,9 +1944,10 @@ namespace Oxide.Plugins
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, page, BalanceUi);
             Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
 
-            for (var i = 0; i < config.Strains.Count && i < 6; i++)
+            var shopStrains = config.Strains.Where(st => st != null).OrderByDescending(PackPrice).ToList(); // most expensive first
+            for (var i = 0; i < shopStrains.Count && i < 6; i++)
             {
-                var s = config.Strains[i];
+                var s = shopStrains[i];
                 var x = (i % 3) * 266f;
                 var y = 58f + (i / 3) * 162f;
                 Img(c, page, "shop_card.png", x, y, 252, 150, ContentH);
@@ -1955,13 +1967,13 @@ namespace Oxide.Plugins
             Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
             Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
             DrawSellLine(c, player, page);
-            var bx = 376f;
-            foreach (var d in config.BudDeals.Where(d => d != null && d.Grams >= 1f && Mathf.Approximately(d.Grams, Mathf.Round(d.Grams))).OrderBy(d => d.Grams).Take(4))
+            var bx = 328f;
+            foreach (var d in config.BudDeals.Where(d => d != null && !string.IsNullOrEmpty(d.Button) && d.Grams >= 1f && Mathf.Approximately(d.Grams, Mathf.Round(d.Grams))).OrderBy(d => d.Grams).Take(5))
             {
-                Img(c, page, "buy.png", bx, 393, 70, 32, ContentH);
-                Txt(c, page, $"{d.Grams:0}G · {d.Price}", 11, FontBold, TextAnchor.MiddleCenter, ColOnGreen, bx, 393, 70, 32, ContentH);
-                Btn(c, page, "cropcircles.shop.sellbuds " + Mathf.RoundToInt(d.Grams), bx, 393, 70, 32, ContentH);
-                bx += 78;
+                Img(c, page, "buy.png", bx, 393, 64, 32, ContentH);
+                Txt(c, page, $"{d.Button}\n<size=9>{d.Price}</size>", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, bx, 393, 64, 32, ContentH);
+                Btn(c, page, "cropcircles.shop.sellbuds " + Mathf.RoundToInt(d.Grams), bx, 393, 64, 32, ContentH);
+                bx += 72;
             }
             Img(c, page, "buy.png", 688, 393, 80, 32, ContentH);
             Txt(c, page, "SELL ALL", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 688, 393, 80, 32, ContentH);
@@ -1974,8 +1986,8 @@ namespace Oxide.Plugins
         {
             int grams, value;
             CountBuds(player, out grams, out value);
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"70 {F(ContentH - 430)}", OffsetMax = $"366 {F(ContentH - 408)}" } }, parent, SellUi);
-            Txt(c, SellUi, $"You have <color=#9BE33A>{grams} g</color> · all: {value} {CurrencyName()}", 15, FontBold, TextAnchor.MiddleLeft, ColText, 0, 0, 296, 22, 22);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"70 {F(ContentH - 430)}", OffsetMax = $"320 {F(ContentH - 408)}" } }, parent, SellUi);
+            Txt(c, SellUi, $"You have <color=#9BE33A>{grams} g</color> · all: {value} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleLeft, ColText, 0, 0, 250, 22, 22);
         }
 
         private void RedrawSell(BasePlayer player)
