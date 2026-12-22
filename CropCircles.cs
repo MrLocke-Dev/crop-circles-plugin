@@ -2436,18 +2436,14 @@ namespace Oxide.Plugins
         private void DrawDealerSite(CuiElementContainer c, BasePlayer player)
         {
             MarketHead(c, "site_silkroad.png", "Silk Road", "anonymous marketplace");
-            ATxt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
+            ATxt(c, page, "Buy clone packs, and sell your buds to buyers' Wanted orders", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
             AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
             ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
             c.Add(new CuiElement { Parent = page, Name = BalanceUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcBalanceRect() } });
             Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
             DrawLaptopStock(c, player);
-            // sell bar: measured from the bottom, as the shop's is
-            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("sell_bar.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 54" } } });
-            Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
-            Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
-            DrawSellLine(c, player, page);
-            DrawSellButtons(c, player, page);
+            string note; sellNotes.TryGetValue(player.userID, out note);
+            PcToast(c, page, note);
         }
 
         // ---------------- Toke Browser ----------------
@@ -2505,7 +2501,7 @@ namespace Oxide.Plugins
             TT(c, $"Results for \"{v.Query}\"", 16, true, TextAnchor.MiddleLeft, TText, 'L', 24, 14, 600, 24);
             TT(c, "DuckDuckDank", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 38, 300, 16);
             var q = v.Query.ToLowerInvariant();
-            var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion", "Silk Road: sell your buds", "Sell one deal at a time for the best price, or everything at once." } };
+            var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion", "Silk Road: clones and buyers", "Buy clone packs, and sell your buds to buyers' Wanted orders." } };
             if (config.GunsEnabled)
             {
                 var guns = new[] { "guns", "site_armory.png", "armory.onion", "Armory: guns and ammo", "Pay in scrap. It goes straight to your inventory." };
@@ -2573,7 +2569,7 @@ namespace Oxide.Plugins
             if (cat != "" && cat != "wanted" && !kinds.Contains(cat)) cat = "";
             // "Shop by category": All and each type, with how many; click to filter
             var area = CuiHelper.GetGuid();
-            c.Add(new CuiElement { Parent = page, Name = area, Components = { new CuiImageComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 60", OffsetMax = "0 -50" } } });
+            c.Add(new CuiElement { Parent = page, Name = area, Components = { new CuiImageComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 0", OffsetMax = "0 -50" } } });
             var was = page; page = area;
             MarketSide(c, "Shop by category");
             ArTopUp();
@@ -2631,13 +2627,8 @@ namespace Oxide.Plugins
             }
             page = was;
             }
-            // bottom bar: what happened
-            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("sell_bar.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 54" } } });
-            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("site_armory.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 6", OffsetMax = "54 48" } } });
-            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = "ARMORY", FontSize = 11, Font = FontBold, Align = TextAnchor.UpperLeft, Color = ColMuted }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "70 28", OffsetMax = "-16 46" } } });
             string note;
-            if (!gunNote.TryGetValue(player.userID, out note)) note = "Pick something and press BUY.";
-            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = note, FontSize = 14, Font = FontBold, Align = TextAnchor.UpperLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "70 6", OffsetMax = "-16 28" } } });
+            if (gunNote.TryGetValue(player.userID, out note)) PcToast(c, page, note);
         }
 
         // Robbinhood (a site in Toke Browser): looks like a Robinhood-style converter that pays double for your
@@ -3140,7 +3131,7 @@ namespace Oxide.Plugins
             new TubeVideo { Cover = "tube_3.png", Title = "Light and heat hacks", Len = "11:03", Topic = "Light", ViewsK = 548, Ago = "3 days ago", LikesK = 21, Desc = "Plants want plenty of light and a warm spot. Grow indoors under ceiling lights and keep a heater close in the snow." },
             new TubeVideo { Cover = "tube_4.png", Title = "Genes explained: G Y H W X", Len = "14:27", Topic = "Genes", ViewsK = 685, Ago = "4 days ago", LikesK = 25, Desc = "G grows faster, Y yields more and H handles the cold. W drinks more water and X does nothing, so breed them out." },
             new TubeVideo { Cover = "tube_5.png", Title = "Why {top} clones are worth it", Len = "9:58", Topic = "Clones", ViewsK = 822, Ago = "5 days ago", LikesK = 33, Desc = "Skip the seed lottery. Buy clones at the clone shop and plant the strain you want straight away." },
-            new TubeVideo { Cover = "tube_6.png", Title = "How to sell like a pro (Dealer PC)", Len = "7:31", Topic = "Selling", ViewsK = 959, Ago = "6 days ago", LikesK = 40, Desc = "Sit at a dealer PC and open silkroad.onion in Toke Browser. Sell one deal at a time for the best price, or all at once for less." },
+            new TubeVideo { Cover = "tube_6.png", Title = "How to sell like a pro (Dealer PC)", Len = "7:31", Topic = "Selling", ViewsK = 959, Ago = "6 days ago", LikesK = 40, Desc = "Sit at a dealer PC and open silkroad.onion in Toke Browser. Buyers post Wanted orders: fill the best ones first." },
             new TubeVideo { Cover = "tube_7.png", Title = "Large vs small planters: which wins?", Len = "10:12", Topic = "Planters", ViewsK = 196, Ago = "1 week ago", LikesK = 9, Desc = "A large planter grows 9 plants in one box and a small one grows 3. Go large if you have the space." },
             new TubeVideo { Cover = "tube_8.png", Title = "Sprinklers vs water jugs", Len = "5:48", Topic = "Watering", ViewsK = 233, Ago = "2 weeks ago", LikesK = 11, Desc = "A sprinkler fed by a water pump keeps a whole room watered. Jugs work too, but you have to keep coming back." },
             new TubeVideo { Cover = "tube_9.png", Title = "One ceiling light, nine plants", Len = "12:40", Topic = "Light", ViewsK = 307, Ago = "3 weeks ago", LikesK = 14, Desc = "Hang a ceiling light over a large planter and all 9 plants get light, day or night." },
@@ -3955,7 +3946,7 @@ namespace Oxide.Plugins
                 .OrderByDescending(r => r.Grams).ToList();
             string tab; if (!srTab.TryGetValue(player.userID, out tab)) tab = "wanted";
             SrTopUp();
-            c.Add(new CuiElement { Parent = LaptopContentUi, Name = LaptopStockUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 60", OffsetMax = "0 -50" } } });
+            c.Add(new CuiElement { Parent = LaptopContentUi, Name = LaptopStockUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 0", OffsetMax = "0 -50" } } });
             var was = page; page = LaptopStockUi;
             MarketSide(c, "Shop by category");
             var cats = new[] { new[] { "wanted", "Wanted (buy orders)", srOrders.Count.ToString() }, new[] { "clones", "Clones for sale", config.Strains.Count(st => st != null).ToString() }, new[] { "buds", "Your buds", held.Count.ToString() } };
@@ -4146,9 +4137,24 @@ namespace Oxide.Plugins
 
         // The market sites' shared parts: the "Shop by category" box on the left, and the scrolling grid of
         // listing cards (3 across, 194x112, 120 apart) on the right. Both go on the current page.
+        private const float MarketH = 345f;   // the sidebar and the grid, from under the header to the bottom
+        private const string PcToastUi = "CropCircles.Laptop.Toast";
+        // A notice at the bottom of a site's page (what you just bought or sold), as a rounded pill.
+        private void PcToast(CuiElementContainer c, string parent, string note)
+        {
+            if (string.IsNullOrEmpty(note)) return;
+            var plain = System.Text.RegularExpressions.Regex.Replace(note, "<[^>]+>", "");
+            var w = Mathf.Min(600f, TextWidth(plain, 13, true) + 40f);
+            c.Add(new CuiElement { Parent = parent, Name = PcToastUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F(-w / 2)} 12", OffsetMax = $"{F(w / 2)} 46" } } });
+            var was = page; page = PcToastUi;
+            TPill(c, "#35303D", 'L', 0, 0, w, 34);
+            ATxt(c, page, note, 13, FontBold, TextAnchor.MiddleCenter, Hex(TText), 'L', 0, 0, w, 34);
+            page = was;
+        }
+
         private void MarketSide(CuiElementContainer c, string title)
         {
-            AImg(c, page, "sr_side.png", 'L', 0, 0, 170, 285);
+            AImg(c, page, "sr_side.png", 'L', 0, 0, 170, MarketH);
             TT(c, title, 13, true, TextAnchor.MiddleLeft, TText, 'L', 12, 6, 150, 22);
         }
         private string MarketGrid(CuiElementContainer c, int cards)
@@ -4163,10 +4169,10 @@ namespace Oxide.Plugins
                     new CuiScrollViewComponent
                     {
                         Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
-                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(285f, ((cards + 2) / 3) * 120f))}", OffsetMax = "0 0" },
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(MarketH, ((cards + 2) / 3) * 120f))}", OffsetMax = "0 0" },
                         VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
                     },
-                    RectA('L', 180, 0, 604, 285)
+                    RectA('L', 180, 0, 604, MarketH)
                 }
             });
             return grid;
@@ -4280,7 +4286,7 @@ namespace Oxide.Plugins
 
         private void RedrawSellButtons(BasePlayer player)
         {
-            if (player == null || !player.IsConnected || !SellScreen(player)) return;
+            if (player == null || !player.IsConnected || !SellScreen(player) || LaptopOpen(player)) return;   // Silk Road has no sell buttons
             if (!LaptopOpen(player) && config.LaptopEnabled && config.SellOnlyAtLaptop) return;
             CuiHelper.DestroyUi(player, SellBtnsUi);
             var c = new CuiElementContainer();
@@ -4365,6 +4371,15 @@ namespace Oxide.Plugins
         private void RedrawSell(BasePlayer player)
         {
             if (player == null || !player.IsConnected || !SellScreen(player)) return;
+            if (LaptopOpen(player))
+            {
+                // on Silk Road: the notice at the bottom, and the cards
+                CuiHelper.DestroyUi(player, PcToastUi);
+                string note; sellNotes.TryGetValue(player.userID, out note);
+                var t = new CuiElementContainer(); PcToast(t, LaptopContentUi, note); CuiHelper.AddUi(player, t);
+                RedrawLaptopStock(player);
+                return;
+            }
             if (!LaptopOpen(player) && config.LaptopEnabled && config.SellOnlyAtLaptop) return; // the shop has no sell line then
             CuiHelper.DestroyUi(player, SellUi);
             var c = new CuiElementContainer();
