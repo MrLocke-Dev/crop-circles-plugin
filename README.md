@@ -182,13 +182,13 @@ Players can sell one deal at a time (BAG, OZ, 9-BAR, 1/2 BOX, BOX buttons) or **
 
 Sitting at a **Twitch Rivals desk** (a Computer Station skin) turns your whole screen into the dealer PC: a monitor like Rust's own computer screen showing a working desktop: double-click the Dealer.net icon to open the app, X closes it (its taskbar icon goes too), the square button maximises it to fill the desktop, - minimises it, the taskbar icon opens or minimises it, and Start > Shut down (or getting up) leaves the PC. It shows your buds by strain, what they'd pay sold 1 g at a time and in the biggest deals, and the sell buttons with their countdown. By default buds can **only** be sold here, and the shop's sell bar just says to take your buds to a dealer PC. Only desks placed by admins (or spawned by the server) count, unless `Dealer PC: any player's desk works` is on. Selling also checks you're still sat at the desk. Admins can open it anywhere with `/ccpc`.
 
-The desktop also has four parody apps (one app runs at a time; double-click to open):
-- **ScrapCoin**: your balance, your buds and what they're worth (in deals, 1 g at a time, sell all), and today's deal prices for strains and Home Grown.
-- **GrowTube**: grow tips as "videos" (planters, water, light and heat, genes, clones, selling).
-- **Weedle Maps**: every dealer PC on the map with its grid square, distance and direction from you.
-- **Snitch.chat**: messages from "the plug" and customers built from your stock, your plants (planted and ripe) and the current prices.
+The desktop also has four parody apps, each styled like the app it mocks (one app runs at a time; double-click to open; Dealer.net is at the bottom of the list):
+- **ScrapCoin** (crypto wallet): portfolio value (scrap + buds), a price chart, and your assets: scrap and each strain you hold with its value.
+- **GrowTube** (video site): search bar and a grid of grow-tip "videos" with thumbnails, lengths and view counts.
+- **Weedle Maps** (maps): results card with every dealer PC (grid square, direction, distance) and a map with a pin for each and a dot for you.
+- **Pisscord** (chat): a real chat for everyone sat at a dealer PC. One #dealers channel, last 50 messages (until restart), 90 characters max, one message every 2 s, no rich text.
 
-Icons: `images/app_wallet.png`, `app_tube.png`, `app_maps.png`, `app_snitch.png` (made by `gen/app_icons.py`). Pictures: `images/pc_screen.png`, `images/pc_window.png`, `images/win_max.png` and `images/win_buttons.png` (made by `gen/pc_screen.py`) and `images/stock_row.png` (made by `gen/stock_row.py`).
+Pictures: `images/app_wallet.png`, `app_tube.png`, `app_maps.png`, `app_chat.png`, `app_avatar.png` (made by `gen/app_icons.py`); `app_chart.png`, `app_map.png`, `app_you.png` (made by `gen/app_art.py`). Pictures: `images/pc_screen.png`, `images/pc_window.png`, `images/win_max.png` and `images/win_buttons.png` (made by `gen/pc_screen.py`) and `images/stock_row.png` (made by `gen/stock_row.py`).
 
 Harvesting a plant also gives cloth: half the grams of buds (a 150 g Blue Dream harvest gives 75 cloth), set by `Buds: cloth per gram of buds harvested`.
 
