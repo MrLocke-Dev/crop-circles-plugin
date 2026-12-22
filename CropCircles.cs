@@ -2132,7 +2132,7 @@ namespace Oxide.Plugins
         private bool LaptopOpen(BasePlayer player) => player != null && laptopDesk.ContainsKey(player.userID);
         private bool MenuOpen(BasePlayer player) => player != null && (openTab.ContainsKey(player.userID) || LaptopOpen(player));
         private string SellParent(BasePlayer player) => LaptopOpen(player) ? LaptopContentUi : PageName("shop");
-        // Somewhere to draw sell updates: the shop page, or the DealerNet app while it's on screen.
+        // Somewhere to draw sell updates: the shop page, or the Dealer.net app while it's on screen.
         private bool SellScreen(BasePlayer player) => LaptopOpen(player) ? AppShown(player) : openTab.ContainsKey(player.userID);
 
         private bool IsLaptopDesk(BaseEntity ent)
@@ -2178,7 +2178,7 @@ namespace Oxide.Plugins
             startShown.Remove(player.userID);
 
             // The whole screen becomes a computer monitor like Rust's own Computer Station screen (pc_screen.png is
-            // stretched to fill it, covering Rust's screen), showing a desktop with a taskbar and the DealerNet app open.
+            // stretched to fill it, covering Rust's screen), showing a desktop with a taskbar and the Dealer.net app open.
             var c = new CuiElementContainer();
             c.Add(new CuiElement
             {
@@ -2192,8 +2192,8 @@ namespace Oxide.Plugins
             Img(c, LaptopUi + ".Icons", "logo.png", 20, 0, 40, 40, 158);
             Txt(c, LaptopUi + ".Icons", "Crop Circles", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 44, 80, 30, 158);
             Img(c, LaptopUi + ".Icons", budIcon, 20, 84, 40, 40, 158);
-            Txt(c, LaptopUi + ".Icons", "DealerNet", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 128, 80, 30, 158);
-            Btn(c, LaptopUi + ".Icons", "cropcircles.pc.icon", 0, 80, 80, 66, 158);   // double-click DealerNet to open it
+            Txt(c, LaptopUi + ".Icons", "Dealer.net", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 128, 80, 30, 158);
+            Btn(c, LaptopUi + ".Icons", "cropcircles.pc.icon", 0, 80, 80, 66, 158);   // double-click Dealer.net to open it
 
             // taskbar: start button and the open app in the middle, clock on the right
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass1} {GlassBottom}", AnchorMax = $"{Glass1} {GlassBottom}", OffsetMin = "-120 0", OffsetMax = "-14 36" } }, LaptopUi, LaptopUi + ".Clock");
@@ -2205,7 +2205,7 @@ namespace Oxide.Plugins
             RevealLater(player, LaptopUi, () => LaptopOpen(player));
         }
 
-        // ---- the PC works like a desktop: click DealerNet to open the app; close (X) or minimise (-) it;
+        // ---- the PC works like a desktop: click Dealer.net to open the app; close (X) or minimise (-) it;
         // the taskbar icon opens, minimises or brings it back; the start button has Shut down (gets you up).
         private enum PcApp { Closed, Open, Minimised, Maximised }
         private readonly Dictionary<ulong, PcApp> pcApp = new Dictionary<ulong, PcApp>();
@@ -2267,7 +2267,7 @@ namespace Oxide.Plugins
                 // title bar: icon, name, and the three buttons (top-right corner, whichever size the window is)
                 c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -32", OffsetMax = "0 0" } }, LaptopFrameUi, LaptopFrameUi + ".Bar");
                 c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { Raw(budIcon, "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" } } });
-                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = "DealerNet", FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
+                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = "Dealer.net", FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
                 var cmds = new[] { "min", "max", "close" };
                 for (var i = 0; i < 3; i++)
                     c.Add(new CuiButton { Button = { Command = "cropcircles.pc.app " + cmds[i], Color = "0 0 0 0" }, RectTransform = { AnchorMin = "1 0", AnchorMax = "1 1", OffsetMin = $"{-138 + i * 46} 0", OffsetMax = $"{-92 + i * 46} 0" }, Text = { Text = "" } }, LaptopFrameUi + ".Bar");
