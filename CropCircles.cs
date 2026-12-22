@@ -241,8 +241,6 @@ namespace Oxide.Plugins
             [JsonProperty("Dealer PC: buds can only be sold at a dealer PC")] public bool SellOnlyAtLaptop = true;
             [JsonProperty("Dealer PC: how far from the desk you can be while selling (metres)")] public float LaptopRange = 4f;
             [JsonProperty("Dealer PC: the desk works without power")] public bool LaptopNoPower = true;
-            [JsonProperty("Silk Road: how many buy orders are open at once")] public int SrOrders = 6;
-            [JsonProperty("Silk Road: buy orders pay up to this much over the deal price (0.15 = 15%)")] public float SrBonus = 0.15f;
             [JsonProperty("Armory: the gun shop website is on")] public bool GunsEnabled = true;
             [JsonProperty("Armory: how many buy orders are open at once")] public int ArOrders = 6;
             [JsonProperty("Armory: buy orders pay this much of the item's price (0.5 = half)")] public float ArPay = 0.5f;
@@ -571,7 +569,7 @@ namespace Oxide.Plugins
         private void OnServerInitialized()
         {
             PowerAllDesks();                                   // dealer PC desks need no power
-            srTimer = timer.Every(60f, () => { SrTopUp(); ArTopUp(); });   // buy orders come and go
+            srTimer = timer.Every(60f, ArTopUp);   // Armory's buy orders come and go
             deskPowerTimer = timer.Every(10f, PowerAllDesks);
             CoinStart();
             foreach (var e in BaseNetworkable.serverEntities)
@@ -2340,7 +2338,7 @@ namespace Oxide.Plugins
             var half = 24 + running.Count * 22;
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = $"{-half} 0", OffsetMax = $"{half} 36" } }, LaptopUi, PcTaskbarUi);
             Img(c, PcTaskbarUi, "logo.png", 12, 6, 24, 24, 36);
-            Btn(c, PcTaskbarUi, "cropcircles.pc.start", 6, 0, 36, 36, 36);
+            // (the logo is just a logo: clicking it does nothing)
             for (var i = 0; i < running.Count; i++)
             {
                 var id = running[i]; var x = 50 + i * 44;
@@ -3945,12 +3943,12 @@ namespace Oxide.Plugins
                 .Select(g => new { Strain = BudStrain(g.First()), Grams = g.Sum(it => it.amount) })
                 .OrderByDescending(r => r.Grams).ToList();
             string tab; if (!srTab.TryGetValue(player.userID, out tab)) tab = "all";   // All is the default
-            SrTopUp();
+            var wanted = SrOrdersFor(player).Count + 1;
             c.Add(new CuiElement { Parent = LaptopContentUi, Name = LaptopStockUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 0", OffsetMax = "0 -50" } } });
             var was = page; page = LaptopStockUi;
             MarketSide(c, "Shop by category");
             var strainCount = config.Strains.Count(st => st != null);
-            var cats = new[] { new[] { "all", "All", (srOrders.Count + strainCount).ToString() }, new[] { "wanted", "Wanted (buy orders)", srOrders.Count.ToString() }, new[] { "clones", "Clones for sale", config.Strains.Count(st => st != null).ToString() }, new[] { "buds", "Your buds", held.Count.ToString() } };
+            var cats = new[] { new[] { "all", "All", (wanted + strainCount).ToString() }, new[] { "wanted", "Wanted (buy orders)", wanted.ToString() }, new[] { "clones", "Clones for sale", config.Strains.Count(st => st != null).ToString() }, new[] { "buds", "Your buds", held.Count.ToString() } };
             for (var i = 0; i < cats.Length; i++)
             {
                 var y = 32f + i * 22f; var on = cats[i][0] == tab;
@@ -3998,37 +3996,28 @@ namespace Oxide.Plugins
         }
 
         // ---- Silk Road's market: vendors selling clone packs, buyers' "Wanted" orders for buds, and your buds.
-        // Buy orders: a few buyers each want one deal of one strain and pay that deal's price (sometimes a bit more).
-        // Filling one sells it to them (same rules as the sell bar: at the desk, with its wait between sales). They
-        // expire, and new ones turn up every minute or so.
-        private class SrOrder { public int Id; public string Buyer; public string Strain; public string Deal; public float Grams; public int Price; public float Until; }
-        private readonly List<SrOrder> srOrders = new List<SrOrder>();
-        private int srNextId = 1;
+        // Buy orders are always there: one for every strain at every deal size (what the old sell bar's buttons did,
+        // one listing each), plus one for everything you've got (the old Sell all, with its discount). Filling one sells
+        // it (same rules as the sell bar had: at the desk, with its wait between sales).
+        private class SrOrder { public string Buyer; public Strain Strain; public BudDeal Deal; public int Price; }
         private Timer srTimer;
         private readonly Dictionary<ulong, string> srTab = new Dictionary<ulong, string>();
         private static readonly string[] SrBuyers = { "BigSmoke", "Kushman", "HighTide", "BluntForce", "Mr Green", "StickyIcky", "LeafBlower", "PuffDaddy", "DankKnight", "Hashley", "RollingStone", "Dr Greenthumb" };
         private static readonly string[] SrVendors = { "GreenThumb", "CloneZone", "SeedSnake", "BudBros", "KushKingdom", "NurseryNate", "LeafLabs", "TheGrower" };
 
-        private void SrTopUp()
+        // Every strain (and Home Grown), the ones you carry first (most grams first), each at every deal size, smallest first.
+        private List<SrOrder> SrOrdersFor(BasePlayer player)
         {
-            var now = Time.realtimeSinceStartup;
-            srOrders.RemoveAll(o => o.Until < now || StrainByKey(o.Strain) == null);
+            var held = BudItems(player).GroupBy(it => BudStrain(it).Key).ToDictionary(g => g.Key, g => g.Sum(it => it.amount));
             var strains = config.Strains.Where(st => st != null).ToList();
+            strains.Add(HomeGrown());
+            var all = strains.Select((st, i) => new { st, i }).OrderByDescending(x => held.ContainsKey(x.st.Key) ? held[x.st.Key] : 0).ThenBy(x => x.i).ToList();
             var deals = config.BudDeals.Where(d => d != null && d.Grams >= 1f).OrderBy(d => d.Grams).ToList();
-            if (strains.Count == 0 || deals.Count == 0) return;
-            while (srOrders.Count < Mathf.Max(0, config.SrOrders))
-            {
-                var st = strains[UnityEngine.Random.Range(0, strains.Count)];
-                // smaller deals come up more often
-                var di = Mathf.Min(deals.Count - 1, Mathf.FloorToInt(Mathf.Pow(UnityEngine.Random.value, 1.8f) * deals.Count));
-                var d = deals[di];
-                srOrders.Add(new SrOrder
-                {
-                    Id = srNextId++, Buyer = SrBuyers[UnityEngine.Random.Range(0, SrBuyers.Length)], Strain = st.Key, Deal = d.Name, Grams = d.Grams,
-                    Price = Mathf.RoundToInt(DealPrice(d, st) * UnityEngine.Random.Range(1f, 1f + Mathf.Max(0f, config.SrBonus))),
-                    Until = now + UnityEngine.Random.Range(20f, 60f) * 60f
-                });
-            }
+            var list = new List<SrOrder>();
+            foreach (var x in all)
+                for (var d = 0; d < deals.Count; d++)
+                    list.Add(new SrOrder { Buyer = SrBuyers[(x.i * deals.Count + d) % SrBuyers.Length], Strain = x.st, Deal = deals[d], Price = DealPrice(deals[d], x.st) });
+            return list;
         }
         private string SrVendor(Strain st) => SrVendors[Mathf.Max(0, config.Strains.IndexOf(st)) % SrVendors.Length];   // each strain has its own vendor
 
@@ -4036,28 +4025,42 @@ namespace Oxide.Plugins
         private void DrawSrCards(CuiElementContainer c, BasePlayer player, string tab)
         {
             var cur = CurrencyName();
-            SrTopUp();
-            var orders = tab == "clones" ? new List<SrOrder>() : srOrders.OrderBy(o => o.Grams).ThenBy(o => o.Id).ToList();
+            var orders = tab == "clones" ? new List<SrOrder>() : SrOrdersFor(player);
+            var sellAll = tab != "clones";
             var clones = tab == "wanted" ? new List<Strain>() : config.Strains.Where(st => st != null).OrderByDescending(PackPrice).ToList();
-            page = MarketGrid(c, Mathf.Max(1, orders.Count + clones.Count));
-            if (orders.Count + clones.Count == 0) TT(c, "No buyers right now. Check back soon.", 14, false, TextAnchor.MiddleCenter, TMuted, 'L', 0, 0, 594, 112);
-            for (var i = 0; i < orders.Count; i++)
+            var first = sellAll ? 1 : 0;
+            page = MarketGrid(c, Mathf.Max(1, first + orders.Count + clones.Count));
+            if (sellAll)
             {
-                var o = orders[i]; var st = StrainByKey(o.Strain); var x = (i % 3) * 205f; var y = (i / 3) * 120f;
+                // everything you've got (the old Sell all)
+                int g, total; CountBuds(player, out g, out total);
+                AImg(c, page, "sr_card.png", 'L', 0, 0, 194, 112);
+                AImg(c, page, "buds_og_kush.png", 'L', 12, 10, 40, 40);
+                TT(c, "WANTED: everything you've got", 13, true, TextAnchor.UpperLeft, TText, 'L', 60, 10, 126, 34);
+                TT(c, $"all strains, {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 60, 44, 126, 16);
+                APanel(c, page, TLine, 'L', 12, 66, 170, 1);
+                TT(c, $"{total} {cur}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', 12, 74, 96, 28);
+                AImg(c, page, "buy.png", 'L', 110, 74, 72, 28);
+                TT(c, "SELL", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', 110, 74, 72, 28);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.shop.sellbuds 0", Color = "0 0 0 0" }, RectA('L', 110, 74, 72, 28) } });
+            }
+            for (var k = 0; k < orders.Count; k++)
+            {
+                var o = orders[k]; var st = o.Strain; var i = first + k; var x = (i % 3) * 205f; var y = (i / 3) * 120f;
                 AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
-                var icon = st == null ? null : string.IsNullOrEmpty(st.BudIcon) ? (st.Key == "home" ? config.HomeGrownBudIcon : null) : st.BudIcon;
+                var icon = string.IsNullOrEmpty(st.BudIcon) ? (st.Key == "home" ? config.HomeGrownBudIcon : null) : st.BudIcon;
                 if (!string.IsNullOrEmpty(icon)) AImg(c, page, icon, 'L', x + 12, y + 10, 40, 40);
-                TT(c, $"WANTED: {o.Deal} of {(st != null ? st.Name : o.Strain)}", 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
-                TT(c, $"{o.Grams} g · by {o.Buyer}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
+                TT(c, $"WANTED: {o.Deal.Name} of {st.Name}", 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
+                TT(c, $"{o.Deal.Grams} g · by {o.Buyer}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
                 APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
                 TT(c, $"{o.Price} {cur}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', x + 12, y + 74, 96, 28);
                 AImg(c, page, "buy.png", 'L', x + 110, y + 74, 72, 28);
                 TT(c, "SELL", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', x + 110, y + 74, 72, 28);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.sr fill " + o.Id, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = $"cropcircles.sr fill {st.Key} {Mathf.RoundToInt(o.Deal.Grams)}", Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
             }
             for (var j = 0; j < clones.Count; j++)
             {
-                var i = orders.Count + j; var st = clones[j]; var x = (i % 3) * 205f; var y = (i / 3) * 120f;
+                var i = first + orders.Count + j; var st = clones[j]; var x = (i % 3) * 205f; var y = (i / 3) * 120f;
                 AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
                 if (!string.IsNullOrEmpty(st.Image)) AImg(c, page, st.Image, 'L', x + 12, y + 10, 40, 40);   // the strain's picture, as the old clone shop showed
                 TT(c, $"{config.PackSize}x {st.Name} Clone", 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
@@ -4080,19 +4083,19 @@ namespace Oxide.Plugins
             if (config.LaptopEnabled && config.SellOnlyAtLaptop && !AtLaptop(player)) { CloseLaptop(player); player.ChatMessage("Sit at the dealer PC to trade."); return; }
             if (act == "clone") { SrBuyClones(player, StrainByKey(arg.GetString(1))); return; }
             if (act != "fill") return;
-            var id = arg.GetInt(1, -1);
-            var o = srOrders.FirstOrDefault(x => x.Id == id);
-            if (o == null) { SellNote(player, "<color=#FF8A8A>Someone beat you to it</color> · that order's gone"); DrawPcWindow(player, "dealer"); return; }
+            // fill <strain key> <grams>: sell that deal of that strain
+            var st = arg.GetString(1) == "home" ? HomeGrown() : StrainByKey(arg.GetString(1));
+            var want = arg.GetInt(2, 0);
+            var deal = config.BudDeals.FirstOrDefault(d => d != null && Mathf.Approximately(d.Grams, want));
+            if (st == null || deal == null) return;
             float last;
             if (sellCooldown.TryGetValue(player.userID, out last))
             {
                 var wait = config.SellCooldown - (Time.realtimeSinceStartup - last);
                 if (wait > 0f) { SellNote(player, $"<color=#FF8A8A>Dealer's busy</color> · sell again in {Mathf.CeilToInt(wait)}s"); return; }
             }
-            var st = StrainByKey(o.Strain);
-            var want = Mathf.RoundToInt(o.Grams);
-            var items = BudItems(player).Where(it => BudStrain(it).Key == o.Strain).ToList();
-            if (st == null || items.Sum(it => it.amount) < want) { SellNote(player, $"<color=#FF8A8A>Need {want} g of {(st != null ? st.Name : o.Strain)}</color>"); return; }
+            var items = BudItems(player).Where(it => BudStrain(it).Key == st.Key).ToList();
+            if (items.Sum(it => it.amount) < want) { SellNote(player, $"<color=#FF8A8A>Need {want} g of {st.Name}</color>"); return; }
             var left = want;
             foreach (var it in items.OrderBy(it => it.amount))
             {
@@ -4102,12 +4105,12 @@ namespace Oxide.Plugins
                 if (take >= it.amount) { it.RemoveFromContainer(); it.Remove(); }
                 else { it.amount -= take; it.MarkDirty(); }
             }
-            srOrders.Remove(o);
+            var price = DealPrice(deal, st);
             sellCooldown[player.userID] = Time.realtimeSinceStartup;
-            Refund(player, o.Price);
-            SellNote(player, $"Sold <color=#9BE33A>{want} g of {st.Name}</color> to {o.Buyer} for {o.Price} {CurrencyName()}");
-            LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) filled {o.Buyer}'s order: {want} g of {st.Name} for {o.Price} {CurrencyName()}", this);
-            NextTick(() => { DrawPcWindow(player, "dealer"); StartSellCountdown(player); });
+            Refund(player, price);
+            SellNote(player, $"Sold <color=#9BE33A>{want} g of {st.Name}</color> for {price} {CurrencyName()}");
+            LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) sold {want} g of {st.Name} for {price} {CurrencyName()}", this);
+            NextTick(() => DrawPcWindow(player, "dealer"));
         }
 
         // Buying a clone pack on Silk Road (what the old clone shop did).
