@@ -722,7 +722,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "win_buttons.png", "win_max.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_snitch.png", "win_buttons.png", "win_max.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2175,6 +2175,8 @@ namespace Oxide.Plugins
             CuiHelper.DestroyUi(player, LaptopUi);
             laptopDesk[player.userID] = desk;
             pcApp[player.userID] = PcApp.Closed;
+            pcAppId.Remove(player.userID);
+            pcWasMax.Remove(player.userID);
             startShown.Remove(player.userID);
 
             // The whole screen becomes a computer monitor like Rust's own Computer Station screen (pc_screen.png is
@@ -2188,10 +2190,15 @@ namespace Oxide.Plugins
             var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
 
             // desktop icons, top left
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass0} {GlassTop}", AnchorMax = $"{Glass0} {GlassTop}", OffsetMin = "14 -172", OffsetMax = "94 -14" } }, LaptopUi, LaptopUi + ".Icons");
-            Img(c, LaptopUi + ".Icons", budIcon, 20, 4, 40, 40, 158);
-            Txt(c, LaptopUi + ".Icons", "Dealer.net", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 48, 80, 30, 158);
-            Btn(c, LaptopUi + ".Icons", "cropcircles.pc.icon", 0, 0, 80, 66, 158);   // double-click Dealer.net to open it
+            const float IconsH = 5 * 78f;
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass0} {GlassTop}", AnchorMax = $"{Glass0} {GlassTop}", OffsetMin = $"14 {F(-14 - IconsH)}", OffsetMax = "94 -14" } }, LaptopUi, LaptopUi + ".Icons");
+            for (var i = 0; i < PcApps.Length; i++)   // double-click an icon to open its app
+            {
+                var y = i * 78f;
+                Img(c, LaptopUi + ".Icons", AppIcon(PcApps[i]), 20, y + 4, 40, 40, IconsH);
+                Txt(c, LaptopUi + ".Icons", AppTitle(PcApps[i]), 11, FontBold, TextAnchor.UpperCenter, ColText, 0, y + 48, 80, 30, IconsH);
+                Btn(c, LaptopUi + ".Icons", "cropcircles.pc.icon " + PcApps[i], 0, y, 80, 66, IconsH);
+            }
 
             // taskbar: start button and the open app in the middle, clock on the right
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass1} {GlassBottom}", AnchorMax = $"{Glass1} {GlassBottom}", OffsetMin = "-120 0", OffsetMax = "-14 36" } }, LaptopUi, LaptopUi + ".Clock");
@@ -2210,10 +2217,19 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, bool> pcWasMax = new Dictionary<ulong, bool>();
         private const string PcStartUi = "CropCircles.Laptop.Start";
 
+        // The apps on the desktop. One runs at a time; opening another replaces it.
+        private static readonly string[] PcApps = { "dealer", "wallet", "tube", "maps", "snitch" };
+        private readonly Dictionary<ulong, string> pcAppId = new Dictionary<ulong, string>();
+        private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "snitch" ? "Snitch.chat" : "Dealer.net";
+        private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "snitch" ? "app_snitch.png"
+            : config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
+        private string CurrentApp(BasePlayer player) { string id; return pcAppId.TryGetValue(player.userID, out id) ? id : "dealer"; }
+
+        // Dealer.net on screen (the selling page), which is where sell updates are drawn
         private bool AppShown(BasePlayer player)
         {
             PcApp st;
-            return LaptopOpen(player) && pcApp.TryGetValue(player.userID, out st) && (st == PcApp.Open || st == PcApp.Maximised);
+            return LaptopOpen(player) && CurrentApp(player) == "dealer" && pcApp.TryGetValue(player.userID, out st) && (st == PcApp.Open || st == PcApp.Maximised);
         }
 
         // Draws the taskbar marker and, if open, the app window, from the player's app state.
@@ -2228,7 +2244,8 @@ namespace Oxide.Plugins
             CuiHelper.DestroyUi(player, LaptopFrameUi);
             CuiHelper.DestroyUi(player, PcTaskbarUi);
             var c = new CuiElementContainer();
-            var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
+            var app = CurrentApp(player);
+            var appIcon = AppIcon(app);
 
             // taskbar: the start button, plus the app's icon while it's running (green line = open, grey = minimised)
             var running = state != PcApp.Closed;
@@ -2238,7 +2255,7 @@ namespace Oxide.Plugins
             Btn(c, PcTaskbarUi, "cropcircles.pc.start", 6, 0, 36, 36, 36);
             if (running)
             {
-                Img(c, PcTaskbarUi, budIcon, 56, 5, 26, 26, 36);
+                Img(c, PcTaskbarUi, appIcon, 56, 5, 26, 26, 36);
                 Btn(c, PcTaskbarUi, "cropcircles.pc.app taskbar", 50, 0, 38, 36, 36);
                 var shown = state != PcApp.Minimised;
                 c.Add(new CuiPanel { Image = { Color = shown ? "0.608 0.890 0.227 1" : "0.66 0.62 0.72 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = shown ? "62 2" : "65 2", OffsetMax = shown ? "76 4" : "73 4" } }, PcTaskbarUi);
@@ -2264,14 +2281,24 @@ namespace Oxide.Plugins
                 }
                 // title bar: icon, name, and the three buttons (top-right corner, whichever size the window is)
                 c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -32", OffsetMax = "0 0" } }, LaptopFrameUi, LaptopFrameUi + ".Bar");
-                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { Raw(budIcon, "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" } } });
-                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = "Dealer.net", FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
+                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { Raw(appIcon, "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" } } });
+                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = AppTitle(app), FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
                 var cmds = new[] { "min", "max", "close" };
                 for (var i = 0; i < 3; i++)
                     c.Add(new CuiButton { Button = { Command = "cropcircles.pc.app " + cmds[i], Color = "0 0 0 0" }, RectTransform = { AnchorMin = "1 0", AnchorMax = "1 1", OffsetMin = $"{-138 + i * 46} 0", OffsetMax = $"{-92 + i * 46} 0" }, Text = { Text = "" } }, LaptopFrameUi + ".Bar");
 
                 var was = page;
                 page = LaptopContentUi;
+                if (app != "dealer")
+                {
+                    if (app == "wallet") DrawWalletApp(c, player);
+                    else if (app == "tube") DrawTubeApp(c);
+                    else if (app == "maps") DrawMapsApp(c, player);
+                    else DrawSnitchApp(c, player);
+                    page = was;
+                    CuiHelper.AddUi(player, c);
+                    return;
+                }
                 ATxt(c, page, "Dealer PC", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
                 ATxt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
                 AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
@@ -2290,8 +2317,154 @@ namespace Oxide.Plugins
             CuiHelper.AddUi(player, c);
         }
 
+        // ---------------- Parody apps ----------------
+        private void AppHeading(CuiElementContainer c, string title, string sub)
+        {
+            ATxt(c, page, title, 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
+            if (!string.IsNullOrEmpty(sub)) ATxt(c, page, sub, 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 0, 6, 520, 32);
+        }
+
+        // ScrapCoin: your balance, what your buds are worth, and today's prices.
+        private void DrawWalletApp(CuiElementContainer c, BasePlayer player)
+        {
+            AppHeading(c, "ScrapCoin Wallet", "The only coin that goes up when you grow");
+            int grams, sellAll;
+            CountBuds(player, out grams, out sellAll);
+            var held = BudItems(player).GroupBy(it => BudStrain(it).Key).Select(g => new { Strain = BudStrain(g.First()), Grams = g.Sum(it => it.amount) }).ToList();
+            var deals = held.Sum(h => DealValue(h.Grams, h.Strain));
+            var bag = config.BudDeals.Where(d => d != null && d.Grams >= 1f).OrderBy(d => d.Grams).FirstOrDefault();
+            var bags = bag == null ? 0 : held.Sum(h => Mathf.FloorToInt(h.Grams / bag.Grams) * DealPrice(bag, h.Strain));
+            AImg(c, page, "stock_row.png", 'S', 0, 52, 0, 38);
+            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', 16, 52, 120, 38);
+            ATxt(c, page, $"<color=#9BE33A>{GetBalance(player)}</color> {CurrencyName()}", 20, FontBold, TextAnchor.MiddleRight, ColText, 'R', 16, 52, 300, 38);
+            AImg(c, page, "stock_row.png", 'S', 0, 95, 0, 38);
+            ATxt(c, page, "YOUR BUDS", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', 16, 95, 120, 38);
+            ATxt(c, page, grams == 0 ? "None yet. Harvest a hemp plant." : $"<color=#9BE33A>{grams} g</color>  ·  {deals} {CurrencyName()} in deals  ·  {bags} {CurrencyName()} 1 g at a time  ·  {sellAll} {CurrencyName()} sell all", 14, FontBold, TextAnchor.MiddleRight, ColText, 'R', 16, 95, 620, 38);
+            ATxt(c, page, "TODAY'S PRICES", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', 16, 146, 200, 20);
+            ATxt(c, page, "STRAINS", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 194, 146, 160, 20);
+            ATxt(c, page, "HOME GROWN", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 16, 146, 168, 20);
+            var home = HomeGrown();
+            var any = config.Strains.FirstOrDefault(st => st != null) ?? home;
+            var y = 170f;
+            foreach (var d in config.BudDeals.Where(d => d != null && d.Grams >= 1f).OrderBy(d => d.Grams).Take(5))
+            {
+                AImg(c, page, "stock_row.png", 'S', 0, y, 0, 38);
+                ATxt(c, page, $"{d.Name}  <color=#A99FB8>{Mathf.RoundToInt(d.Grams)} g</color>", 14, FontBold, TextAnchor.MiddleLeft, ColText, 'L', 16, y, 300, 38);
+                ATxt(c, page, $"{DealPrice(d, any)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColText, 'R', 194, y, 160, 38);
+                ATxt(c, page, $"{DealPrice(d, home)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColText, 'R', 16, y, 168, 38);
+                y += 43f;
+            }
+        }
+
+        // GrowTube: grow tips as "videos".
+        private void DrawTubeApp(CuiElementContainer c)
+        {
+            AppHeading(c, "GrowTube", "Recommended for you");
+            var top = config.Strains.Where(st => st != null).OrderByDescending(st => BudYield(st)).FirstOrDefault();
+            var vids = new List<string[]>
+            {
+                new[] { "strain_og_kush.png", "Planter boxes 101", "Plant in large planter boxes indoors. Bigger planters and good ground give the best plants." },
+                new[] { "strain_blue_dream.png", "Never let them dry out", "Keep the water topped up. A thirsty plant loses health, and health is your yield." },
+                new[] { "strain_purple_haze.png", "Light and heat hacks", "Plants need light and warmth. A ceiling light or heater indoors keeps them growing." },
+                new[] { "strain_white_widow.png", "Genes explained: G Y H W X", "G grows faster, Y yields more, H is hardier. W (thirsty) and X (empty) are the bad ones." },
+                new[] { "strain_sour_diesel.png", "Clones: skip the breeding", $"Every clone in the shop has its strain's genes locked in. {(top == null ? "" : top.Name + " yields the most.")}" },
+                new[] { "strain_northern_lights.png", "How to sell like a pro", "Sit at a Dealer PC. Bags pay the most per gram but there's a wait; bigger deals are faster." },
+            };
+            for (var i = 0; i < vids.Count; i++)
+            {
+                var x = (i % 2) * 396f; var y = 52f + (i / 2) * 124f;
+                AImg(c, page, "shop_card.png", 'L', x, y, 388, 116);
+                AImg(c, page, vids[i][0], 'L', x + 10, y + 10, 96, 96);
+                AImg(c, page, "app_tube.png", 'L', x + 76, y + 78, 26, 26);
+                ATxt(c, page, vids[i][1], 15, FontBold, TextAnchor.UpperLeft, ColText, 'L', x + 118, y + 12, 260, 20);
+                ATxt(c, page, $"CropCircles TV · {(i + 2) * 137}K views", 10, FontBold, TextAnchor.UpperLeft, ColNeon, 'L', x + 118, y + 34, 260, 16);
+                ATxt(c, page, vids[i][2], 12, FontRegular, TextAnchor.UpperLeft, ColMuted, 'L', x + 118, y + 52, 260, 56);
+            }
+        }
+
+        // Weedle Maps: where the dealer PCs are, from where you're standing.
+        private void DrawMapsApp(CuiElementContainer c, BasePlayer player)
+        {
+            AppHeading(c, "Weedle Maps", $"You are in {Grid(player.transform.position)}");
+            var desks = BaseNetworkable.serverEntities.OfType<ComputerStation>().Where(IsLaptopDesk)
+                .Select(d => new { Pos = d.transform.position, Dist = Vector3.Distance(player.transform.position, d.transform.position) })
+                .OrderBy(d => d.Dist).Take(8).ToList();
+            ATxt(c, page, "DEALER PC", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', 56, 52, 200, 20);
+            ATxt(c, page, "GRID", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 374, 52, 110, 20);
+            ATxt(c, page, "DISTANCE", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 194, 52, 160, 20);
+            ATxt(c, page, "DIRECTION", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 16, 52, 168, 20);
+            if (desks.Count == 0)
+            {
+                AImg(c, page, "stock_row.png", 'S', 0, 76, 0, 38);
+                ATxt(c, page, "No dealer PCs on the map yet.", 14, FontRegular, TextAnchor.MiddleCenter, ColMuted, 'S', 0, 76, 0, 38);
+                return;
+            }
+            for (var i = 0; i < desks.Count; i++)
+            {
+                var y = 76f + i * 43f;
+                var d = desks[i];
+                AImg(c, page, "stock_row.png", 'S', 0, y, 0, 38);
+                AImg(c, page, "app_maps.png", 'L', 16, y + 5, 28, 28);
+                ATxt(c, page, d.Dist < 4f ? "Dealer PC  <color=#9BE33A>(you're here)</color>" : "Dealer PC", 15, FontBold, TextAnchor.MiddleLeft, ColText, 'L', 56, y, 320, 38);
+                ATxt(c, page, Grid(d.Pos), 15, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 374, y, 110, 38);
+                ATxt(c, page, $"{Mathf.RoundToInt(d.Dist)} m", 14, FontBold, TextAnchor.MiddleRight, ColText, 'R', 194, y, 160, 38);
+                ATxt(c, page, Compass(player.transform.position, d.Pos), 14, FontBold, TextAnchor.MiddleRight, ColText, 'R', 16, y, 168, 38);
+            }
+        }
+
+        // Rust map grid square, like G12 (146.3 m squares from the top-left of the map).
+        private static string Grid(Vector3 pos)
+        {
+            var size = (float)ConVar.Server.worldsize;
+            const float cell = 146.3f;
+            var col = Mathf.Clamp(Mathf.FloorToInt((pos.x + size / 2f) / cell), 0, 701);
+            var row = Mathf.Max(0, Mathf.FloorToInt((size / 2f - pos.z) / cell));
+            var letters = "";
+            var n = col;
+            do { letters = (char)('A' + n % 26) + letters; n = n / 26 - 1; } while (n >= 0);
+            return letters + row;
+        }
+
+        private static string Compass(Vector3 from, Vector3 to)
+        {
+            var dir = to - from;
+            if (new Vector2(dir.x, dir.z).magnitude < 4f) return "-";
+            var ang = (Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg + 360f) % 360f;
+            return new[] { "North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west" }[Mathf.RoundToInt(ang / 45f) % 8];
+        }
+
+        // Snitch.chat: messages from the plug and customers, made from your stock, your plants and the prices.
+        private void DrawSnitchApp(CuiElementContainer c, BasePlayer player)
+        {
+            AppHeading(c, "Snitch.chat", "Messages disappear when you stand up");
+            var held = BudItems(player).GroupBy(it => BudStrain(it).Key).Select(g => new { Strain = BudStrain(g.First()), Grams = g.Sum(it => it.amount) }).OrderByDescending(h => h.Grams).ToList();
+            var mine = allPlants.Where(p => p != null && !p.IsDestroyed && p.OwnerID == player.userID).ToList();
+            var ripe = mine.Count(p => p.State == PlantProperties.State.Ripe);
+            var top = config.Strains.Where(st => st != null).OrderByDescending(st => BudYield(st)).FirstOrDefault();
+            var oz = config.BudDeals.FirstOrDefault(d => d != null && Mathf.Approximately(d.Grams, 28f));
+            var msgs = new List<string[]>();
+            msgs.Add(new[] { "The Plug", top == null ? "Shop's got clones in, genes locked." : $"{top.Name}'s my best yielder. {Mathf.RoundToInt(PackPrice(top) / (float)Math.Max(1, config.PackSize))} {CurrencyName()} a clone in the shop." });
+            msgs.Add(new[] { "Your grow", mine.Count == 0 ? "Nothing planted. Get some clones in a planter." : $"{mine.Count} plant{(mine.Count == 1 ? "" : "s")} in the ground, {ripe} ripe{(ripe > 0 ? ". Go harvest!" : ".")}" });
+            if (held.Count > 0 && oz != null)
+                msgs.Add(new[] { "Customer", held[0].Grams >= 28 ? $"Heard you've got {held[0].Strain.Name}. I'll take an oz for {DealPrice(oz, held[0].Strain)}." : $"Only {held[0].Grams} g of {held[0].Strain.Name}? Bring me a full oz, mate." });
+            else msgs.Add(new[] { "Customer", "Got anything? I'll pay 10 a gram, no questions." });
+            msgs.Add(new[] { "The Plug", $"Sell all's {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off. Patience pays: bags get the best price." });
+            if (config.HomeGrownSellDiscount > 0f) msgs.Add(new[] { "Customer", $"Home Grown? That's {Mathf.RoundToInt(config.HomeGrownSellDiscount * 100)}% less from an oz up. Bags are full price though." });
+            msgs.Add(new[] { "The Plug", $"After each sale I'm busy {Mathf.RoundToInt(config.SellCooldown)} s. Don't spam me." });
+            for (var i = 0; i < msgs.Count && i < 7; i++)
+            {
+                var y = 52f + i * 54f;
+                var plug = msgs[i][0] == "The Plug";
+                AImg(c, page, "stock_row.png", 'S', 0, y, 0, 48);
+                AImg(c, page, msgs[i][0] == "Your grow" ? "icon_grow.png" : "app_snitch.png", 'L', 14, y + 10, 28, 28);
+                ATxt(c, page, msgs[i][0].ToUpper(), 10, FontBold, TextAnchor.UpperLeft, plug ? ColNeon : ColMuted, 'L', 54, y + 7, 300, 16);
+                ATxt(c, page, msgs[i][1], 14, FontBold, TextAnchor.UpperLeft, ColText, 'S', 54, y + 22, 16, 22);
+            }
+        }
+
         // Desktop icon: one click selects it (outline), a second click within 0.8 s opens the app.
         private readonly Dictionary<ulong, float> iconClick = new Dictionary<ulong, float>();
+        private readonly Dictionary<ulong, string> iconClickId = new Dictionary<ulong, string>();
         private const string PcSelUi = "CropCircles.Laptop.Sel";
 
         [ConsoleCommand("cropcircles.pc.icon")]
@@ -2301,23 +2474,30 @@ namespace Oxide.Plugins
             if (player == null || !LaptopOpen(player)) return;
             float last;
             var now = Time.realtimeSinceStartup;
+            var id = arg.GetString(0, "dealer");
+            var idx = Array.IndexOf(PcApps, id);
+            if (idx < 0) return;
             for (var i = 0; i < 4; i++) CuiHelper.DestroyUi(player, PcSelUi + i);
-            if (iconClick.TryGetValue(player.userID, out last) && now - last <= 0.8f)
+            string lastId;
+            if (iconClick.TryGetValue(player.userID, out last) && now - last <= 0.8f && iconClickId.TryGetValue(player.userID, out lastId) && lastId == id)
             {
                 iconClick.Remove(player.userID);
                 PcApp st;
                 pcApp.TryGetValue(player.userID, out st);
-                if (st == PcApp.Closed || st == PcApp.Minimised) pcApp[player.userID] = PcApp.Open;
+                if (CurrentApp(player) != id) { pcAppId[player.userID] = id; pcWasMax[player.userID] = st == PcApp.Maximised; st = PcApp.Closed; }
+                if (st == PcApp.Closed || st == PcApp.Minimised) { bool wm; pcApp[player.userID] = pcWasMax.TryGetValue(player.userID, out wm) && wm ? PcApp.Maximised : PcApp.Open; }
                 CuiHelper.DestroyUi(player, PcStartUi);
                 startShown.Remove(player.userID);
                 DrawPcApp(player);
                 return;
             }
             iconClick[player.userID] = now;
+            iconClickId[player.userID] = id;
             // the outline is four thin lines straight on the icon area (a panel over the icon would swallow the second click)
             var c = new CuiElementContainer();
             var col = "0.47 0.43 0.55 1";
-            var lines = new[] { new[] { "0 157", "80 158" }, new[] { "0 92", "80 93" }, new[] { "0 92", "1 158" }, new[] { "79 92", "80 158" } };
+            var top = 5 * 78f - idx * 78f; var bot = top - 66f;   // the clicked icon's box, from the bottom of the icon column
+            var lines = new[] { new[] { $"0 {F(top - 1)}", $"80 {F(top)}" }, new[] { $"0 {F(bot)}", $"80 {F(bot + 1)}" }, new[] { $"0 {F(bot)}", $"1 {F(top)}" }, new[] { $"79 {F(bot)}", $"80 {F(top)}" } };
             for (var i = 0; i < 4; i++)
                 c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = lines[i][0], OffsetMax = lines[i][1] } }, LaptopUi + ".Icons", PcSelUi + i);
             CuiHelper.AddUi(player, c);
@@ -2436,7 +2616,9 @@ namespace Oxide.Plugins
             if (player == null || !laptopDesk.Remove(player.userID)) return;
             pcApp.Remove(player.userID);
             pcWasMax.Remove(player.userID);
+            pcAppId.Remove(player.userID);
             iconClick.Remove(player.userID);
+            iconClickId.Remove(player.userID);
             startShown.Remove(player.userID);
             CuiHelper.DestroyUi(player, LaptopUi);
         }
