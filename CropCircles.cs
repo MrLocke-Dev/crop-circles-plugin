@@ -767,7 +767,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2420,7 +2420,7 @@ namespace Oxide.Plugins
         // The Dealer.net website (inside Toke Browser): the strains you carry and the sell bar.
         private void DrawDealerSite(CuiElementContainer c, BasePlayer player)
         {
-            ATxt(c, page, "Silk Road", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
+            MarketHead(c, "site_silkroad.png", "Silk Road", "anonymous marketplace");
             ATxt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
             AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
             ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
@@ -2506,47 +2506,53 @@ namespace Oxide.Plugins
         private const string GunListUi = "CropCircles.Laptop.Guns";
         private readonly Dictionary<ulong, string> gunNote = new Dictionary<ulong, string>();
         private readonly Dictionary<ulong, float> gunLast = new Dictionary<ulong, float>();
+        private readonly Dictionary<ulong, string> gunCat = new Dictionary<ulong, string>();
+        private List<GunOffer> GunList() => (config.GunOffers ?? new List<GunOffer>()).Where(o => o != null && !string.IsNullOrEmpty(o.Item)).ToList();
         private void DrawGunSite(CuiElementContainer c, BasePlayer player)
         {
-            ATxt(c, page, "Armory", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
+            MarketHead(c, "site_armory.png", "Armory", "weapons marketplace");
             ATxt(c, page, "Pay in scrap. It goes straight to your inventory.", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
             AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
             ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
             ATxt(c, page, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, 92, 32);
-            var offers = (config.GunOffers ?? new List<GunOffer>()).Where(o => o != null && !string.IsNullOrEmpty(o.Item)).ToList();
-            c.Add(new CuiElement
+            var offers = GunList();
+            string cat; if (!gunCat.TryGetValue(player.userID, out cat)) cat = "";
+            var kinds = offers.Select(o => o.Kind ?? "").Where(k => k.Length > 0).Distinct().ToList();
+            if (cat != "" && !kinds.Contains(cat)) cat = "";
+            // "Shop by category": All and each type, with how many; click to filter
+            var area = CuiHelper.GetGuid();
+            c.Add(new CuiElement { Parent = page, Name = area, Components = { new CuiImageComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 60", OffsetMax = "0 -50" } } });
+            var was = page; page = area;
+            MarketSide(c, "Shop by category");
+            var cats = new List<string> { "" }; cats.AddRange(kinds);
+            for (var i = 0; i < cats.Count && i < 11; i++)
             {
-                Parent = page, Name = GunListUi,
-                Components =
-                {
-                    new CuiImageComponent { Color = "0 0 0 0" },
-                    new CuiScrollViewComponent
-                    {
-                        Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
-                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-(26 + Mathf.Max(1, offers.Count) * 43f))}", OffsetMax = "0 0" },
-                        VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
-                    },
-                    new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 60", OffsetMax = "0 -50" }
-                }
-            });
-            var P = GunListUi;
-            ATxt(c, P, "ITEM", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', 56, 0, 200, 20);
-            ATxt(c, P, "TYPE", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 374, 0, 110, 20);
-            ATxt(c, P, "PRICE", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 194, 0, 160, 20);
-            if (offers.Count == 0) ATxt(c, P, "Nothing for sale right now.", 14, FontRegular, TextAnchor.MiddleCenter, ColMuted, 'S', 0, 26, 0, 38);
-            for (var i = 0; i < offers.Count; i++)
-            {
-                var o = offers[i]; var y = 26f + i * 43f;
-                AImg(c, P, "stock_row.png", 'S', 0, y, 0, 38);
-                var def = ItemManager.FindItemDefinition(o.Item);
-                if (def != null) c.Add(new CuiElement { Parent = P, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, RectA('L', 14, y + 3, 32, 32) } });
-                ATxt(c, P, o.Name ?? o.Item, 15, FontBold, TextAnchor.MiddleLeft, ColText, 'L', 56, y, 260, 38);
-                ATxt(c, P, o.Kind ?? "", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 374, y, 110, 38);
-                ATxt(c, P, $"{o.Price} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 194, y, 160, 38);
-                AImg(c, P, "buy.png", 'R', 16, y + 5, 112, 28);
-                ATxt(c, P, "BUY", 13, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'R', 16, y + 5, 112, 28);
-                c.Add(new CuiElement { Parent = P, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.guns buy " + i, Color = "0 0 0 0" }, RectA('R', 16, y + 5, 112, 28) } });
+                var y = 32f + i * 22f; var on = cats[i] == cat;
+                var n = cats[i] == "" ? offers.Count : offers.Count(o => o.Kind == cats[i]);
+                if (on) APanel(c, page, TGreen, 'L', 8, y + 4, 3, 12);
+                TT(c, cats[i] == "" ? "All" : cats[i], 12, on, TextAnchor.MiddleLeft, on ? TGreen : TText, 'L', 18, y, 100, 20);
+                TT(c, n.ToString(), 12, false, TextAnchor.MiddleRight, TMuted, 'L', 100, y, 58, 20);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.guns cat " + i, Color = "0 0 0 0" }, RectA('L', 6, y, 158, 22) } });
             }
+            // the listings
+            var shown = Enumerable.Range(0, offers.Count).Where(i => cat == "" || offers[i].Kind == cat).ToList();
+            page = MarketGrid(c, Mathf.Max(1, shown.Count));
+            if (shown.Count == 0) TT(c, "Nothing for sale right now.", 14, false, TextAnchor.MiddleCenter, TMuted, 'L', 0, 0, 594, 112);
+            for (var k = 0; k < shown.Count; k++)
+            {
+                var o = offers[shown[k]]; var x = (k % 3) * 205f; var y = (k / 3) * 120f;
+                AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
+                var def = ItemManager.FindItemDefinition(o.Item);
+                if (def != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, RectA('L', x + 12, y + 10, 40, 40) } });
+                TT(c, o.Name ?? o.Item, 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
+                TT(c, o.Kind ?? "", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
+                APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
+                TT(c, $"{o.Price} {CurrencyName()}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', x + 12, y + 74, 90, 28);
+                AImg(c, page, "buy.png", 'L', x + 110, y + 74, 72, 28);
+                TT(c, "BUY", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', x + 110, y + 74, 72, 28);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.guns buy " + shown[k], Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
+            }
+            page = was;
             // bottom bar: what happened
             c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("sell_bar.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 54" } } });
             c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("site_armory.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 6", OffsetMax = "54 48" } } });
@@ -2561,8 +2567,16 @@ namespace Oxide.Plugins
         {
             var player = arg.Player();
             if (player == null || !config.GunsEnabled || !AppOpen(player, "dealer") || TokeOf(player).Page != "guns") return;
+            var offers = GunList();
+            if (arg.GetString(0) == "cat")   // pick a category (0 = All)
+            {
+                var kinds = offers.Select(o => o.Kind ?? "").Where(k => k.Length > 0).Distinct().ToList();
+                var ci = arg.GetInt(1, 0);
+                gunCat[player.userID] = ci <= 0 || ci > kinds.Count ? "" : kinds[ci - 1];
+                DrawPcWindow(player, "dealer");
+                return;
+            }
             if (arg.GetString(0) != "buy") return;
-            var offers = (config.GunOffers ?? new List<GunOffer>()).Where(o => o != null && !string.IsNullOrEmpty(o.Item)).ToList();
             var i = arg.GetInt(1, -1);
             if (i < 0 || i >= offers.Count) return;
             float last;
@@ -3703,53 +3717,86 @@ namespace Oxide.Plugins
         }
         private readonly HashSet<ulong> startShown = new HashSet<ulong>();
 
-        // Your buds by strain: grams, what they'd pay sold 1 g at a time, and in the biggest deals that fit.
+        // Silk Road's market: "Shop by category" on the left (the strains you carry), and a listing card for each
+        // strain (grams on you, sold 1 g at a time, sold in the biggest deals); the cards scroll. Selling is the bar below.
         private void DrawLaptopStock(CuiElementContainer c, BasePlayer player)
         {
             var held = BudItems(player).GroupBy(it => BudStrain(it).Key)
                 .Select(g => new { Strain = BudStrain(g.First()), Grams = g.Sum(it => it.amount) })
                 .OrderByDescending(r => r.Grams).ToList();
-            // the list scrolls between the page's header and the sell bar
+            c.Add(new CuiElement { Parent = LaptopContentUi, Name = LaptopStockUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 60", OffsetMax = "0 -50" } } });
+            var P = LaptopStockUi;
+            var was = page; page = P;
+            MarketSide(c, "Shop by category");
+            TT(c, "Cannabis", 12, true, TextAnchor.MiddleLeft, TGreen, 'L', 12, 32, 100, 20);
+            TT(c, $"{held.Sum(r => r.Grams)} g", 12, false, TextAnchor.MiddleRight, TMuted, 'L', 100, 32, 58, 20);
+            if (held.Count == 0) TT(c, "Nothing on you yet.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 20, 56, 140, 20);
+            for (var i = 0; i < held.Count && i < 10; i++)
+            {
+                var y = 56f + i * 22f;
+                TT(c, held[i].Strain.Name, 12, false, TextAnchor.MiddleLeft, TText, 'L', 20, y, 100, 20);
+                TT(c, $"{held[i].Grams} g", 12, false, TextAnchor.MiddleRight, TMuted, 'L', 100, y, 58, 20);
+            }
+            // the listings
+            var grid = MarketGrid(c, Mathf.Max(1, held.Count));
+            page = grid;
+            if (held.Count == 0)
+            {
+                AImg(c, page, "sr_card.png", 'L', 0, 0, 194, 112);
+                TT(c, "No buds on you. Harvest a hemp plant, then come back.", 13, false, TextAnchor.MiddleCenter, TMuted, 'L', 12, 0, 170, 112);
+            }
+            var bag = config.BudDeals.Where(d => d != null && d.Grams >= 1f).OrderBy(d => d.Grams).FirstOrDefault();
+            for (var i = 0; i < held.Count; i++)
+            {
+                var r = held[i]; var x = (i % 3) * 205f; var y = (i / 3) * 120f;
+                AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
+                var icon = string.IsNullOrEmpty(r.Strain.BudIcon) ? (r.Strain.Key == "home" ? config.HomeGrownBudIcon : null) : r.Strain.BudIcon;
+                if (!string.IsNullOrEmpty(icon)) AImg(c, page, icon, 'L', x + 12, y + 10, 40, 40);
+                TT(c, r.Strain.Name, 14, true, TextAnchor.MiddleLeft, TText, 'L', x + 60, y + 10, 126, 20);
+                TT(c, $"{r.Grams} g on you", 12, true, TextAnchor.MiddleLeft, TGreen, 'L', x + 60, y + 30, 126, 18);
+                APanel(c, page, TLine, 'L', x + 12, y + 58, 170, 1);
+                var bags = bag == null ? 0 : Mathf.FloorToInt(r.Grams / bag.Grams) * DealPrice(bag, r.Strain);
+                TT(c, "Sold 1 g at a time", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 12, y + 64, 110, 18);
+                TT(c, $"{bags} {CurrencyName()}", 12, true, TextAnchor.MiddleRight, TText, 'L', x + 110, y + 64, 72, 18);
+                TT(c, "In the biggest deals", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 12, y + 84, 110, 18);
+                TT(c, $"{DealValue(r.Grams, r.Strain)} {CurrencyName()}", 12, true, TextAnchor.MiddleRight, TText, 'L', x + 110, y + 84, 72, 18);
+            }
+            page = was;
+        }
+
+        // The market sites' shared parts: the "Shop by category" box on the left, and the scrolling grid of
+        // listing cards (3 across, 194x112, 120 apart) on the right. Both go on the current page.
+        private void MarketSide(CuiElementContainer c, string title)
+        {
+            AImg(c, page, "sr_side.png", 'L', 0, 0, 170, 285);
+            TT(c, title, 13, true, TextAnchor.MiddleLeft, TText, 'L', 12, 6, 150, 22);
+        }
+        private string MarketGrid(CuiElementContainer c, int cards)
+        {
+            var grid = CuiHelper.GetGuid();
             c.Add(new CuiElement
             {
-                Parent = LaptopContentUi, Name = LaptopStockUi,
+                Parent = page, Name = grid,
                 Components =
                 {
                     new CuiImageComponent { Color = "0 0 0 0" },
                     new CuiScrollViewComponent
                     {
                         Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
-                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-(26 + Mathf.Max(1, held.Count) * 43f))}", OffsetMax = "0 0" },
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(285f, ((cards + 2) / 3) * 120f))}", OffsetMax = "0 0" },
                         VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
                     },
-                    new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 60", OffsetMax = "0 -50" }
+                    RectA('L', 180, 0, 604, 285)
                 }
             });
-            var P = LaptopStockUi;
-            ATxt(c, P, "STRAIN", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', 56, 0, 200, 20);
-            ATxt(c, P, "ON YOU", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 374, 0, 110, 20);
-            ATxt(c, P, "SOLD 1 G AT A TIME", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 194, 0, 160, 20);
-            ATxt(c, P, "IN THE BIGGEST DEALS", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 16, 0, 168, 20);
-            if (held.Count == 0)
-            {
-                AImg(c, P, "stock_row.png", 'S', 0, 26, 0, 38);
-                ATxt(c, P, "No buds on you. Harvest a hemp plant, then come back.", 14, FontRegular, TextAnchor.MiddleCenter, ColMuted, 'S', 0, 26, 0, 38);
-                return;
-            }
-            var bag = config.BudDeals.Where(d => d != null && d.Grams >= 1f).OrderBy(d => d.Grams).FirstOrDefault();
-            for (var i = 0; i < held.Count; i++)
-            {
-                var r = held[i];
-                var y = 26f + i * 43f;
-                AImg(c, P, "stock_row.png", 'S', 0, y, 0, 38);
-                var icon = string.IsNullOrEmpty(r.Strain.BudIcon) ? (r.Strain.Key == "home" ? config.HomeGrownBudIcon : null) : r.Strain.BudIcon;
-                if (!string.IsNullOrEmpty(icon)) AImg(c, P, icon, 'L', 14, y + 3, 32, 32);
-                ATxt(c, P, r.Strain.Name, 15, FontBold, TextAnchor.MiddleLeft, ColText, 'L', 56, y, 240, 38);
-                ATxt(c, P, $"<color=#9BE33A>{r.Grams} g</color>", 15, FontBold, TextAnchor.MiddleRight, ColText, 'R', 374, y, 110, 38);
-                var bags = bag == null ? 0 : Mathf.FloorToInt(r.Grams / bag.Grams) * DealPrice(bag, r.Strain);
-                ATxt(c, P, $"{bags} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColText, 'R', 194, y, 160, 38);
-                ATxt(c, P, $"{DealValue(r.Grams, r.Strain)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColText, 'R', 16, y, 168, 38);
-            }
+            return grid;
+        }
+        // A market site's header: logo, name, a small tagline, and your balance on the right.
+        private void MarketHead(CuiElementContainer c, string logo, string name, string tagline)
+        {
+            AImg(c, page, logo, 'L', 0, 2, 36, 36);
+            ATxt(c, page, name, 24, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 42, -2, 300, 32);
+            TT(c, tagline, 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 44, 28, 300, 14);
         }
 
         // Placement measured from the top of the parent. side 'L': x from the left; 'R': x is the gap to the right
