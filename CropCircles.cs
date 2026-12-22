@@ -166,7 +166,7 @@ namespace Oxide.Plugins
             [JsonProperty("Shop currency (Scrap, Economics, ServerRewards)")] public string Currency = "Scrap";
             [JsonProperty("Scrap item shortname")] public string ScrapItem = "scrap";
             [JsonProperty("Clones per purchase")] public int PackSize = 100;
-            [JsonProperty("Clone pack price = the strain's grams per plant x this (0 = use each strain's Price)")] public float PackPricePerGram = 10f;
+            [JsonProperty("Clone price: scrap per clone for the highest-yielding strain; others cost less by yield (0 = use each strain's Price)")] public float ClonePriceTop = 25f;
             [JsonProperty("Purchase cooldown (seconds)")] public float BuyCooldown = 1f;
 
             [JsonProperty("Coloured buds enabled")] public bool BudsEnabled = true;
@@ -262,7 +262,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 20 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 21 };
 
         protected override void LoadConfig()
         {
@@ -419,6 +419,11 @@ namespace Oxide.Plugins
                     if (config.HomeGrownBudYield == 224) config.HomeGrownBudYield = 56;
                     config.ConfigVersion = 20;
                     Puts("Config updated to version 20: real indoor yields per plant (Blue Dream 150 g, Home Grown 56 g).");
+                }
+                if (config.ConfigVersion < 21)
+                {
+                    config.ConfigVersion = 21;
+                    Puts("Config updated to version 21: clones cost 25 scrap each for Blue Dream, the rest less by yield.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -1088,7 +1093,15 @@ namespace Oxide.Plugins
         }
 
         // A pack costs 10 scrap per gram the strain yields per plant (OG Kush 115 g -> 1150), unless set to 0.
-        private int PackPrice(Strain strain) => config.PackPricePerGram > 0f ? Mathf.RoundToInt(BudYield(strain) * config.PackPricePerGram) : strain.Price;
+        // Price per clone follows the strain's yield: the best-yielding strain costs ClonePriceTop a clone, the rest pay the
+        // same per gram of yield, rounded to whole scrap a clone. A pack is that x the pack size.
+        private int PackPrice(Strain strain)
+        {
+            if (config.ClonePriceTop <= 0f) return strain.Price;
+            var top = config.Strains.Where(st => st != null).Select(st => BudYield(st)).DefaultIfEmpty(1).Max();
+            var perClone = Mathf.RoundToInt(config.ClonePriceTop * BudYield(strain) / Mathf.Max(1, top));
+            return perClone * Math.Max(1, config.PackSize);
+        }
 
         private int FreeSlots(BasePlayer player) =>
             (player.inventory.containerMain.capacity - player.inventory.containerMain.itemList.Count) +
