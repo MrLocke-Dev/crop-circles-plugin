@@ -2392,7 +2392,7 @@ namespace Oxide.Plugins
                 TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
                 AImg(c, page, "addr_bar.png", 'L', 118, 5, 570, 30);
                 AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : "app_toke.png", 'L', 132, 12, 16, 16);
-                TT(c, tv.Page == "dealer" ? "dealer.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
+                TT(c, tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
                 TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
                 if (tv.Page == "dealer")
                 {
@@ -2420,7 +2420,7 @@ namespace Oxide.Plugins
         // The Dealer.net website (inside Toke Browser): the strains you carry and the sell bar.
         private void DrawDealerSite(CuiElementContainer c, BasePlayer player)
         {
-            ATxt(c, page, "Dealer PC", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
+            ATxt(c, page, "Silk Road", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
             ATxt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
             AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
             ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
@@ -2468,7 +2468,7 @@ namespace Oxide.Plugins
             TT(c, "Favourites", 13, true, TextAnchor.MiddleLeft, TText, 'C', 0, 226, 420, 20);
             AImg(c, page, "fav_box.png", 'C', -150, 252, 120, 84);
             AImg(c, page, DealerFavicon(), 'C', -150, 264, 32, 32);
-            TT(c, "dealer.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', -150, 304, 120, 18);
+            TT(c, "silkroad.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', -150, 304, 120, 18);
             TokeBtn(c, "go dealer", 'C', -150, 252, 120, 84);
             if (!config.GunsEnabled) return;
             AImg(c, page, "fav_box.png", 'C', -18, 252, 120, 84);
@@ -2484,10 +2484,10 @@ namespace Oxide.Plugins
             TT(c, $"Results for \"{v.Query}\"", 16, true, TextAnchor.MiddleLeft, TText, 'L', 24, 14, 600, 24);
             TT(c, "DuckDuckDank", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 38, 300, 16);
             var q = v.Query.ToLowerInvariant();
-            var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "dealer.onion", "dealer.onion: sell your buds", "Sell one deal at a time for the best price, or everything at once." } };
+            var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion", "Silk Road: sell your buds", "Sell one deal at a time for the best price, or everything at once." } };
             if (config.GunsEnabled)
             {
-                var guns = new[] { "guns", "site_armory.png", "armory.onion", "armory.onion: guns and ammo", "Pay in scrap. It goes straight to your inventory." };
+                var guns = new[] { "guns", "site_armory.png", "armory.onion", "Armory: guns and ammo", "Pay in scrap. It goes straight to your inventory." };
                 if (GunWords.Any(w => q.Contains(w))) sites.Insert(0, guns); else sites.Add(guns);
             }
             for (var i = 0; i < sites.Count; i++)
@@ -2897,7 +2897,7 @@ namespace Oxide.Plugins
             new TubeVideo { Cover = "tube_3.png", Title = "Light and heat hacks", Len = "11:03", Topic = "Light", ViewsK = 548, Ago = "3 days ago", LikesK = 21, Desc = "Plants want plenty of light and a warm spot. Grow indoors under ceiling lights and keep a heater close in the snow." },
             new TubeVideo { Cover = "tube_4.png", Title = "Genes explained: G Y H W X", Len = "14:27", Topic = "Genes", ViewsK = 685, Ago = "4 days ago", LikesK = 25, Desc = "G grows faster, Y yields more and H handles the cold. W drinks more water and X does nothing, so breed them out." },
             new TubeVideo { Cover = "tube_5.png", Title = "Why {top} clones are worth it", Len = "9:58", Topic = "Clones", ViewsK = 822, Ago = "5 days ago", LikesK = 33, Desc = "Skip the seed lottery. Buy clones at the clone shop and plant the strain you want straight away." },
-            new TubeVideo { Cover = "tube_6.png", Title = "How to sell like a pro (Dealer PC)", Len = "7:31", Topic = "Selling", ViewsK = 959, Ago = "6 days ago", LikesK = 40, Desc = "Sit at a dealer PC and open dealer.onion in Toke Browser. Sell one deal at a time for the best price, or all at once for less." },
+            new TubeVideo { Cover = "tube_6.png", Title = "How to sell like a pro (Dealer PC)", Len = "7:31", Topic = "Selling", ViewsK = 959, Ago = "6 days ago", LikesK = 40, Desc = "Sit at a dealer PC and open silkroad.onion in Toke Browser. Sell one deal at a time for the best price, or all at once for less." },
             new TubeVideo { Cover = "tube_7.png", Title = "Large vs small planters: which wins?", Len = "10:12", Topic = "Planters", ViewsK = 196, Ago = "1 week ago", LikesK = 9, Desc = "A large planter grows 9 plants in one box and a small one grows 3. Go large if you have the space." },
             new TubeVideo { Cover = "tube_8.png", Title = "Sprinklers vs water jugs", Len = "5:48", Topic = "Watering", ViewsK = 233, Ago = "2 weeks ago", LikesK = 11, Desc = "A sprinkler fed by a water pump keeps a whole room watered. Jugs work too, but you have to keep coming back." },
             new TubeVideo { Cover = "tube_9.png", Title = "One ceiling light, nine plants", Len = "12:40", Topic = "Light", ViewsK = 307, Ago = "3 weeks ago", LikesK = 14, Desc = "Hang a ceiling light over a large planter and all 9 plants get light, day or night." },
