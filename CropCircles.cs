@@ -2187,7 +2187,11 @@ namespace Oxide.Plugins
             });
             var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
 
-            // (the wallpaper, a big glowing leaf in crop-circle rings, is part of pc_screen.png)
+            // the desktop background: the server logo big in the middle, with the name under it
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-200 -150", OffsetMax = "200 170" } }, LaptopUi, LaptopUi + ".Wallpaper");
+            Img(c, LaptopUi + ".Wallpaper", "logo.png", 90, 0, 220, 220, 320);
+            Txt(c, LaptopUi + ".Wallpaper", "Crop Circles", 40, FontMarker, TextAnchor.MiddleCenter, ColNeon, 0, 232, 400, 60, 320);
+
             // desktop icons, top left
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass0} {GlassTop}", AnchorMax = $"{Glass0} {GlassTop}", OffsetMin = "14 -172", OffsetMax = "94 -14" } }, LaptopUi, LaptopUi + ".Icons");
             Img(c, LaptopUi + ".Icons", budIcon, 20, 4, 40, 40, 158);
