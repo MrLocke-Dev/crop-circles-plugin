@@ -1,4 +1,4 @@
-# Gun Runner's site icon (a pistol, side on), used as its favicon and favourite tile, and on the canvas in place of
+# Armory's site icon (a pistol, side on), used as its favicon and favourite tile, and on the canvas in place of
 # Rust's own item icons (the game shows the real ones).
 import cairocffi as cairo, os
 D = os.path.join(os.path.dirname(__file__), '..', 'images')
