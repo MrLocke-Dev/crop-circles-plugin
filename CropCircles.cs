@@ -2458,7 +2458,7 @@ namespace Oxide.Plugins
             ATxt(c, page, $"{bal} {CurrencyName()}", 20, FontBold, TextAnchor.UpperRight, ink, 'R', 0, 232, 300, 26);
             // buy and sell
             var buys = new[] { "10", "100", "1000", "max" };
-            var amounts = new[] { "1", "10", "100", "max" };   // sell
+            var amounts = new[] { "10", "100", "1000", "max" };   // sell
             ATxt(c, page, $"BUY  <color=#A99FB8>{CoinBuyPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 272, 300, 14);
             ATxt(c, page, $"SELL  <color=#A99FB8>{CoinSellPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 330, 300, 14);
             for (var i = 0; i < 4; i++)
