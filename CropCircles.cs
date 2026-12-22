@@ -2487,19 +2487,23 @@ namespace Oxide.Plugins
             TT(c, $"ScrapCoin is paid for in {cur}. Its price moves every {Mathf.RoundToInt(config.CoinTickMinutes)} min and spikes for an hour once a day. {Mathf.RoundToInt(config.CoinFee * 100)}% fee on every trade. A new wipe starts it again.",
                 12, false, TextAnchor.UpperLeft, grey, 'L', 0, 378, 460, 58);
 
+            // your balance, top right (like Dealer.net)
+            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
+            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
+            ATxt(c, page, $"{GetBalance(player)} {cur}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, 92, 32);
             // the Buy / Sell card
             const float bx = 484f;
-            APanel(c, page, line, 'L', bx, 0, 300, 436);
-            APanel(c, page, card, 'L', bx + 1, 1, 298, 434);
+            APanel(c, page, line, 'L', bx, 44, 300, 392);
+            APanel(c, page, card, 'L', bx + 1, 45, 298, 390);
             var modes = new[] { new[] { "buy", "Buy SC" }, new[] { "sell", "Sell SC" } };
             for (var k = 0; k < 2; k++)
             {
                 var on = v.Sell == (k == 1); var x = bx + 20 + k * 100;
-                TT(c, modes[k][1], 15, true, TextAnchor.MiddleLeft, on ? ink : grey, 'L', x, 10, 96, 32);
-                if (on) APanel(c, page, TGreen, 'L', x, 42, TextWidth(modes[k][1], 15, true), 2);
-                CBtn(c, "mode " + modes[k][0], 'L', x, 8, 92, 38);
+                TT(c, modes[k][1], 15, true, TextAnchor.MiddleLeft, on ? ink : grey, 'L', x, 54, 96, 32);
+                if (on) APanel(c, page, TGreen, 'L', x, 86, TextWidth(modes[k][1], 15, true), 2);
+                CBtn(c, "mode " + modes[k][0], 'L', x, 52, 92, 38);
             }
-            APanel(c, page, line, 'L', bx + 1, 48, 298, 1);
+            APanel(c, page, line, 'L', bx + 1, 92, 298, 1);
             var mine = CoinsOf(player); var bal = GetBalance(player);
             var each = v.Sell ? CoinSellPrice : CoinBuyPrice;
             long can = v.Sell ? mine : (each > 0 ? bal / each : 0);
@@ -2515,31 +2519,31 @@ namespace Oxide.Plugins
                 APanel(c, page, "#14111A", 'L', bx + 151, y + 1, 128, 28);
                 TT(c, text, 13, true, TextAnchor.MiddleRight, ink, 'L', bx + 156, y, 116, 30);
             };
-            TT(c, v.Sell ? "Get paid in" : "Pay with", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 60, 130, 30);
-            box(cur.Substring(0, 1).ToUpper() + cur.Substring(1), 60);
-            TT(c, "Amount", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 98, 130, 30);
-            box(v.Amount == "max" ? $"Max ({can}) SC" : $"{n} SC", 98);
+            TT(c, v.Sell ? "Get paid in" : "Pay with", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 104, 130, 30);
+            box(cur.Substring(0, 1).ToUpper() + cur.Substring(1), 104);
+            TT(c, "Amount", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 142, 130, 30);
+            box(v.Amount == "max" ? $"Max ({can}) SC" : $"{n} SC", 142);
             var amts = new[] { "10", "100", "1000", "max" };
             for (var k = 0; k < 4; k++)
             {
                 var x = bx + 20 + k * 67f; var on = v.Amount == amts[k];
-                TPill(c, on ? ink : TChip, 'L', x, 138, 59, 26);
-                TT(c, amts[k] == "max" ? "Max" : amts[k], 12, true, TextAnchor.MiddleCenter, on ? TDark : ink, 'L', x, 138, 59, 26);
-                CBtn(c, "amount " + amts[k], 'L', x, 138, 59, 26);
+                TPill(c, on ? ink : TChip, 'L', x, 182, 59, 26);
+                TT(c, amts[k] == "max" ? "Max" : amts[k], 12, true, TextAnchor.MiddleCenter, on ? TDark : ink, 'L', x, 182, 59, 26);
+                CBtn(c, "amount " + amts[k], 'L', x, 182, 59, 26);
             }
-            row("Estimated price", $"{each} {cur}", 174);
-            APanel(c, page, line, 'L', bx + 20, 208, 260, 1);
-            row(v.Sell ? "You get" : "Estimated cost", $"{n * each} {cur}", 214);
-            TT(c, "You own", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 246, 130, 22);
-            TT(c, $"{mine} SC", 12, true, TextAnchor.MiddleRight, grey, 'L', bx + 140, 246, 140, 22);
-            TT(c, "Cash", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 266, 130, 22);
-            TT(c, $"{bal} {cur}", 12, true, TextAnchor.MiddleRight, grey, 'L', bx + 140, 266, 140, 22);
+            row("Estimated price", $"{each} {cur}", 218);
+            APanel(c, page, line, 'L', bx + 20, 252, 260, 1);
+            row(v.Sell ? "You get" : "Estimated cost", $"{n * each} {cur}", 258);
+            TT(c, "You own", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 290, 130, 22);
+            TT(c, $"{mine} SC", 12, true, TextAnchor.MiddleRight, grey, 'L', bx + 140, 290, 140, 22);
+            TT(c, "Cash", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 310, 130, 22);
+            TT(c, $"{bal} {cur}", 12, true, TextAnchor.MiddleRight, grey, 'L', bx + 140, 310, 140, 22);
             var ok = n > 0 && n <= can;
-            TPill(c, ok ? TGreen : TChip, 'L', bx + 20, 300, 260, 38);
-            TT(c, v.Sell ? "Sell" : "Buy", 15, true, TextAnchor.MiddleCenter, ok ? "#12200A" : grey, 'L', bx + 20, 300, 260, 38);
-            CBtn(c, "go", 'L', bx + 20, 300, 260, 38);
+            TPill(c, ok ? TGreen : TChip, 'L', bx + 20, 344, 260, 38);
+            TT(c, v.Sell ? "Sell" : "Buy", 15, true, TextAnchor.MiddleCenter, ok ? "#12200A" : grey, 'L', bx + 20, 344, 260, 38);
+            CBtn(c, "go", 'L', bx + 20, 344, 260, 38);
             string note;
-            if (coinNote.TryGetValue(player.userID, out note)) ATxt(c, page, note, 13, FontRegular, TextAnchor.UpperCenter, Hex(ink), 'L', bx + 20, 352, 260, 60);
+            if (coinNote.TryGetValue(player.userID, out note)) ATxt(c, page, note, 13, FontRegular, TextAnchor.UpperCenter, Hex(ink), 'L', bx + 20, 394, 260, 40);
         }
 
         [ConsoleCommand("cropcircles.coin")]
