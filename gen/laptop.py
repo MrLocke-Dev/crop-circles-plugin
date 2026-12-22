@@ -13,14 +13,16 @@ k = S * SS
 im = Image.new('RGBA', (int(W * k), int(H * k)), (0, 0, 0, 0))
 d = ImageDraw.Draw(im)
 # base (keyboard deck seen edge-on) with a thumb notch
-rr(d, (0, 566, 1000, 600), 14, (70, 64, 80, 255), k)
-rr(d, (2, 568, 998, 598), 12, (44, 39, 51, 255), k)
+# (everything stays 4 units in from the edges: Rust repeats a picture's edge pixels, so an opaque bottom row
+#  showed up as a thin line along the top)
+rr(d, (4, 566, 996, 596), 14, (70, 64, 80, 255), k)
+rr(d, (6, 568, 994, 594), 12, (44, 39, 51, 255), k)
 rr(d, (420, 566, 580, 578), 6, (30, 26, 36, 255), k)
 # lid: outline then body
-rr(d, (40, 0, 960, 572), 26, (70, 64, 80, 255), k)
-rr(d, (42, 2, 958, 570), 24, (24, 21, 29, 255), k)
+rr(d, (40, 4, 960, 572), 26, (70, 64, 80, 255), k)
+rr(d, (42, 6, 958, 570), 24, (24, 21, 29, 255), k)
 # camera dot
-d.ellipse([v * k for v in (496, 6, 504, 14)], fill=(52, 47, 60, 255))
+d.ellipse([v * k for v in (496, 9, 504, 17)], fill=(52, 47, 60, 255))
 im = im.resize((int(W * S), int(H * S)), Image.LANCZOS)
 # screen: the welcome panel's own background, inside its green border
 fr = Image.open(os.path.join(D, 'frame.png')).convert('RGBA')

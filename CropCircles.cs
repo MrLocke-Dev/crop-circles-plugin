@@ -1069,7 +1069,7 @@ namespace Oxide.Plugins
             {
                 var away = LaptopOpen(player);
                 CloseLaptop(player);
-                player.ChatMessage(away ? "You walked away from the dealer laptop." : "Buds can only be sold at a <color=#9BE33A>dealer laptop</color>.");
+                player.ChatMessage(away ? "Sit at the dealer laptop to sell." : "Buds can only be sold at a <color=#9BE33A>dealer laptop</color>.");
                 return;
             }
             float last;
@@ -2137,21 +2137,28 @@ namespace Oxide.Plugins
             return permission.UserHasPermission(owner, PermAdmin) || ServerUsers.Is(ent.OwnerID, ServerUsers.UserGroup.Owner) || ServerUsers.Is(ent.OwnerID, ServerUsers.UserGroup.Moderator);
         }
 
-        // Pressing E on the desk would sit you at Rust's camera screen; open the dealer laptop instead.
-        private object CanMountEntity(BasePlayer player, BaseMountable entity)
+        // Sitting at the desk opens the dealer laptop; getting up closes it.
+        private void OnEntityMounted(BaseMountable entity, BasePlayer player)
         {
-            if (player == null || !IsLaptopDesk(entity)) return null;
-            OpenLaptop(player, entity);
-            return false;
+            if (player == null || entity == null) return;
+            if (!IsLaptopDesk(entity)) return;
+            NextTick(() => { if (player != null && player.IsConnected && player.GetMounted() == entity) OpenLaptop(player, entity); });
         }
 
-        // Selling needs the laptop open and the desk close by, so the console command can't be used from anywhere.
+        private void OnEntityDismounted(BaseMountable entity, BasePlayer player)
+        {
+            if (player == null) return;
+            BaseEntity desk;
+            if (laptopDesk.TryGetValue(player.userID, out desk) && desk == entity) CloseLaptop(player);
+        }
+
+        // Selling needs you sat at the desk, so the console command can't be used from anywhere.
         private bool AtLaptop(BasePlayer player)
         {
             BaseEntity desk;
             if (!laptopDesk.TryGetValue(player.userID, out desk)) return false;
             if (desk == null || desk.IsDestroyed) return desk == null && player.IsAdmin; // admin preview (/cclaptop) has no desk
-            return Vector3.Distance(player.transform.position, desk.transform.position) <= config.LaptopRange;
+            return player.GetMounted() == desk || Vector3.Distance(player.transform.position, desk.transform.position) <= config.LaptopRange;
         }
 
         private void OpenLaptop(BasePlayer player, BaseEntity desk)
@@ -2252,7 +2259,16 @@ namespace Oxide.Plugins
         }
 
         [ConsoleCommand("cropcircles.laptop.close")]
-        private void CmdLaptopClose(ConsoleSystem.Arg arg) => CloseLaptop(arg.Player());
+        private void CmdLaptopClose(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null) return;
+            BaseEntity desk;
+            laptopDesk.TryGetValue(player.userID, out desk);
+            CloseLaptop(player);
+            var seat = desk as BaseMountable;
+            if (seat != null && player.GetMounted() == seat) seat.DismountPlayer(player);
+        }
 
         // /cclaptop (admin): open the dealer laptop without a desk, to see it.
         [ChatCommand("cclaptop")]

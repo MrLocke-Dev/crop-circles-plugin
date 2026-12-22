@@ -180,7 +180,7 @@ Players can sell one deal at a time (BAG, OZ, 9-BAR, HALF BOX, BOX buttons) or *
 
 ## Dealer laptop
 
-Using a **Twitch Rivals desk** (a Computer Station skin) opens the dealer laptop instead of Rust's camera screen: your buds by strain, what they'd pay sold 1 g at a time and in the biggest deals, and the sell buttons with their countdown. By default buds can **only** be sold here, and the shop's sell bar just says to take your buds to a dealer laptop. Only desks placed by admins (or spawned by the server) count, unless `Dealer laptop: any player's desk works` is on. Selling also checks you're still within 4 m of the desk. Admins can open it anywhere with `/cclaptop`. Pictures: `images/laptop.png`, `images/stock_row.png` (made by `gen/laptop.py`).
+Sitting at a **Twitch Rivals desk** (a Computer Station skin) opens the dealer laptop, and getting up (or its close button, which also stands you up) closes it: your buds by strain, what they'd pay sold 1 g at a time and in the biggest deals, and the sell buttons with their countdown. By default buds can **only** be sold here, and the shop's sell bar just says to take your buds to a dealer laptop. Only desks placed by admins (or spawned by the server) count, unless `Dealer laptop: any player's desk works` is on. Selling also checks you're still sat at the desk. Admins can open it anywhere with `/cclaptop`. Pictures: `images/laptop.png`, `images/stock_row.png` (made by `gen/laptop.py`).
 
 Harvesting a plant also gives cloth: half the grams of buds (a 150 g Blue Dream harvest gives 75 cloth), set by `Buds: cloth per gram of buds harvested`.
 
