@@ -69,3 +69,21 @@ win.save(os.path.join(D, 'pc_window.png'))
 
 # ---- the window's minimise / maximise / close glyphs on their own, for the maximised window
 win.crop((int((WW - 46 * 3) * S), int(1 * S), int((WW - 1) * S), int((TB - 1) * S))).save(os.path.join(D, 'win_buttons.png'))
+
+# ---- the maximised window: fills the desktop (the glass above the taskbar), top corners round like the glass
+MW, MH = SX1 - SX0, (SY1 - TASKBAR) - SY0
+mx = Image.new('RGBA', (int(MW * k), int(MH * k)), (0, 0, 0, 0))
+md = ImageDraw.Draw(mx)
+r = int(22 * k)
+md.rounded_rectangle([0, 0, mx.width - 1, mx.height - 1 + r], radius=r, fill=(70, 64, 80, 255))
+md.rounded_rectangle([int(1 * k), int(1 * k), mx.width - 1 - int(1 * k), mx.height - 1 + r], radius=r - int(1 * k), fill=(24, 21, 29, 255))
+mx = mx.resize((int(MW * S), int(MH * S)), Image.LANCZOS)
+bw2, bh2 = int((MW - 2) * S), int((MH - TB - 1) * S)
+body2 = Image.new('RGB', (bw2, bh2))
+bd2 = ImageDraw.Draw(body2)
+for yy in range(bh2):
+    t = yy / bh2
+    bd2.line([0, yy, bw2, yy], fill=(int(30 - 12 * t), int(24 - 9 * t), int(40 - 16 * t)))
+mx.paste(body2, (int(1 * S), int(TB * S)))
+ImageDraw.Draw(mx).rectangle([int(1 * S), int(TB * S) - 1, int((MW - 1) * S), int(TB * S)], fill=(53, 48, 61, 255))
+mx.save(os.path.join(D, 'win_max.png'))
