@@ -68,7 +68,17 @@ wd.line([int((cx - 5) * S), int(21 * S), int((cx + 5) * S), int(11 * S)], fill=g
 win.save(os.path.join(D, 'pc_window.png'))
 
 # ---- the window's minimise / maximise / close glyphs on their own, for the maximised window
-win.crop((int((WW - 46 * 3) * S), int(1 * S), int((WW - 1) * S), int((TB - 1) * S))).save(os.path.join(D, 'win_buttons.png'))
+# glyphs only, on a clear background, so the maximised window's rounded corner shows through
+wb = Image.new('RGBA', (int(138 * S), int(30 * S)), (0, 0, 0, 0))
+bd3 = ImageDraw.Draw(wb)
+def gx(x): return int(x * S)
+cy = 15  # 16 in the window, less the 1 unit border this sits under
+cx = 23; bd3.line([gx(cx - 6), gx(cy), gx(cx + 6), gx(cy)], fill=g, width=lw)
+cx = 69; bd3.rectangle([gx(cx - 5), gx(cy - 5), gx(cx + 5), gx(cy + 5)], outline=g, width=lw)
+cx = 115
+bd3.line([gx(cx - 5), gx(cy - 5), gx(cx + 5), gx(cy + 5)], fill=g, width=lw)
+bd3.line([gx(cx - 5), gx(cy + 5), gx(cx + 5), gx(cy - 5)], fill=g, width=lw)
+wb.save(os.path.join(D, 'win_buttons.png'))
 
 # ---- the maximised window: fills the desktop (the glass above the taskbar), top corners round like the glass
 MW, MH = SX1 - SX0, (SY1 - TASKBAR) - SY0
