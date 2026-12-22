@@ -15,3 +15,9 @@ out = Image.new('RGBA', (600, bh))
 out.paste(b.crop((0, 0, cap, bh)), (0, 0)); out.paste(b.crop((bw - cap, 0, bw, bh)), (600 - cap, 0))
 out.paste(b.crop((cap, 0, bw - cap, bh)).resize((600 - 2 * cap, bh), Image.NEAREST), (cap, 0))
 out.save(os.path.join(D, 'balance_wide.png'))
+# Toke Browser's favourite tile (120x84) and address bar (570x30): the same rounded box, at 2x
+for name, (W, H, R) in {'fav_box.png': (240, 168, 20), 'addr_bar.png': (1140, 60, 30)}.items():
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
+    rr(0, 0, W, H, R); c.set_source_rgb(0x35 / 255, 0x30 / 255, 0x3D / 255); c.fill()
+    rr(2, 2, W - 4, H - 4, R - 2); c.set_source_rgb(0x20 / 255, 0x1B / 255, 0x29 / 255); c.fill()
+    s.write_to_png(os.path.join(D, name))
