@@ -767,7 +767,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_guns.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2391,7 +2391,7 @@ namespace Oxide.Plugins
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.app reload dealer", Color = "0 0 0 0" }, RectA('L', 58, 6, 28, 28) } });
                 TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
                 AImg(c, page, "addr_bar.png", 'L', 118, 5, 570, 30);
-                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_guns.png" : "app_toke.png", 'L', 132, 12, 16, 16);
+                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : "app_toke.png", 'L', 132, 12, 16, 16);
                 TT(c, tv.Page == "dealer" ? "dealer.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
                 TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
                 if (tv.Page == "dealer")
@@ -2472,7 +2472,7 @@ namespace Oxide.Plugins
             TokeBtn(c, "go dealer", 'C', -150, 252, 120, 84);
             if (!config.GunsEnabled) return;
             AImg(c, page, "fav_box.png", 'C', -18, 252, 120, 84);
-            AImg(c, page, "site_guns.png", 'C', -18, 264, 32, 32);
+            AImg(c, page, "site_armory.png", 'C', -18, 264, 32, 32);
             TT(c, "armory.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', -18, 304, 120, 18);
             TokeBtn(c, "go guns", 'C', -18, 252, 120, 84);
         }
@@ -2487,7 +2487,7 @@ namespace Oxide.Plugins
             var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "dealer.onion", "dealer.onion: sell your buds", "Sell one deal at a time for the best price, or everything at once." } };
             if (config.GunsEnabled)
             {
-                var guns = new[] { "guns", "site_guns.png", "armory.onion", "armory.onion: guns and ammo", "Pay in scrap. It goes straight to your inventory." };
+                var guns = new[] { "guns", "site_armory.png", "armory.onion", "armory.onion: guns and ammo", "Pay in scrap. It goes straight to your inventory." };
                 if (GunWords.Any(w => q.Contains(w))) sites.Insert(0, guns); else sites.Add(guns);
             }
             for (var i = 0; i < sites.Count; i++)
@@ -2549,7 +2549,7 @@ namespace Oxide.Plugins
             }
             // bottom bar: what happened
             c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("sell_bar.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 54" } } });
-            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("site_guns.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 6", OffsetMax = "54 48" } } });
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("site_armory.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 6", OffsetMax = "54 48" } } });
             c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = "ARMORY", FontSize = 11, Font = FontBold, Align = TextAnchor.UpperLeft, Color = ColMuted }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "70 28", OffsetMax = "-16 46" } } });
             string note;
             if (!gunNote.TryGetValue(player.userID, out note)) note = "Pick something and press BUY.";
