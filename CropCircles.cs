@@ -3944,12 +3944,13 @@ namespace Oxide.Plugins
             var held = BudItems(player).GroupBy(it => BudStrain(it).Key)
                 .Select(g => new { Strain = BudStrain(g.First()), Grams = g.Sum(it => it.amount) })
                 .OrderByDescending(r => r.Grams).ToList();
-            string tab; if (!srTab.TryGetValue(player.userID, out tab)) tab = "wanted";
+            string tab; if (!srTab.TryGetValue(player.userID, out tab)) tab = "all";   // All is the default
             SrTopUp();
             c.Add(new CuiElement { Parent = LaptopContentUi, Name = LaptopStockUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 0", OffsetMax = "0 -50" } } });
             var was = page; page = LaptopStockUi;
             MarketSide(c, "Shop by category");
-            var cats = new[] { new[] { "wanted", "Wanted (buy orders)", srOrders.Count.ToString() }, new[] { "clones", "Clones for sale", config.Strains.Count(st => st != null).ToString() }, new[] { "buds", "Your buds", held.Count.ToString() } };
+            var strainCount = config.Strains.Count(st => st != null);
+            var cats = new[] { new[] { "all", "All", (srOrders.Count + strainCount).ToString() }, new[] { "wanted", "Wanted (buy orders)", srOrders.Count.ToString() }, new[] { "clones", "Clones for sale", config.Strains.Count(st => st != null).ToString() }, new[] { "buds", "Your buds", held.Count.ToString() } };
             for (var i = 0; i < cats.Length; i++)
             {
                 var y = 32f + i * 22f; var on = cats[i][0] == tab;
@@ -3958,13 +3959,13 @@ namespace Oxide.Plugins
                 TT(c, cats[i][2], 12, false, TextAnchor.MiddleRight, TMuted, 'L', 120, y, 38, 20);
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.sr tab " + cats[i][0], Color = "0 0 0 0" }, RectA('L', 6, y, 158, 22) } });
             }
-            APanel(c, page, TLine, 'L', 12, 104, 146, 1);
-            TT(c, "On you", 12, true, TextAnchor.MiddleLeft, TText, 'L', 12, 110, 100, 20);
-            TT(c, $"{held.Sum(r => r.Grams)} g", 12, false, TextAnchor.MiddleRight, TMuted, 'L', 100, 110, 58, 20);
-            if (held.Count == 0) TT(c, "Nothing on you yet.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 20, 134, 140, 20);
-            for (var i = 0; i < held.Count && i < 7; i++)
+            APanel(c, page, TLine, 'L', 12, 126, 146, 1);
+            TT(c, "On you", 12, true, TextAnchor.MiddleLeft, TText, 'L', 12, 132, 100, 20);
+            TT(c, $"{held.Sum(r => r.Grams)} g", 12, false, TextAnchor.MiddleRight, TMuted, 'L', 100, 132, 58, 20);
+            if (held.Count == 0) TT(c, "Nothing on you yet.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 20, 156, 140, 20);
+            for (var i = 0; i < held.Count && i < 8; i++)
             {
-                var y = 134f + i * 20f;
+                var y = 156f + i * 20f;
                 TT(c, held[i].Strain.Name, 12, false, TextAnchor.MiddleLeft, TText, 'L', 20, y, 100, 20);
                 TT(c, $"{held[i].Grams} g", 12, false, TextAnchor.MiddleRight, TMuted, 'L', 100, y, 58, 20);
             }
@@ -4031,32 +4032,15 @@ namespace Oxide.Plugins
         }
         private string SrVendor(Strain st) => SrVendors[Mathf.Max(0, config.Strains.IndexOf(st)) % SrVendors.Length];   // each strain has its own vendor
 
+        // The cards for Wanted (buy orders), Clones for sale, or All (the orders, then the clones).
         private void DrawSrCards(CuiElementContainer c, BasePlayer player, string tab)
         {
             var cur = CurrencyName();
-            if (tab == "clones")
-            {
-                var list = config.Strains.Where(st => st != null).OrderByDescending(PackPrice).ToList();
-                page = MarketGrid(c, Mathf.Max(1, list.Count));
-                for (var i = 0; i < list.Count; i++)
-                {
-                    var st = list[i]; var x = (i % 3) * 205f; var y = (i / 3) * 120f;
-                    AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
-                    if (!string.IsNullOrEmpty(st.Image)) AImg(c, page, st.Image, 'L', x + 12, y + 10, 40, 40);   // the strain's picture, as the old clone shop showed
-                    TT(c, $"{config.PackSize}x {st.Name} Clone", 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
-                    TT(c, $"sold by {SrVendor(st)}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
-                    APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
-                    TT(c, $"{PackPrice(st)} {cur}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', x + 12, y + 74, 96, 28);
-                    AImg(c, page, "buy.png", 'L', x + 110, y + 74, 72, 28);
-                    TT(c, "BUY", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', x + 110, y + 74, 72, 28);
-                    c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.sr clone " + st.Key, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
-                }
-                return;
-            }
             SrTopUp();
-            var orders = srOrders.OrderBy(o => o.Grams).ThenBy(o => o.Id).ToList();
-            page = MarketGrid(c, Mathf.Max(1, orders.Count));
-            if (orders.Count == 0) TT(c, "No buyers right now. Check back soon.", 14, false, TextAnchor.MiddleCenter, TMuted, 'L', 0, 0, 594, 112);
+            var orders = tab == "clones" ? new List<SrOrder>() : srOrders.OrderBy(o => o.Grams).ThenBy(o => o.Id).ToList();
+            var clones = tab == "wanted" ? new List<Strain>() : config.Strains.Where(st => st != null).OrderByDescending(PackPrice).ToList();
+            page = MarketGrid(c, Mathf.Max(1, orders.Count + clones.Count));
+            if (orders.Count + clones.Count == 0) TT(c, "No buyers right now. Check back soon.", 14, false, TextAnchor.MiddleCenter, TMuted, 'L', 0, 0, 594, 112);
             for (var i = 0; i < orders.Count; i++)
             {
                 var o = orders[i]; var st = StrainByKey(o.Strain); var x = (i % 3) * 205f; var y = (i / 3) * 120f;
@@ -4071,6 +4055,19 @@ namespace Oxide.Plugins
                 TT(c, "SELL", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', x + 110, y + 74, 72, 28);
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.sr fill " + o.Id, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
             }
+            for (var j = 0; j < clones.Count; j++)
+            {
+                var i = orders.Count + j; var st = clones[j]; var x = (i % 3) * 205f; var y = (i / 3) * 120f;
+                AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
+                if (!string.IsNullOrEmpty(st.Image)) AImg(c, page, st.Image, 'L', x + 12, y + 10, 40, 40);   // the strain's picture, as the old clone shop showed
+                TT(c, $"{config.PackSize}x {st.Name} Clone", 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
+                TT(c, $"sold by {SrVendor(st)}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
+                APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
+                TT(c, $"{PackPrice(st)} {cur}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', x + 12, y + 74, 96, 28);
+                AImg(c, page, "buy.png", 'L', x + 110, y + 74, 72, 28);
+                TT(c, "BUY", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', x + 110, y + 74, 72, 28);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.sr clone " + st.Key, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
+            }
         }
 
         [ConsoleCommand("cropcircles.sr")]
@@ -4079,7 +4076,7 @@ namespace Oxide.Plugins
             var player = arg.Player();
             if (player == null || !AppShown(player)) return;
             var act = arg.GetString(0);
-            if (act == "tab") { var t = arg.GetString(1); srTab[player.userID] = t == "clones" || t == "buds" ? t : "wanted"; DrawPcWindow(player, "dealer"); return; }
+            if (act == "tab") { var t = arg.GetString(1); srTab[player.userID] = t == "clones" || t == "buds" || t == "wanted" ? t : "all"; DrawPcWindow(player, "dealer"); return; }
             if (config.LaptopEnabled && config.SellOnlyAtLaptop && !AtLaptop(player)) { CloseLaptop(player); player.ChatMessage("Sit at the dealer PC to trade."); return; }
             if (act == "clone") { SrBuyClones(player, StrainByKey(arg.GetString(1))); return; }
             if (act != "fill") return;
