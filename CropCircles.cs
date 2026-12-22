@@ -4021,56 +4021,56 @@ namespace Oxide.Plugins
         }
         private string SrVendor(Strain st) => SrVendors[Mathf.Max(0, config.Strains.IndexOf(st)) % SrVendors.Length];   // each strain has its own vendor
 
-        // The cards for Wanted (buy orders), Clones for sale, or All (the orders, then the clones).
+        // The cards for Wanted (buy orders), Clones for sale, or All. What you can do comes first: orders you can fill
+        // now (biggest amount first; "everything you've got" sells the most), then clone packs you can afford (dearest
+        // first), then the orders you can't fill yet and the clones you can't afford.
         private void DrawSrCards(CuiElementContainer c, BasePlayer player, string tab)
         {
-            var cur = CurrencyName();
-            var orders = tab == "clones" ? new List<SrOrder>() : SrOrdersFor(player);
-            var sellAll = tab != "clones";
-            var clones = tab == "wanted" ? new List<Strain>() : config.Strains.Where(st => st != null).OrderByDescending(PackPrice).ToList();
-            var first = sellAll ? 1 : 0;
-            page = MarketGrid(c, Mathf.Max(1, first + orders.Count + clones.Count));
-            if (sellAll)
+            var cur = CurrencyName(); var bal = GetBalance(player);
+            var held = BudItems(player).GroupBy(it => BudStrain(it).Key).ToDictionary(g => g.Key, g => g.Sum(it => it.amount));
+            var cards = new List<KeyValuePair<float, Action<float, float>>>();   // (sort rank, draw at x, y)
+            Action<float, float, string, string, string, string, string, string, bool> card = (x, y, icon, title, sub, price, btn, cmd, ok) =>
             {
-                // everything you've got (the old Sell all)
-                int g, total; CountBuds(player, out g, out total);
-                AImg(c, page, "sr_card.png", 'L', 0, 0, 194, 112);
-                AImg(c, page, "buds_og_kush.png", 'L', 12, 10, 40, 40);
-                TT(c, "WANTED: everything you've got", 13, true, TextAnchor.UpperLeft, TText, 'L', 60, 10, 126, 34);
-                TT(c, $"all strains, {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 60, 44, 126, 16);
-                APanel(c, page, TLine, 'L', 12, 66, 170, 1);
-                TT(c, $"{total} {cur}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', 12, 74, 96, 28);
-                AImg(c, page, "buy.png", 'L', 110, 74, 72, 28);
-                TT(c, "SELL", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', 110, 74, 72, 28);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.shop.sellbuds 0", Color = "0 0 0 0" }, RectA('L', 110, 74, 72, 28) } });
-            }
-            for (var k = 0; k < orders.Count; k++)
-            {
-                var o = orders[k]; var st = o.Strain; var i = first + k; var x = (i % 3) * 205f; var y = (i / 3) * 120f;
                 AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
-                var icon = string.IsNullOrEmpty(st.BudIcon) ? (st.Key == "home" ? config.HomeGrownBudIcon : null) : st.BudIcon;
                 if (!string.IsNullOrEmpty(icon)) AImg(c, page, icon, 'L', x + 12, y + 10, 40, 40);
-                TT(c, $"WANTED: {o.Deal.Name} of {st.Name}", 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
-                TT(c, $"{o.Deal.Grams} g · by {o.Buyer}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
+                TT(c, title, 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
+                TT(c, sub, 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
                 APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
-                TT(c, $"{o.Price} {cur}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', x + 12, y + 74, 96, 28);
-                AImg(c, page, "buy.png", 'L', x + 110, y + 74, 72, 28);
-                TT(c, "SELL", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', x + 110, y + 74, 72, 28);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = $"cropcircles.sr fill {st.Key} {Mathf.RoundToInt(o.Deal.Grams)}", Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
-            }
-            for (var j = 0; j < clones.Count; j++)
+                TT(c, price, 14, true, TextAnchor.MiddleLeft, ok ? TGreen : TMuted, 'L', x + 12, y + 74, 96, 28);
+                AImg(c, page, ok ? "buy.png" : "buy_off.png", 'L', x + 110, y + 74, 72, 28);
+                TT(c, btn, 13, true, TextAnchor.MiddleCenter, ok ? "#12200A" : TText, 'L', x + 110, y + 74, 72, 28);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = cmd, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
+            };
+            // ranks: 0..1e6 = orders you can fill (more grams first), 1e6.. = clones you can afford (dearer first),
+            // 2e6.. = orders you can't fill, 3e6.. = clones you can't afford
+            if (tab != "clones")
             {
-                var i = first + orders.Count + j; var st = clones[j]; var x = (i % 3) * 205f; var y = (i / 3) * 120f;
-                AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
-                if (!string.IsNullOrEmpty(st.Image)) AImg(c, page, st.Image, 'L', x + 12, y + 10, 40, 40);   // the strain's picture, as the old clone shop showed
-                TT(c, $"{config.PackSize}x {st.Name} Clone", 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
-                TT(c, $"sold by {SrVendor(st)}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
-                APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
-                TT(c, $"{PackPrice(st)} {cur}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', x + 12, y + 74, 96, 28);
-                AImg(c, page, "buy.png", 'L', x + 110, y + 74, 72, 28);
-                TT(c, "BUY", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', x + 110, y + 74, 72, 28);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.sr clone " + st.Key, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
+                int g, total; CountBuds(player, out g, out total);
+                var gAll = g;
+                cards.Add(new KeyValuePair<float, Action<float, float>>(g > 0 ? -1f : 2e6f, (x, y) => card(x, y, "buds_og_kush.png", "WANTED: everything you've got",
+                    $"all strains, {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off", $"{total} {cur}", "SELL", "cropcircles.shop.sellbuds 0", gAll > 0)));
+                foreach (var o in SrOrdersFor(player))
+                {
+                    var st = o.Strain; int have; held.TryGetValue(st.Key, out have);
+                    var ok = have >= o.Deal.Grams;
+                    var icon = string.IsNullOrEmpty(st.BudIcon) ? (st.Key == "home" ? config.HomeGrownBudIcon : null) : st.BudIcon;
+                    var oo = o;
+                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 1e5f - o.Deal.Grams - o.Price / 1e6f : 2e6f + o.Deal.Grams, (x, y) => card(x, y, icon, $"WANTED: {oo.Deal.Name} of {st.Name}",
+                        $"{oo.Deal.Grams} g · by {oo.Buyer}", $"{oo.Price} {cur}", "SELL", $"cropcircles.sr fill {st.Key} {Mathf.RoundToInt(oo.Deal.Grams)}", ok)));
+                }
             }
+            if (tab != "wanted")
+            {
+                foreach (var st in config.Strains.Where(st => st != null))
+                {
+                    var price = PackPrice(st); var ok = bal >= price; var s2 = st;
+                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 1e6f + (1e5f - price) : 3e6f + price, (x, y) => card(x, y, s2.Image, $"{config.PackSize}x {s2.Name} Clone",
+                        $"sold by {SrVendor(s2)}", $"{price} {cur}", "BUY", "cropcircles.sr clone " + s2.Key, ok)));
+                }
+            }
+            var sorted = cards.OrderBy(k => k.Key).ToList();
+            page = MarketGrid(c, Mathf.Max(1, sorted.Count));
+            for (var i = 0; i < sorted.Count; i++) sorted[i].Value((i % 3) * 205f, (i / 3) * 120f);
         }
 
         [ConsoleCommand("cropcircles.sr")]
