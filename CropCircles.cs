@@ -2435,7 +2435,7 @@ namespace Oxide.Plugins
             ATxt(c, page, "SCRC", 11, FontBold, TextAnchor.UpperLeft, grey, 'L', 175, 4, 60, 16);
             ATxt(c, page, $"<size=12>{(change >= 0 ? "+" : "")}{change:0.0}% today</size>", 12, FontBold, TextAnchor.UpperLeft, change >= 0 ? green : red, 'L', 50, 25, 200, 18);
             ATxt(c, page, $"{price} {CurrencyName()}", 30, FontBold, TextAnchor.MiddleRight, ink, 'R', 0, 0, 300, 40);
-            if (CoinSpiking) { APanel(c, page, "#9BE33A", 'R', 310, 9, 96, 22); ATxt(c, page, "PUMPING", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'R', 310, 9, 96, 22); }
+            if (CoinSpiking) { APanel(c, page, "#9BE33A", 'C', 0, 9, 96, 22); ATxt(c, page, "PUMPING", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'C', 0, 9, 96, 22); }
             // chart: one bar per move, the last 8 hours
             var pts = coin.History.Skip(Math.Max(0, coin.History.Count - 96)).ToList();
             var lo = pts.Min() * 0.95; var hi = pts.Max() * 1.02; if (hi - lo < 1) hi = lo + 1;
@@ -2853,6 +2853,7 @@ namespace Oxide.Plugins
         {
             if (side == 'R') return new CuiRectTransformComponent { AnchorMin = "1 1", AnchorMax = "1 1", OffsetMin = $"{F(-(x + w))} {F(-y - h)}", OffsetMax = $"{F(-x)} {F(-y)}" };
             if (side == 'S') return new CuiRectTransformComponent { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"{F(x)} {F(-y - h)}", OffsetMax = $"{F(-w)} {F(-y)}" };
+            if (side == 'C') return new CuiRectTransformComponent { AnchorMin = "0.5 1", AnchorMax = "0.5 1", OffsetMin = $"{F(x - w / 2)} {F(-y - h)}", OffsetMax = $"{F(x + w / 2)} {F(-y)}" };   // x from the centre
             return new CuiRectTransformComponent { AnchorMin = "0 1", AnchorMax = "0 1", OffsetMin = $"{F(x)} {F(-y - h)}", OffsetMax = $"{F(x + w)} {F(-y)}" };
         }
 
