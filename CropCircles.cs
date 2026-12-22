@@ -2261,13 +2261,13 @@ namespace Oxide.Plugins
                     // maximised: fills the desktop above the taskbar (top corners round like the screen), and the page
                     // stretches with it: header and list along the top, sell bar along the bottom
                     c.Add(new CuiElement { Parent = LaptopUi, Name = LaptopFrameUi, Components = { Raw("win_max.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = $"{Glass0} {DesktopBottom}", AnchorMax = $"{Glass1} {GlassTop}" } } });
-                    c.Add(new CuiElement { Parent = LaptopFrameUi, Components = { Raw("win_buttons.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "1 1", AnchorMax = "1 1", OffsetMin = "-139 -31", OffsetMax = "-1 -1" } } });
+                    c.Add(new CuiElement { Parent = LaptopFrameUi, Name = CuiHelper.GetGuid(), Components = { Raw("win_buttons.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "1 1", AnchorMax = "1 1", OffsetMin = "-139 -31", OffsetMax = "-1 -1" } } });
                     c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "40 24", OffsetMax = "-40 -56" } }, LaptopFrameUi, LaptopContentUi);
                 }
                 // title bar: icon, name, and the three buttons (top-right corner, whichever size the window is)
                 c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -32", OffsetMax = "0 0" } }, LaptopFrameUi, LaptopFrameUi + ".Bar");
-                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Components = { Raw(budIcon, "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" } } });
-                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Components = { new CuiTextComponent { Text = "DealerNet", FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
+                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { Raw(budIcon, "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" } } });
+                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = "DealerNet", FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
                 var cmds = new[] { "min", "max", "close" };
                 for (var i = 0; i < 3; i++)
                     c.Add(new CuiButton { Button = { Command = "cropcircles.pc.app " + cmds[i], Color = "0 0 0 0" }, RectTransform = { AnchorMin = "1 0", AnchorMax = "1 1", OffsetMin = $"{-138 + i * 46} 0", OffsetMax = $"{-92 + i * 46} 0" }, Text = { Text = "" } }, LaptopFrameUi + ".Bar");
@@ -2278,11 +2278,11 @@ namespace Oxide.Plugins
                 ATxt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
                 AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
                 ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
-                c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = PcBalanceRect() }, page, BalanceUi);
+                c.Add(new CuiElement { Parent = page, Name = BalanceUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcBalanceRect() } });
                 Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
                 DrawLaptopStock(c, player);
                 // sell bar: measured from the bottom, as the shop's is
-                c.Add(new CuiElement { Parent = page, Components = { Raw("sell_bar.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 54" } } });
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("sell_bar.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 54" } } });
                 Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
                 Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
                 DrawSellLine(c, player, page);
@@ -2603,7 +2603,7 @@ namespace Oxide.Plugins
             if (!SellScreen(player)) return;
             CuiHelper.DestroyUi(player, BalanceUi);
             var c = new CuiElementContainer();
-            if (LaptopOpen(player)) c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = PcBalanceRect() }, SellParent(player), BalanceUi);
+            if (LaptopOpen(player)) c.Add(new CuiElement { Parent = SellParent(player), Name = BalanceUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcBalanceRect() } });
             else c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, SellParent(player), BalanceUi);
             Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
             CuiHelper.AddUi(player, c);
@@ -2924,7 +2924,7 @@ namespace Oxide.Plugins
             // Show the stored picture in a small box for 10 seconds: if it appears here, the game can fetch it.
             var c = new CuiElementContainer();
             c.Add(new CuiPanel { Image = { Color = "0.1 0.08 0.14 0.95" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-90 -90", OffsetMax = "90 110" } }, "Overlay", "CropCircles.IconTest");
-            c.Add(new CuiElement { Parent = "CropCircles.IconTest", Components = { new CuiRawImageComponent { Png = crc.ToString() }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "10 10", OffsetMax = "-10 -30" } } });
+            c.Add(new CuiElement { Parent = "CropCircles.IconTest", Name = CuiHelper.GetGuid(), Components = { new CuiRawImageComponent { Png = crc.ToString() }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "10 10", OffsetMax = "-10 -30" } } });
             c.Add(new CuiLabel { Text = { Text = "STORED PICTURE TEST", FontSize = 12, Align = TextAnchor.MiddleCenter, Color = "1 1 1 1" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -26", OffsetMax = "0 0" } }, "CropCircles.IconTest");
             CuiHelper.DestroyUi(player, "CropCircles.IconTest");
             CuiHelper.AddUi(player, c);
