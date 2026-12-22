@@ -2619,7 +2619,7 @@ namespace Oxide.Plugins
                 case "history": return TubeList(tube.History, player.userID).ToList();
                 case "later": return TubeList(tube.Later, player.userID).ToList();
                 case "liked": return all.Where(i => TubeHas(tube.Likes, "v" + i, player.userID)).ToList();
-                case "subs": return all.Take(6).ToList();
+                case "subs": return all.ToList();
                 case "search":
                     var words = v.Query.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                     return all.Where(i =>
@@ -2650,13 +2650,28 @@ namespace Oxide.Plugins
             APanel(c, page, "#0E0B12", 'L', x - w, y, w, 15);
             TT(c, text, 10, true, TextAnchor.MiddleCenter, TText, 'L', x - w, y, w, 15);
         }
-        private void TPager(CuiElementContainer c, int num, int pages, float y)
+        // A scroll area with a scroll bar. Draw into the returned name (as the parent), measured from the top of
+        // the content; contentH is how tall the content is.
+        private string TScroll(CuiElementContainer c, char side, float x, float y, float w, float h, float contentH)
         {
-            if (pages < 2) return;
-            TTint(c, "tube_dot.png", TChip, 'R', 36, y, 28, 28); TTint(c, "tube_prev.png", num > 0 ? TText : TLine, 'R', 44, y + 8, 12, 12);
-            TTint(c, "tube_dot.png", TChip, 'R', 0, y, 28, 28); TTint(c, "tube_next.png", num < pages - 1 ? TText : TLine, 'R', 8, y + 8, 12, 12);
-            TBtn(c, "page -1", 'R', 36, y, 28, 28); TBtn(c, "page 1", 'R', 0, y, 28, 28);
-            TT(c, $"{num + 1} / {pages}", 11, true, TextAnchor.MiddleRight, TMuted, 'R', 72, y, 60, 28);
+            var name = CuiHelper.GetGuid();
+            c.Add(new CuiElement
+            {
+                Parent = page, Name = name,
+                Components =
+                {
+                    new CuiImageComponent { Color = "0 0 0 0" },
+                    new CuiScrollViewComponent
+                    {
+                        Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped,
+                        Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(h, contentH))}", OffsetMax = "0 0" },
+                        VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = false, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
+                    },
+                    RectA(side, x, y, w, h)
+                }
+            });
+            return name;
         }
 
         private void DrawTubeApp(CuiElementContainer c, BasePlayer player)
@@ -2782,8 +2797,8 @@ namespace Oxide.Plugins
 
         private void TubeGrid(CuiElementContainer c, BasePlayer player, TubeView v, float x0)
         {
-            var gw = 784f - x0; var w = Mathf.Min(200f, (gw - 32f) / 3f); var h = w * 9f / 16f;
-            var left = x0 + (gw - (3 * w + 32)) / 2f;
+            var vw = 784f - x0; var w = (vw - 42f) / 3f; var h = w * 9f / 16f; var step = h + 64f;
+            var left = x0;
             var list = TubeShown(player, v);
             if (v.Page == "home")
             {
@@ -2798,10 +2813,11 @@ namespace Oxide.Plugins
                 }
             }
             else TT(c, "Latest from CropCircles TV", 16, true, TextAnchor.MiddleLeft, TText, 'L', left, 46, 400, 30);
-            var pages = Mathf.Max(1, (list.Count + 5) / 6); v.Num = Mathf.Clamp(v.Num, 0, pages - 1);
-            TPager(c, v.Num, pages, 48);
-            for (var k = 0; k < 6 && v.Num * 6 + k < list.Count; k++)
-                TubeCard(c, list[v.Num * 6 + k], left + (k % 3) * (w + 16), 86 + (k / 3) * (h + 64), w, h);
+            // every video, in a scroll area below the chips
+            var was = page;
+            page = TScroll(c, 'L', x0, 82, vw, 354, ((list.Count + 2) / 3) * step + 4);
+            for (var k = 0; k < list.Count; k++) TubeCard(c, list[k], (k % 3) * (w + 16), 4 + (k / 3) * step, w, h);
+            page = was;
         }
 
         private void TubeSubsEmpty(CuiElementContainer c, float x0)
@@ -2821,9 +2837,7 @@ namespace Oxide.Plugins
             var list = TubeShown(player, v);
             var head = v.Page == "search" ? $"Results for \"{v.Query}\"" : v.Page == "history" ? "History" : v.Page == "later" ? "Watch later" : "Liked videos";
             TT(c, head, 18, true, TextAnchor.MiddleLeft, TText, 'L', x0, 44, 440, 32);
-            var pages = Mathf.Max(1, (list.Count + 2) / 3); v.Num = Mathf.Clamp(v.Num, 0, pages - 1);
-            TPager(c, v.Num, pages, 46);
-            if (pages < 2) TT(c, list.Count == 1 ? "1 video" : $"{list.Count} videos", 12, false, TextAnchor.MiddleRight, TMuted, 'R', 0, 44, 120, 32);
+            TT(c, list.Count == 1 ? "1 video" : $"{list.Count} videos", 12, false, TextAnchor.MiddleRight, TMuted, 'R', 0, 44, 120, 32);
             if (list.Count == 0)
             {
                 var empty = v.Page == "search" ? "No results found. Try different words." : v.Page == "history" ? "Videos you watch will show up here."
@@ -2831,13 +2845,15 @@ namespace Oxide.Plugins
                 TT(c, empty, 13, false, TextAnchor.MiddleCenter, TMuted, 'L', x0, 180, 784 - x0, 40);
                 return;
             }
-            for (var k = 0; k < 3 && v.Num * 3 + k < list.Count; k++)
+            var vw = 784f - x0; var was = page;
+            page = TScroll(c, 'L', x0, 80, vw, 356, list.Count * 112f);
+            for (var k = 0; k < list.Count; k++)
             {
-                var i = list[v.Num * 3 + k]; var vd = TubeVideos[i]; var y = 84f + k * 112f; var title = TubeFill(vd.Title);
-                AImg(c, page, vd.Cover, 'L', x0, y, 176, 99);
-                TBadge(c, vd.Len, x0 + 170, y + 78);
-                TBtn(c, "watch " + i, 'L', x0, y, 176, 99);
-                var tx = x0 + 190; var tw = 784 - tx - 28;
+                var i = list[k]; var vd = TubeVideos[i]; var y = 4f + k * 112f; var title = TubeFill(vd.Title);
+                AImg(c, page, vd.Cover, 'L', 0, y, 176, 99);
+                TBadge(c, vd.Len, 170, y + 78);
+                TBtn(c, "watch " + i, 'L', 0, y, 176, 99);
+                var tx = 190f; var tw = vw - tx - 40;
                 var lines = Mathf.Min(2, TextLines(title, 14, tw, true));
                 TT(c, title, 14, true, TextAnchor.UpperLeft, TText, 'L', tx, y, tw, 36);
                 TBtn(c, "watch " + i, 'L', tx, y, tw, lines * 17);
@@ -2846,9 +2862,10 @@ namespace Oxide.Plugins
                 AImg(c, page, "logo.png", 'L', tx, my + 20, 18, 18);
                 TT(c, "CropCircles TV", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', tx + 24, my + 20, 150, 18);
                 TT(c, TubeFill(vd.Desc), 11, false, TextAnchor.UpperLeft, TMuted, 'L', tx, my + 44, tw, 28);
-                TTint(c, "tube_more.png", TText, 'L', 770, y + 2, 14, 14);
-                TBtn(c, "drop " + i, 'L', 764, y, 20, 24);
+                TTint(c, "tube_more.png", TText, 'L', vw - 26, y + 2, 14, 14);
+                TBtn(c, "drop " + i, 'L', vw - 32, y, 20, 24);
             }
+            page = was;
         }
 
         // "You": you, your history, and the Watch later and Liked videos playlists.
@@ -2935,16 +2952,19 @@ namespace Oxide.Plugins
             TT(c, $"{TubeViews(i).ToString("N0", CultureInfo.InvariantCulture)} views  {vd.Ago}", 12, true, TextAnchor.UpperLeft, TText, 'L', 10, 390, 444, 16);
             TT(c, TubeFill(vd.Desc), 11, false, TextAnchor.UpperLeft, TText, 'L', 10, 406, 444, 28);
             // Up next
-            for (var k = 0; k < 5; k++)
+            var was = page;
+            page = TScroll(c, 'L', 480, 48, 304, 388, (TubeVideos.Length - 1) * 77f);
+            for (var k = 0; k < TubeVideos.Length - 1; k++)
             {
-                var n = (i + 1 + k) % TubeVideos.Length; var nd = TubeVideos[n]; var y = 48f + k * 77f;
-                AImg(c, page, nd.Cover, 'L', 480, y, 128, 72);
-                TBadge(c, nd.Len, 604, y + 53);
-                TT(c, TubeFill(nd.Title), 12, true, TextAnchor.UpperLeft, TText, 'L', 616, y, 168, 30);
-                TT(c, "CropCircles TV", 11, false, TextAnchor.UpperLeft, TMuted, 'L', 616, y + 32, 168, 14);
-                TT(c, $"{TubeNum(TubeViews(n))} views · {nd.Ago}", 11, false, TextAnchor.UpperLeft, TMuted, 'L', 616, y + 46, 168, 14);
-                TBtn(c, "watch " + n, 'L', 480, y, 304, 72);
+                var n = (i + 1 + k) % TubeVideos.Length; var nd = TubeVideos[n]; var y = k * 77f;
+                AImg(c, page, nd.Cover, 'L', 0, y, 128, 72);
+                TBadge(c, nd.Len, 124, y + 53);
+                TT(c, TubeFill(nd.Title), 12, true, TextAnchor.UpperLeft, TText, 'L', 136, y, 156, 30);
+                TT(c, "CropCircles TV", 11, false, TextAnchor.UpperLeft, TMuted, 'L', 136, y + 32, 156, 14);
+                TT(c, $"{TubeNum(TubeViews(n))} views · {nd.Ago}", 11, false, TextAnchor.UpperLeft, TMuted, 'L', 136, y + 46, 156, 14);
+                TBtn(c, "watch " + n, 'L', 0, y, 292, 72);
             }
+            page = was;
         }
 
         // Shorts: a tall player (the same error), the buttons on its right, and arrows to the next one.
@@ -3018,7 +3038,6 @@ namespace Oxide.Plugins
                     if (act == "shorts") v.Pid = TubePid();
                     break;
                 case "chip": if (n < 0 || n >= TubeTopics.Length) return; v.Chip = n; v.Num = 0; break;
-                case "page": v.Num += n; break;   // kept in range when drawn
                 case "watch":
                     if (n < 0 || n >= count) return;
                     v.Page = "watch"; v.Vid = n; v.Help = false; v.Pid = TubePid();
