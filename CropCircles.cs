@@ -2126,6 +2126,8 @@ namespace Oxide.Plugins
         private bool LaptopOpen(BasePlayer player) => player != null && laptopDesk.ContainsKey(player.userID);
         private bool MenuOpen(BasePlayer player) => player != null && (openTab.ContainsKey(player.userID) || LaptopOpen(player));
         private string SellParent(BasePlayer player) => LaptopOpen(player) ? LaptopContentUi : PageName("shop");
+        // Somewhere to draw sell updates: the shop page, or the DealerNet app while it's on screen.
+        private bool SellScreen(BasePlayer player) => LaptopOpen(player) ? AppShown(player) : openTab.ContainsKey(player.userID);
 
         private bool IsLaptopDesk(BaseEntity ent)
         {
@@ -2166,6 +2168,8 @@ namespace Oxide.Plugins
             openTab.Remove(player.userID);
             CuiHelper.DestroyUi(player, LaptopUi);
             laptopDesk[player.userID] = desk;
+            pcApp[player.userID] = PcApp.Closed;
+            startShown.Remove(player.userID);
 
             // The whole screen becomes a computer monitor like Rust's own Computer Station screen (pc_screen.png is
             // stretched to fill it, covering Rust's screen), showing a desktop with a taskbar and the DealerNet app open.
@@ -2184,22 +2188,56 @@ namespace Oxide.Plugins
             Txt(c, LaptopUi + ".Icons", "Crop Circles", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 44, 80, 30, 158);
             Img(c, LaptopUi + ".Icons", budIcon, 20, 84, 40, 40, 158);
             Txt(c, LaptopUi + ".Icons", "DealerNet", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 128, 80, 30, 158);
+            Btn(c, LaptopUi + ".Icons", "cropcircles.pc.app open", 0, 80, 80, 66, 158);   // click DealerNet to open it
 
             // taskbar: start button and the open app in the middle, clock on the right
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = "-46 0", OffsetMax = "46 36" } }, LaptopUi, LaptopUi + ".Taskbar");
             Img(c, LaptopUi + ".Taskbar", "logo.png", 12, 6, 24, 24, 36);
+            Btn(c, LaptopUi + ".Taskbar", "cropcircles.pc.start", 6, 0, 36, 36, 36);
             Img(c, LaptopUi + ".Taskbar", budIcon, 56, 5, 26, 26, 36);
-            c.Add(new CuiPanel { Image = { Color = "0.608 0.890 0.227 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "62 2", OffsetMax = "76 4" } }, LaptopUi + ".Taskbar");
+            Btn(c, LaptopUi + ".Taskbar", "cropcircles.pc.app taskbar", 50, 0, 38, 36, 36);
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass1} {GlassBottom}", AnchorMax = $"{Glass1} {GlassBottom}", OffsetMin = "-120 0", OffsetMax = "-14 36" } }, LaptopUi, LaptopUi + ".Clock");
             var now = DateTime.Now;
             Txt(c, LaptopUi + ".Clock", $"{now:HH:mm}\n<size=10><color=#A99FB8>{now:dd/MM/yyyy}</color></size>", 12, FontBold, TextAnchor.MiddleRight, ColText, 0, 0, 106, 36, 36);
 
+            CuiHelper.AddUi(player, c);
+            DrawPcApp(player);
+            RevealLater(player, LaptopUi, () => LaptopOpen(player));
+        }
+
+        // ---- the PC works like a desktop: click DealerNet to open the app; close (X) or minimise (-) it;
+        // the taskbar icon opens, minimises or brings it back; the start button has Shut down (gets you up).
+        private enum PcApp { Closed, Open, Minimised }
+        private readonly Dictionary<ulong, PcApp> pcApp = new Dictionary<ulong, PcApp>();
+        private const string PcActiveUi = "CropCircles.Laptop.Active";
+        private const string PcStartUi = "CropCircles.Laptop.Start";
+
+        private bool AppShown(BasePlayer player)
+        {
+            PcApp st;
+            return LaptopOpen(player) && pcApp.TryGetValue(player.userID, out st) && st == PcApp.Open;
+        }
+
+        // Draws the taskbar marker and, if open, the app window, from the player's app state.
+        private void DrawPcApp(BasePlayer player)
+        {
+            PcApp state;
+            pcApp.TryGetValue(player.userID, out state);
+            CuiHelper.DestroyUi(player, LaptopFrameUi);
+            CuiHelper.DestroyUi(player, PcActiveUi);
+            var c = new CuiElementContainer();
+            if (state != PcApp.Closed)  // green line = open, short grey line = minimised
+                c.Add(new CuiPanel { Image = { Color = state == PcApp.Open ? "0.608 0.890 0.227 1" : "0.66 0.62 0.72 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = state == PcApp.Open ? "62 2" : "65 2", OffsetMax = state == PcApp.Open ? "76 4" : "73 4" } }, LaptopUi + ".Taskbar", PcActiveUi);
+            if (state == PcApp.Open)
+            {
+                var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
             // the DealerNet app window, in the middle of the desktop
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-406 -231.5", OffsetMax = "406 264.5" } }, LaptopUi, LaptopFrameUi);
             Img(c, LaptopFrameUi, "pc_window.png", 0, 0, 812, 496, 496);
             Img(c, LaptopFrameUi, budIcon, 12, 7, 18, 18, 496);
             Txt(c, LaptopFrameUi, "DealerNet", 12, FontBold, TextAnchor.MiddleLeft, ColText, 38, 0, 300, 32, 496);
-            Btn(c, LaptopFrameUi, "cropcircles.pc.close", 766, 0, 46, 32, 496);
+            Btn(c, LaptopFrameUi, "cropcircles.pc.app close", 766, 0, 46, 32, 496);
+            Btn(c, LaptopFrameUi, "cropcircles.pc.app min", 674, 0, 46, 32, 496);
             Container(c, LaptopFrameUi, LaptopContentUi, 14, 46, ContentW, ContentH, 496);
             var was = page;
             page = LaptopContentUi;
@@ -2217,10 +2255,49 @@ namespace Oxide.Plugins
             Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
             DrawSellLine(c, player, page);
             DrawSellButtons(c, player, page);
-            page = was;
+                page = was;
+            }
             CuiHelper.AddUi(player, c);
-            RevealLater(player, LaptopUi, () => LaptopOpen(player));
         }
+
+        [ConsoleCommand("cropcircles.pc.app")]
+        private void CmdPcApp(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !LaptopOpen(player)) return;
+            PcApp state;
+            pcApp.TryGetValue(player.userID, out state);
+            switch (arg.GetString(0))
+            {
+                case "open": state = PcApp.Open; break;
+                case "close": state = PcApp.Closed; break;
+                case "min": state = PcApp.Minimised; break;
+                case "taskbar": state = state == PcApp.Open ? PcApp.Minimised : PcApp.Open; break;
+            }
+            pcApp[player.userID] = state;
+            CuiHelper.DestroyUi(player, PcStartUi);
+            DrawPcApp(player);
+        }
+
+        // Start button: a small menu with Shut down, which gets you up from the desk.
+        [ConsoleCommand("cropcircles.pc.start")]
+        private void CmdPcStart(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !LaptopOpen(player)) return;
+            if (startShown.Remove(player.userID)) { CuiHelper.DestroyUi(player, PcStartUi); return; }
+            startShown.Add(player.userID);
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.04167", AnchorMax = "0.5 0.04167", OffsetMin = "-130 42", OffsetMax = "70 130" } }, LaptopUi, PcStartUi);
+            Img(c, PcStartUi, "pc_window.png", 0, 0, 200, 88, 88);
+            Img(c, PcStartUi, "logo.png", 12, 10, 22, 22, 88);
+            Txt(c, PcStartUi, "Crop Circles", 12, FontBold, TextAnchor.MiddleLeft, ColText, 42, 4, 150, 34, 88);
+            Img(c, PcStartUi, "buy_off.png", 12, 46, 176, 32, 88);
+            Txt(c, PcStartUi, "Shut down", 12, FontBold, TextAnchor.MiddleCenter, ColText, 12, 46, 176, 32, 88);
+            Btn(c, PcStartUi, "cropcircles.pc.close", 12, 46, 176, 32, 88);
+            CuiHelper.AddUi(player, c);
+        }
+        private readonly HashSet<ulong> startShown = new HashSet<ulong>();
 
         // Your buds by strain: grams, what they'd pay sold 1 g at a time, and in the biggest deals that fit.
         private void DrawLaptopStock(CuiElementContainer c, BasePlayer player)
@@ -2258,7 +2335,7 @@ namespace Oxide.Plugins
 
         private void RedrawLaptopStock(BasePlayer player)
         {
-            if (!LaptopOpen(player)) return;
+            if (!AppShown(player)) return;
             CuiHelper.DestroyUi(player, LaptopStockUi);
             var c = new CuiElementContainer();
             DrawLaptopStock(c, player);
@@ -2268,6 +2345,8 @@ namespace Oxide.Plugins
         private void CloseLaptop(BasePlayer player)
         {
             if (player == null || !laptopDesk.Remove(player.userID)) return;
+            pcApp.Remove(player.userID);
+            startShown.Remove(player.userID);
             CuiHelper.DestroyUi(player, LaptopUi);
         }
 
@@ -2330,7 +2409,7 @@ namespace Oxide.Plugins
 
         private void RedrawSellButtons(BasePlayer player)
         {
-            if (player == null || !player.IsConnected || !MenuOpen(player)) return;
+            if (player == null || !player.IsConnected || !SellScreen(player)) return;
             if (!LaptopOpen(player) && config.LaptopEnabled && config.SellOnlyAtLaptop) return;
             CuiHelper.DestroyUi(player, SellBtnsUi);
             var c = new CuiElementContainer();
@@ -2414,7 +2493,7 @@ namespace Oxide.Plugins
 
         private void RedrawSell(BasePlayer player)
         {
-            if (player == null || !player.IsConnected || !MenuOpen(player)) return;
+            if (player == null || !player.IsConnected || !SellScreen(player)) return;
             if (!LaptopOpen(player) && config.LaptopEnabled && config.SellOnlyAtLaptop) return; // the shop has no sell line then
             CuiHelper.DestroyUi(player, SellUi);
             var c = new CuiElementContainer();
@@ -2425,7 +2504,7 @@ namespace Oxide.Plugins
 
         private void RedrawBalance(BasePlayer player)
         {
-            if (!MenuOpen(player)) return;
+            if (!SellScreen(player)) return;
             CuiHelper.DestroyUi(player, BalanceUi);
             var c = new CuiElementContainer();
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, SellParent(player), BalanceUi);
