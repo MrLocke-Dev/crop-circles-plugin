@@ -217,7 +217,7 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: item they are made from (an item players can't get otherwise)")] public string BudItem = "bleach";
             [JsonProperty("Buds: name ({name} = strain name)")] public string BudsNameFormat = "{name} Buds";
             [JsonProperty("Buds: keep the cloth a harvest normally gives")] public bool BudsKeepCloth = true;
-            [JsonProperty("Buds: cloth per gram of buds harvested (2 = double the buds; 0 = Rust's normal cloth)")] public float ClothPerBudGram = 2f;
+            [JsonProperty("Buds: cloth per gram of buds harvested (0.5 = half the buds; 0 = Rust's normal cloth)")] public float ClothPerBudGram = 0.5f;
             [JsonProperty("Buds: fewer grams from an unhealthy plant")] public bool BudsScaleByHealth = true;
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
             [JsonProperty("Buds: inventory icon for Home Grown buds")] public string HomeGrownBudIcon = "buds_home_grown.png";
@@ -263,7 +263,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 21 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 22 };
 
         protected override void LoadConfig()
         {
@@ -425,6 +425,12 @@ namespace Oxide.Plugins
                 {
                     config.ConfigVersion = 21;
                     Puts("Config updated to version 21: clones cost 25 scrap each for Blue Dream, the rest less by yield.");
+                }
+                if (config.ConfigVersion < 22)
+                {
+                    if (Mathf.Approximately(config.ClothPerBudGram, 2f)) config.ClothPerBudGram = 0.5f;
+                    config.ConfigVersion = 22;
+                    Puts("Config updated to version 22: harvest cloth is half the grams of buds.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -1016,7 +1022,7 @@ namespace Oxide.Plugins
             var grams = Mathf.Max(1, Mathf.RoundToInt(BudYield(strain) * health));
             if (config.BudsKeepCloth && config.ClothPerBudGram > 0f)
             {
-                item.amount = Mathf.Max(1, Mathf.RoundToInt(grams * config.ClothPerBudGram)); // e.g. 150 g of buds -> 300 cloth
+                item.amount = Mathf.Max(1, Mathf.RoundToInt(grams * config.ClothPerBudGram)); // e.g. 150 g of buds -> 75 cloth
                 item.MarkDirty();
             }
             var stack = Mathf.Max(1, config.BudStackSize);
