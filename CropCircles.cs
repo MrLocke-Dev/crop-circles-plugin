@@ -244,8 +244,6 @@ namespace Oxide.Plugins
             [JsonProperty("Look-at label text colour")] public string AimTextColour = "0.72 0.69 0.65 1";
             [JsonProperty("Maximum bud bushes on the server")] public int MaxBuds = 600;
             [JsonProperty("Match planted clones by genes when the item is gone")] public bool MatchByGenes = true;
-            [JsonProperty("Harvest smoke puff enabled")] public bool HarvestPuff = true;
-            [JsonProperty("Harvest puff effect prefab")] public string HarvestPuffPrefab = "assets/bundled/prefabs/fx/survey_explosion.prefab";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Berry bush prefab overrides (colour -> prefab path)")] public Dictionary<string, string> BerryOverrides = new Dictionary<string, string>();
             [JsonProperty("Hemp plant prefab override")] public string HempOverride = "";
 
@@ -1338,8 +1336,6 @@ namespace Oxide.Plugins
         {
             if (plant?.net == null) return null;
             if (budIds.Contains(plant.net.ID.Value)) return false;
-            if (config.HarvestPuff && data.PlantStrains.ContainsKey(plant.net.ID.Value) && !string.IsNullOrEmpty(config.HarvestPuffPrefab))
-                Effect.server.Run(config.HarvestPuffPrefab, plant.transform.position + Vector3.up * 0.6f);
             return null;
         }
 
@@ -2610,7 +2606,6 @@ namespace Oxide.Plugins
             for (var k = 0; k < TestStages.Length; k++)
                 Btn(c, TestUi, "cropcircles.test.aim " + TestStages[k], 16 + k * 62, top + 18, 59, 28, h, TestStages[k].ToString().ToUpperInvariant(), g, 9);
             Btn(c, TestUi, "cropcircles.test.aim info", 392, top + 18, 96, 28, h, "WHAT IS THIS?", g, 9);
-            Btn(c, TestUi, "cropcircles.test.puff", 492, top + 18, 92, 28, h, "PLAY PUFF", g, 9);
 
             if (page == "buds")
             {
@@ -2823,16 +2818,6 @@ namespace Oxide.Plugins
             player.ChatMessage($"Set plant to {stage}.");
         }
 
-        [ConsoleCommand("cropcircles.test.puff")]
-        private void CmdTestPuff(ConsoleSystem.Arg arg)
-        {
-            var player = AdminFrom(arg);
-            if (player == null) return;
-            RaycastHit hit;
-            var pos = Physics.Raycast(player.eyes.HeadRay(), out hit, 8f) ? hit.point : player.transform.position + player.eyes.HeadForward() * 2f;
-            Effect.server.Run(config.HarvestPuffPrefab, pos + Vector3.up * 0.6f);
-            player.ChatMessage($"Played: {config.HarvestPuffPrefab} (change it under 'Harvest puff effect prefab' in the config).");
-        }
 
         [ConsoleCommand("cropcircles.test.buds")]
         private void CmdTestBuds(ConsoleSystem.Arg arg)

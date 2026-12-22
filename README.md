@@ -5,7 +5,6 @@ The plugin covers:
 - **Welcome panel:** Home, Shop, Rules, Grow Guide, Wipe Info and Commands tabs.
 - **Clone shop:** six strains, each sold as a pack of 5, with repeat buying allowed.
 - **Coloured buds:** strain plants show berry buds in their colour when ripe.
-- **Harvest puff:** an optional puff effect when a strain plant is harvested.
 - **Admin test bench:** `/cctest`.
 
 Works on **Oxide/uMod** and **Carbon**.
@@ -55,7 +54,6 @@ The bench sits on the right half of the screen so the plant under your crosshair
 | **SEEDLING … DYING** (per strain) | Spawns a plant of that strain where you're looking, at that stage. Buds appear when it's at a bud stage. |
 | **Plant you're looking at · set stage** | Changes the plant under your crosshair to that stage. |
 | **WHAT IS THIS?** | Says what your crosshair is on. If it says **BUD bush**, the aim test failed at that angle. |
-| **PLAY HARVEST PUFF** | Plays the harvest effect where you're looking, so you can try different effect paths. |
 | **BUDS OFF / ON** | Removes or brings back every bud bush instantly. |
 | **FLIP BUDS** | Turns the bud bush upside down so its berries hang down into the hemp from above. Moves it near the top of the plant to start. |
 | **UP / DOWN 5cm, UP / DOWN 25cm** | Moves the buds up or down inside the plant, live. Saved to the config. |
@@ -73,7 +71,7 @@ The **BUD PREFAB** column shows `ok` or `MISSING` for each strain's colour.
 1. Spawn each strain at **RIPE**. Check the colours, and use **BUDS UP / DOWN** until the berries sit in the colas.
 2. Walk around each plant using **WHAT IS THIS?**. The crosshair should land on the hemp, not the bush.
 3. Try to pick, take a cutting from and hit a bud bush. All three should do nothing.
-4. **GIVE 5**, plant them in a large planter, and use the stage buttons on the plants you're looking at. Harvest one to see the puff, and check the bush disappears.
+4. **GIVE 5**, plant them in a large planter, and use the stage buttons on the plants you're looking at. Harvest one and check the bush disappears.
 5. Restart the server. Buds should come back on the right plants.
 6. Spawn about 200 plants and watch server FPS. Lower `Maximum bud bushes on the server` if needed.
 
@@ -101,7 +99,6 @@ Like Rust's own plant panel, the label hides while you hold a weapon or tool: me
 
 ## 4. Things to fill in
 
-- `Harvest puff effect prefab`: the default is a small dust puff (`survey_explosion`). Try other effect paths with **PLAY HARVEST PUFF** until you find a small smoke you like. Rust can't recolour effects, so the puff looks the same for every strain.
 
 ## 5. If it doesn't load
 
