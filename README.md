@@ -129,6 +129,9 @@ the config under "Name for ordinary hemp plants" / "Picture for ordinary hemp pl
 - **Preload on join:** a couple of seconds after a player joins, every panel picture is sent to them as an
   invisible 1-pixel image off the edge of the screen. Their game downloads and keeps them all, so the panel
   opens with every picture already there. Turn off with "Preload panel pictures when a player joins".
+- **Shown only when built:** the panel (and the dealer laptop) is built off screen and moved into view 0.3 s
+  later, so it appears all at once instead of piece by piece. Change the wait with "Menus: build off screen
+  and show after this many seconds".
 - **Tabs switch without redrawing:** opening the panel builds all six tabs at once; switching tab just moves
   pages in and out of view using Rust's in-place UI update (`"update": true`). Nothing is deleted or downloaded
   again. If a Rust or Oxide/Carbon version ever stops tabs from switching, set

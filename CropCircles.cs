@@ -142,6 +142,7 @@ namespace Oxide.Plugins
             [JsonProperty("Team limit label")] public string TeamLimit = "5";
             [JsonProperty("Next wipe (UTC, ISO 8601)")] public string NextWipeUtc = "2027-01-07T19:00:00Z";
             [JsonProperty("Map label")] public string MapLabel = "[MAP SIZE] · [SEED]";
+            [JsonProperty("Menus: build off screen and show after this many seconds, so they appear fully loaded")] public float RevealDelay = 0.3f;
             [JsonProperty("Website (shown in the footer)")] public string Website = "www.cropcirclesrust.co.uk";
             [JsonProperty("Discord invite")] public string Discord = "discord.gg/[YOUR-INVITE]";
             [JsonProperty("Store URL")] public string Store = "[YOUR-STORE-URL]";
@@ -1855,7 +1856,7 @@ namespace Oxide.Plugins
             c.Add(new CuiPanel
             {
                 Image = { Color = "0 0 0 0.35", Material = "assets/content/ui/uibackgroundblur.mat" },
-                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" },
+                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = HiddenOffset, OffsetMax = HiddenOffset },
                 CursorEnabled = true
             }, "Overlay", RootUi);
             c.Add(new CuiPanel
@@ -1879,6 +1880,25 @@ namespace Oxide.Plugins
 
             CuiHelper.AddUi(player, c);
             DrawNavAndContent(player, tab);
+            RevealLater(player, RootUi, () => openTab.ContainsKey(player.userID));
+        }
+
+        // Menus are built off screen, then moved on screen a moment later, so the player never sees the pictures
+        // and text pop in one by one. The move is a CUI "update" of the root's position only.
+        private const string HiddenOffset = "20000 20000";
+        private readonly Dictionary<string, Timer> revealTimers = new Dictionary<string, Timer>();
+
+        private void RevealLater(BasePlayer player, string root, Func<bool> stillOpen)
+        {
+            var key = player.UserIDString + root;
+            Timer old;
+            if (revealTimers.TryGetValue(key, out old)) old?.Destroy();
+            revealTimers[key] = timer.Once(Mathf.Max(0.05f, config.RevealDelay), () =>
+            {
+                revealTimers.Remove(key);
+                if (player == null || !player.IsConnected || !stillOpen()) return;
+                CuiHelper.AddUi(player, "[{\"name\":\"" + root + "\",\"update\":true,\"components\":[{\"type\":\"RectTransform\",\"offsetmin\":\"0 0\",\"offsetmax\":\"0 0\"}]}]");
+            });
         }
 
         private void ReadOnlyField(CuiElementContainer c, string text, float x, float y, float w, float h)
@@ -2145,7 +2165,7 @@ namespace Oxide.Plugins
             c.Add(new CuiPanel
             {
                 Image = { Color = "0 0 0 0.35", Material = "assets/content/ui/uibackgroundblur.mat" },
-                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" },
+                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = HiddenOffset, OffsetMax = HiddenOffset },
                 CursorEnabled = true
             }, "Overlay", LaptopUi);
             c.Add(new CuiPanel
@@ -2179,6 +2199,7 @@ namespace Oxide.Plugins
             DrawSellButtons(c, player, page);
             page = was;
             CuiHelper.AddUi(player, c);
+            RevealLater(player, LaptopUi, () => LaptopOpen(player));
         }
 
         // Your buds by strain: grams, what they'd pay sold 1 g at a time, and in the biggest deals that fit.
