@@ -218,6 +218,12 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: item they are made from (an item players can't get otherwise)")] public string BudItem = "bleach";
             [JsonProperty("Buds: name ({name} = strain name)")] public string BudsNameFormat = "{name} Buds";
             [JsonProperty("Buds: keep the cloth a harvest normally gives")] public bool BudsKeepCloth = true;
+            [JsonProperty("ScrapCoin: starting / average price in scrap")] public float CoinBasePrice = 100f;
+            [JsonProperty("ScrapCoin: price moves every this many minutes")] public float CoinTickMinutes = 5f;
+            [JsonProperty("ScrapCoin: how wild each move is (0.03 = about 3%)")] public float CoinVolatility = 0.03f;
+            [JsonProperty("ScrapCoin: daily 1 hour spike, lowest multiplier")] public float CoinSpikeMin = 1.8f;
+            [JsonProperty("ScrapCoin: daily 1 hour spike, highest multiplier")] public float CoinSpikeMax = 3f;
+            [JsonProperty("ScrapCoin: fee on every buy and sell (0.02 = 2%)")] public float CoinFee = 0.02f;
             [JsonProperty("Dealer PC: Twitch Rivals desks open the dealer PC")] public bool LaptopEnabled = true;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Dealer PC: desk prefab names containing any of these")] public List<string> LaptopPrefabs = new List<string> { "twitchrivals" };
             [JsonProperty("Dealer PC: any player's desk works (false = only desks placed by admins)")] public bool LaptopAnyDesk = false;
@@ -495,6 +501,7 @@ namespace Oxide.Plugins
         {
             permission.RegisterPermission(PermAdmin, this);
             LoadData();
+            coin = Interface.Oxide.DataFileSystem.ReadObject<CoinData>(Name + "_ScrapCoin") ?? new CoinData();
         }
 
         // Every hemp plant on the map. Plants have no hit shape on the server, so they can't be found by looking around.
@@ -517,6 +524,7 @@ namespace Oxide.Plugins
 
         private void OnServerInitialized()
         {
+            CoinStart();
             foreach (var e in BaseNetworkable.serverEntities)
             {
                 var g = e as GrowableEntity;
@@ -535,6 +543,7 @@ namespace Oxide.Plugins
 
         private void Unload()
         {
+            SaveCoin();
             if (budDef != null && budStackBefore > 0) budDef.stackable = budStackBefore;
             foreach (var ht in hitTests.Values) ht?.Destroy();
             foreach (var p in BasePlayer.activePlayerList)
@@ -2349,37 +2358,168 @@ namespace Oxide.Plugins
         private void APanel(CuiElementContainer c, string parent, string hex, char side, float x, float y, float w, float h) =>
             c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { Color = Hex(hex) }, RectA(side, x, y, w, h) } });
 
-        // ScrapCoin: a crypto-wallet app. Portfolio value, a price chart, and your assets (scrap and buds).
+        // ---------------- ScrapCoin ----------------
+        // A coin whose price in scrap drifts up and down over the wipe, with one random 1-hour spike every day.
+        // Players buy coins with scrap and sell them back (a small fee each way). Kept in data/CropCircles_ScrapCoin.json.
+        private class CoinData
+        {
+            public double Price;
+            public List<double> History = new List<double>();
+            public Dictionary<ulong, long> Holdings = new Dictionary<ulong, long>();
+            public DateTime NextSpike;
+            public DateTime SpikeEnd;
+            public double SpikeMult = 1;
+        }
+        private CoinData coin;
+        private Timer coinTimer;
+        private readonly Dictionary<ulong, string> coinNote = new Dictionary<ulong, string>();
+        private const int CoinHistoryMax = 288;   // a day of 5-minute moves
+
+        // A new wipe starts a new coin: price back to normal, everyone's holdings cleared.
+        private void OnNewSave(string filename)
+        {
+            coin = new CoinData();
+            SaveCoin();
+        }
+
+        private void SaveCoin() { if (coin != null) Interface.Oxide.DataFileSystem.WriteObject(Name + "_ScrapCoin", coin); }
+        private bool CoinSpiking => coin != null && DateTime.UtcNow < coin.SpikeEnd;
+
+        private void CoinStart()
+        {
+            if (coin == null) coin = new CoinData();
+            if (coin.Price <= 0) coin.Price = Math.Max(1, config.CoinBasePrice);
+            if (coin.History.Count == 0) coin.History.Add(coin.Price);
+            if (coin.NextSpike == default(DateTime) || coin.NextSpike < DateTime.UtcNow.AddDays(-1)) coin.NextSpike = DateTime.UtcNow.AddHours(UnityEngine.Random.Range(1f, 24f));
+            coinTimer?.Destroy();
+            coinTimer = timer.Every(Mathf.Max(0.5f, config.CoinTickMinutes) * 60f, CoinTick);
+        }
+
+        private static double Gauss() => Math.Sqrt(-2 * Math.Log(1 - UnityEngine.Random.value * 0.999999)) * Math.Cos(2 * Math.PI * UnityEngine.Random.value);
+
+        private void CoinTick()
+        {
+            var now = DateTime.UtcNow;
+            if (now >= coin.NextSpike)
+            {
+                // the spike: one hour, a random size, then the next one at a random time tomorrow
+                coin.SpikeEnd = coin.NextSpike.AddHours(1);
+                coin.SpikeMult = UnityEngine.Random.Range(Mathf.Max(1f, config.CoinSpikeMin), Mathf.Max(config.CoinSpikeMin, config.CoinSpikeMax));
+                coin.NextSpike = coin.NextSpike.Date.AddDays(1).AddHours(UnityEngine.Random.Range(0f, 24f));
+                if (coin.NextSpike < now) coin.NextSpike = now.AddHours(UnityEngine.Random.Range(12f, 36f));
+            }
+            var target = Math.Log(Math.Max(1, config.CoinBasePrice) * (CoinSpiking ? coin.SpikeMult : 1));
+            var pull = CoinSpiking ? 0.45 : 0.06;    // jumps up fast in a spike, drifts back slowly after
+            var lp = Math.Log(coin.Price) + pull * (target - Math.Log(coin.Price)) + Gauss() * config.CoinVolatility;
+            coin.Price = Math.Max(1, Math.Min(Math.Exp(lp), config.CoinBasePrice * 20));
+            coin.History.Add(coin.Price);
+            if (coin.History.Count > CoinHistoryMax) coin.History.RemoveRange(0, coin.History.Count - CoinHistoryMax);
+            SaveCoin();
+            foreach (var p in BasePlayer.activePlayerList)
+                if (LaptopOpen(p) && CurrentApp(p) == "wallet") DrawPcApp(p);
+        }
+
+        private int CoinBuyPrice => Mathf.CeilToInt((float)(coin.Price * (1 + config.CoinFee)));
+        private int CoinSellPrice => Mathf.Max(0, Mathf.FloorToInt((float)(coin.Price * (1 - config.CoinFee))));
+        private long CoinsOf(BasePlayer player) { long n; return coin.Holdings.TryGetValue(player.userID, out n) ? n : 0; }
+
+        // ScrapCoin: a bitcoin-style wallet. Price and chart, what you hold, buy and sell buttons.
         private void DrawWalletApp(CuiElementContainer c, BasePlayer player)
         {
-            string ink = Hex("#0A0B0D"), grey = Hex("#5B616E"), green = Hex("#05B169");
-            int grams, sellAll;
-            CountBuds(player, out grams, out sellAll);
-            var held = BudItems(player).GroupBy(it => BudStrain(it).Key).Select(g => new { Strain = BudStrain(g.First()), Grams = g.Sum(it => it.amount) }).OrderByDescending(h => h.Grams).ToList();
-            var buds = held.Sum(h => DealValue(h.Grams, h.Strain));
+            string ink = Hex("#0A0B0D"), grey = Hex("#5B616E"), green = Hex("#05B169"), red = Hex("#DF5F67");
+            var price = Mathf.RoundToInt((float)coin.Price);
+            var dayAgo = coin.History.Count > 0 ? coin.History[0] : coin.Price;
+            var change = dayAgo > 0 ? (coin.Price / dayAgo - 1) * 100 : 0;
+            AppIconEl(c, page, "wallet", RectA('L', 0, 0, 40, 40));
+            ATxt(c, page, "ScrapCoin  <size=12><color=#5B616E>SCRC</color></size>", 16, FontBold, TextAnchor.UpperLeft, ink, 'L', 50, 0, 300, 20);
+            ATxt(c, page, $"<size=12>{(change >= 0 ? "+" : "")}{change:0.0}% today</size>", 12, FontBold, TextAnchor.UpperLeft, change >= 0 ? green : red, 'L', 50, 21, 200, 18);
+            ATxt(c, page, $"{price} {CurrencyName()}", 30, FontBold, TextAnchor.MiddleRight, ink, 'R', 0, 0, 300, 40);
+            if (CoinSpiking) { APanel(c, page, "#05B169", 'R', 310, 9, 96, 22); ATxt(c, page, "PUMPING", 12, FontBold, TextAnchor.MiddleCenter, Hex("#FFFFFF"), 'R', 310, 9, 96, 22); }
+            // chart: one bar per move, the last 8 hours
+            var pts = coin.History.Skip(Math.Max(0, coin.History.Count - 96)).ToList();
+            var lo = pts.Min() * 0.95; var hi = pts.Max() * 1.02; if (hi - lo < 1) hi = lo + 1;
+            var chart = LaptopUi + ".Chart";
+            c.Add(new CuiElement { Parent = page, Name = chart, Components = { new CuiImageComponent { Color = Hex("#F5F8FF") }, RectA('S', 0, 50, 0, 150) } });
+            for (var i = 0; i < pts.Count; i++)
+            {
+                var f = (float)((pts[i] - lo) / (hi - lo));
+                var x0 = i / 96f; var x1 = (i + 0.7f) / 96f;
+                c.Add(new CuiPanel { Image = { Color = Hex(i == pts.Count - 1 ? "#05B169" : "#0052FF") }, RectTransform = { AnchorMin = $"{F(x0)} 0", AnchorMax = $"{F(x1)} {F(Mathf.Clamp(f, 0.02f, 1f))}" } }, chart);
+            }
+            ATxt(c, page, "Last 8 hours", 10, FontRegular, TextAnchor.UpperRight, grey, 'R', 4, 54, 200, 14);
+            // holdings
+            var mine = CoinsOf(player);
             var bal = GetBalance(player);
-            ATxt(c, page, "Your portfolio", 13, FontRegular, TextAnchor.MiddleLeft, grey, 'L', 0, 0, 300, 18);
-            ATxt(c, page, $"{bal + buds} {CurrencyName()}", 34, FontBold, TextAnchor.MiddleLeft, ink, 'L', 0, 18, 500, 42);
-            ATxt(c, page, buds > 0 ? $"+{buds} {CurrencyName()} in buds" : "No buds yet. Time to grow.", 13, FontBold, TextAnchor.MiddleLeft, buds > 0 ? green : grey, 'L', 0, 60, 400, 18);
-            AImg(c, page, "app_chart.png", 'S', 0, 86, 0, 110);
-            APanel(c, page, "#E8EAEE", 'S', 0, 202, 0, 1);
-            ATxt(c, page, "Assets", 16, FontBold, TextAnchor.MiddleLeft, ink, 'L', 0, 208, 200, 24);
-            var rows = new List<string[]> { new[] { "app_wallet.png", "Scrap", $"{bal} {CurrencyName()}", $"{bal} {CurrencyName()}" } };
-            foreach (var h in held.Take(4))
+            APanel(c, page, "#E8EAEE", 'S', 0, 210, 0, 1);
+            ATxt(c, page, "YOU OWN", 10, FontBold, TextAnchor.UpperLeft, grey, 'L', 0, 218, 200, 14);
+            ATxt(c, page, $"{mine} SCRC  <size=13><color=#5B616E>~{mine * CoinSellPrice} {CurrencyName()}</color></size>", 20, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 232, 500, 26);
+            ATxt(c, page, "CASH", 10, FontBold, TextAnchor.UpperRight, grey, 'R', 0, 218, 200, 14);
+            ATxt(c, page, $"{bal} {CurrencyName()}", 20, FontBold, TextAnchor.UpperRight, ink, 'R', 0, 232, 300, 26);
+            // buy and sell
+            var amounts = new[] { "1", "10", "100", "max" };
+            ATxt(c, page, $"BUY  <color=#5B616E>{CoinBuyPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 272, 300, 14);
+            ATxt(c, page, $"SELL  <color=#5B616E>{CoinSellPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 330, 300, 14);
+            for (var i = 0; i < 4; i++)
             {
-                var icon = string.IsNullOrEmpty(h.Strain.BudIcon) ? (h.Strain.Key == "home" ? config.HomeGrownBudIcon : "buds_og_kush.png") : h.Strain.BudIcon;
-                rows.Add(new[] { icon, h.Strain.Name, $"{h.Grams} g", $"{DealValue(h.Grams, h.Strain)} {CurrencyName()}" });
+                var x = i * 120f;
+                APanel(c, page, "#0052FF", 'L', x, 288, 112, 34);
+                ATxt(c, page, amounts[i] == "max" ? "Buy max" : "Buy " + amounts[i], 14, FontBold, TextAnchor.MiddleCenter, Hex("#FFFFFF"), 'L', x, 288, 112, 34);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin buy " + amounts[i], Color = "0 0 0 0" }, RectA('L', x, 288, 112, 34) } });
+                APanel(c, page, "#EEF0F3", 'L', x, 346, 112, 34);
+                ATxt(c, page, amounts[i] == "max" ? "Sell all" : "Sell " + amounts[i], 14, FontBold, TextAnchor.MiddleCenter, ink, 'L', x, 346, 112, 34);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin sell " + amounts[i], Color = "0 0 0 0" }, RectA('L', x, 346, 112, 34) } });
             }
-            for (var i = 0; i < rows.Count; i++)
+            string note;
+            ATxt(c, page, coinNote.TryGetValue(player.userID, out note) ? note : $"{Mathf.RoundToInt(config.CoinFee * 100)}% fee on every trade. Price moves every {Mathf.RoundToInt(config.CoinTickMinutes)} min, with a big spike once a day.", 12, FontRegular, TextAnchor.UpperLeft, grey, 'S', 0, 394, 0, 36);
+        }
+
+        [ConsoleCommand("cropcircles.coin")]
+        private void CmdCoin(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !LaptopOpen(player) || CurrentApp(player) != "wallet") return;
+            var buy = arg.GetString(0) == "buy";
+            var what = arg.GetString(1, "1");
+            long asked;
+            if (what != "max" && (!long.TryParse(what, out asked) || asked <= 0)) return;
+            var mine = CoinsOf(player);
+            string note;
+            if (buy)
             {
-                var y = 236f + i * 40f;
-                if (i == 0) AppIconEl(c, page, "wallet", RectA('L', 0, y + 4, 30, 30));
-                else AImg(c, page, rows[i][0], 'L', 0, y + 4, 30, 30);
-                ATxt(c, page, rows[i][1], 15, FontBold, TextAnchor.UpperLeft, ink, 'L', 42, y + 3, 300, 18);
-                ATxt(c, page, rows[i][2], 12, FontRegular, TextAnchor.UpperLeft, grey, 'L', 42, y + 21, 300, 16);
-                ATxt(c, page, rows[i][3], 15, FontBold, TextAnchor.MiddleRight, ink, 'R', 0, y, 300, 38);
-                APanel(c, page, "#E8EAEE", 'S', 42, y + 39, 0, 1);
+                var each = CoinBuyPrice;
+                var can = each > 0 ? GetBalance(player) / each : 0;
+                long n = what == "max" ? can : Math.Min(can, long.Parse(what));  // (checked above)
+                if (n <= 0) note = $"<color=#DF5F67>Not enough {CurrencyName()}.</color> One SCRC costs {each}.";
+                else if (!TakeBalance(player, (int)(n * each))) note = "<color=#DF5F67>Payment failed.</color> Nothing was charged.";
+                else { coin.Holdings[player.userID] = mine + n; note = $"<color=#05B169>Bought {n} SCRC</color> for {n * each} {CurrencyName()}."; }
             }
+            else
+            {
+                long n = what == "max" ? mine : Math.Min(mine, long.Parse(what));
+                if (n <= 0) note = "<color=#DF5F67>You don't own any SCRC.</color>";
+                else
+                {
+                    var pay = (int)(n * CoinSellPrice);
+                    coin.Holdings[player.userID] = mine - n;
+                    PayOut(player, pay);
+                    note = $"<color=#05B169>Sold {n} SCRC</color> for {pay} {CurrencyName()}.";
+                }
+            }
+            coinNote[player.userID] = note;
+            SaveCoin();
+            DrawPcApp(player);
+            timer.Once(6f, () => { string cur; if (coinNote.TryGetValue(player.userID, out cur) && cur == note) { coinNote.Remove(player.userID); if (player != null && LaptopOpen(player) && CurrentApp(player) == "wallet") DrawPcApp(player); } });
+        }
+
+        // Pays out currency; scrap comes in full stacks so big payouts don't overflow a slot.
+        private void PayOut(BasePlayer player, int amount)
+        {
+            if (amount <= 0) return;
+            var cur = config.Currency.ToLowerInvariant();
+            if (cur == "economics" || cur == "serverrewards") { Refund(player, amount); return; }
+            var def = ItemManager.FindItemDefinition(config.ScrapItem);
+            var stack = def == null ? amount : Math.Max(1, def.stackable);
+            while (amount > 0) { var n = Math.Min(stack, amount); Refund(player, n); amount -= n; }
         }
 
         // GrowTube: a video site. Search bar, then a grid of "videos" (grow tips) with thumbnails.
