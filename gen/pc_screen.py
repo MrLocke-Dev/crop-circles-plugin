@@ -66,3 +66,6 @@ cx = WW - 46 + 23
 wd.line([int((cx - 5) * S), int(11 * S), int((cx + 5) * S), int(21 * S)], fill=g, width=lw)
 wd.line([int((cx - 5) * S), int(21 * S), int((cx + 5) * S), int(11 * S)], fill=g, width=lw)
 win.save(os.path.join(D, 'pc_window.png'))
+
+# ---- the window's minimise / maximise / close glyphs on their own, for the maximised window
+win.crop((int((WW - 46 * 3) * S), int(1 * S), int((WW - 1) * S), int((TB - 1) * S))).save(os.path.join(D, 'win_buttons.png'))

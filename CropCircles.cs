@@ -236,7 +236,7 @@ namespace Oxide.Plugins
             {
                 // UK weights and names (scrap = £)
                 new BudDeal { Name = "Box", Grams = 1008f, Price = 4000, Button = "BOX" },
-                new BudDeal { Name = "Half a box", Grams = 504f, Price = 2250, Button = "HALF BOX" },
+                new BudDeal { Name = "Half a box", Grams = 504f, Price = 2250, Button = "1/2 BOX" },
                 new BudDeal { Name = "9-bar", Grams = 252f, Price = 1250, Button = "9-BAR" },
                 new BudDeal { Name = "Oz", Grams = 28f, Price = 200, Button = "OZ" },
                 new BudDeal { Name = "Bag", Grams = 1f, Price = 10, Button = "BAG" }
@@ -267,7 +267,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 22 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 23 };
 
         protected override void LoadConfig()
         {
@@ -435,6 +435,12 @@ namespace Oxide.Plugins
                     if (Mathf.Approximately(config.ClothPerBudGram, 2f)) config.ClothPerBudGram = 0.5f;
                     config.ConfigVersion = 22;
                     Puts("Config updated to version 22: harvest cloth is half the grams of buds.");
+                }
+                if (config.ConfigVersion < 23)
+                {
+                    foreach (var d in config.BudDeals ?? new List<BudDeal>()) if (d != null && d.Button == "HALF BOX") d.Button = "1/2 BOX";
+                    config.ConfigVersion = 23;
+                    Puts("Config updated to version 23: the half box button reads 1/2 BOX.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -716,7 +722,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "win_buttons.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2173,7 +2179,6 @@ namespace Oxide.Plugins
 
             // The whole screen becomes a computer monitor like Rust's own Computer Station screen (pc_screen.png is
             // stretched to fill it, covering Rust's screen), showing a desktop with a taskbar and the DealerNet app open.
-            const string Glass0 = "0.05234", Glass1 = "0.94766", GlassTop = "0.95417", GlassBottom = "0.04167";
             var c = new CuiElementContainer();
             c.Add(new CuiElement
             {
@@ -2188,14 +2193,9 @@ namespace Oxide.Plugins
             Txt(c, LaptopUi + ".Icons", "Crop Circles", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 44, 80, 30, 158);
             Img(c, LaptopUi + ".Icons", budIcon, 20, 84, 40, 40, 158);
             Txt(c, LaptopUi + ".Icons", "DealerNet", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 128, 80, 30, 158);
-            Btn(c, LaptopUi + ".Icons", "cropcircles.pc.app open", 0, 80, 80, 66, 158);   // click DealerNet to open it
+            Btn(c, LaptopUi + ".Icons", "cropcircles.pc.icon", 0, 80, 80, 66, 158);   // double-click DealerNet to open it
 
             // taskbar: start button and the open app in the middle, clock on the right
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = "-46 0", OffsetMax = "46 36" } }, LaptopUi, LaptopUi + ".Taskbar");
-            Img(c, LaptopUi + ".Taskbar", "logo.png", 12, 6, 24, 24, 36);
-            Btn(c, LaptopUi + ".Taskbar", "cropcircles.pc.start", 6, 0, 36, 36, 36);
-            Img(c, LaptopUi + ".Taskbar", budIcon, 56, 5, 26, 26, 36);
-            Btn(c, LaptopUi + ".Taskbar", "cropcircles.pc.app taskbar", 50, 0, 38, 36, 36);
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass1} {GlassBottom}", AnchorMax = $"{Glass1} {GlassBottom}", OffsetMin = "-120 0", OffsetMax = "-14 36" } }, LaptopUi, LaptopUi + ".Clock");
             var now = DateTime.Now;
             Txt(c, LaptopUi + ".Clock", $"{now:HH:mm}\n<size=10><color=#A99FB8>{now:dd/MM/yyyy}</color></size>", 12, FontBold, TextAnchor.MiddleRight, ColText, 0, 0, 106, 36, 36);
@@ -2207,56 +2207,121 @@ namespace Oxide.Plugins
 
         // ---- the PC works like a desktop: click DealerNet to open the app; close (X) or minimise (-) it;
         // the taskbar icon opens, minimises or brings it back; the start button has Shut down (gets you up).
-        private enum PcApp { Closed, Open, Minimised }
+        private enum PcApp { Closed, Open, Minimised, Maximised }
         private readonly Dictionary<ulong, PcApp> pcApp = new Dictionary<ulong, PcApp>();
-        private const string PcActiveUi = "CropCircles.Laptop.Active";
+        private readonly Dictionary<ulong, bool> pcWasMax = new Dictionary<ulong, bool>();
         private const string PcStartUi = "CropCircles.Laptop.Start";
 
         private bool AppShown(BasePlayer player)
         {
             PcApp st;
-            return LaptopOpen(player) && pcApp.TryGetValue(player.userID, out st) && st == PcApp.Open;
+            return LaptopOpen(player) && pcApp.TryGetValue(player.userID, out st) && (st == PcApp.Open || st == PcApp.Maximised);
         }
 
         // Draws the taskbar marker and, if open, the app window, from the player's app state.
+        private const string Glass0 = "0.05234", Glass1 = "0.94766", GlassTop = "0.95417", GlassBottom = "0.04167", DesktopBottom = "0.09167";
+        private const string PcTaskbarUi = "CropCircles.Laptop.Taskbar";
+
+        // Draws the taskbar and, if open, the app window, from the player's app state.
         private void DrawPcApp(BasePlayer player)
         {
             PcApp state;
             pcApp.TryGetValue(player.userID, out state);
             CuiHelper.DestroyUi(player, LaptopFrameUi);
-            CuiHelper.DestroyUi(player, PcActiveUi);
+            CuiHelper.DestroyUi(player, PcTaskbarUi);
             var c = new CuiElementContainer();
-            if (state != PcApp.Closed)  // green line = open, short grey line = minimised
-                c.Add(new CuiPanel { Image = { Color = state == PcApp.Open ? "0.608 0.890 0.227 1" : "0.66 0.62 0.72 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = state == PcApp.Open ? "62 2" : "65 2", OffsetMax = state == PcApp.Open ? "76 4" : "73 4" } }, LaptopUi + ".Taskbar", PcActiveUi);
-            if (state == PcApp.Open)
+            var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
+
+            // taskbar: the start button, plus the app's icon while it's running (green line = open, grey = minimised)
+            var running = state != PcApp.Closed;
+            var half = running ? 46 : 24;
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = $"{-half} 0", OffsetMax = $"{half} 36" } }, LaptopUi, PcTaskbarUi);
+            Img(c, PcTaskbarUi, "logo.png", 12, 6, 24, 24, 36);
+            Btn(c, PcTaskbarUi, "cropcircles.pc.start", 6, 0, 36, 36, 36);
+            if (running)
             {
-                var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
-            // the DealerNet app window, in the middle of the desktop
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-406 -231.5", OffsetMax = "406 264.5" } }, LaptopUi, LaptopFrameUi);
-            Img(c, LaptopFrameUi, "pc_window.png", 0, 0, 812, 496, 496);
-            Img(c, LaptopFrameUi, budIcon, 12, 7, 18, 18, 496);
-            Txt(c, LaptopFrameUi, "DealerNet", 12, FontBold, TextAnchor.MiddleLeft, ColText, 38, 0, 300, 32, 496);
-            Btn(c, LaptopFrameUi, "cropcircles.pc.app close", 766, 0, 46, 32, 496);
-            Btn(c, LaptopFrameUi, "cropcircles.pc.app min", 674, 0, 46, 32, 496);
-            Container(c, LaptopFrameUi, LaptopContentUi, 14, 46, ContentW, ContentH, 496);
-            var was = page;
-            page = LaptopContentUi;
-            Heading(c, "Dealer PC");
-            Txt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 180, 6, 390, 32, ContentH);
-            Img(c, page, "balance.png", 584, 6, 200, 32, ContentH);
-            Txt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 598, 6, 80, 32, ContentH);
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, page, BalanceUi);
-            Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
+                Img(c, PcTaskbarUi, budIcon, 56, 5, 26, 26, 36);
+                Btn(c, PcTaskbarUi, "cropcircles.pc.app taskbar", 50, 0, 38, 36, 36);
+                var shown = state != PcApp.Minimised;
+                c.Add(new CuiPanel { Image = { Color = shown ? "0.608 0.890 0.227 1" : "0.66 0.62 0.72 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = shown ? "62 2" : "65 2", OffsetMax = shown ? "76 4" : "73 4" } }, PcTaskbarUi);
+            }
 
-            DrawLaptopStock(c, player);
+            if (state == PcApp.Open || state == PcApp.Maximised)
+            {
+                if (state == PcApp.Open)
+                {
+                    // a window in the middle of the desktop
+                    c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-406 -231.5", OffsetMax = "406 264.5" } }, LaptopUi, LaptopFrameUi);
+                    Img(c, LaptopFrameUi, "pc_window.png", 0, 0, 812, 496, 496);
+                    c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "14 14", OffsetMax = $"{F(14 + ContentW)} {F(14 + ContentH)}" } }, LaptopFrameUi, LaptopContentUi);
+                }
+                else
+                {
+                    // maximised: fills the desktop above the taskbar, page in the middle
+                    c.Add(new CuiPanel { Image = { Color = "0.275 0.251 0.314 1" }, RectTransform = { AnchorMin = $"{Glass0} {DesktopBottom}", AnchorMax = $"{Glass1} {GlassTop}" } }, LaptopUi, LaptopFrameUi);
+                    c.Add(new CuiPanel { Image = { Color = "0.094 0.082 0.114 1" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "1 -32", OffsetMax = "-1 -1" } }, LaptopFrameUi);
+                    c.Add(new CuiPanel { Image = { Color = "0.086 0.071 0.110 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "1 1", OffsetMax = "-1 -33" } }, LaptopFrameUi);
+                    c.Add(new CuiElement { Parent = LaptopFrameUi, Components = { Raw("win_buttons.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "1 1", AnchorMax = "1 1", OffsetMin = "-139 -31", OffsetMax = "-1 -1" } } });
+                    c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-ContentW / 2)} {F(-ContentH / 2 - 16)}", OffsetMax = $"{F(ContentW / 2)} {F(ContentH / 2 - 16)}" } }, LaptopFrameUi, LaptopContentUi);
+                }
+                // title bar: icon, name, and the three buttons (top-right corner, whichever size the window is)
+                c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -32", OffsetMax = "0 0" } }, LaptopFrameUi, LaptopFrameUi + ".Bar");
+                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Components = { Raw(budIcon, "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" } } });
+                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Components = { new CuiTextComponent { Text = "DealerNet", FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
+                var cmds = new[] { "min", "max", "close" };
+                for (var i = 0; i < 3; i++)
+                    c.Add(new CuiButton { Button = { Command = "cropcircles.pc.app " + cmds[i], Color = "0 0 0 0" }, RectTransform = { AnchorMin = "1 0", AnchorMax = "1 1", OffsetMin = $"{-138 + i * 46} 0", OffsetMax = $"{-92 + i * 46} 0" }, Text = { Text = "" } }, LaptopFrameUi + ".Bar");
 
-            Img(c, page, "sell_bar.png", 0, 382, 784, 54, ContentH);
-            Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
-            Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
-            DrawSellLine(c, player, page);
-            DrawSellButtons(c, player, page);
+                var was = page;
+                page = LaptopContentUi;
+                Heading(c, "Dealer PC");
+                Txt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 180, 6, 390, 32, ContentH);
+                Img(c, page, "balance.png", 584, 6, 200, 32, ContentH);
+                Txt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 598, 6, 80, 32, ContentH);
+                c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, page, BalanceUi);
+                Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
+                DrawLaptopStock(c, player);
+                Img(c, page, "sell_bar.png", 0, 382, 784, 54, ContentH);
+                Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
+                Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
+                DrawSellLine(c, player, page);
+                DrawSellButtons(c, player, page);
                 page = was;
             }
+            CuiHelper.AddUi(player, c);
+        }
+
+        // Desktop icon: one click selects it (outline), a second click within half a second opens the app.
+        private readonly Dictionary<ulong, float> iconClick = new Dictionary<ulong, float>();
+        private const string PcSelUi = "CropCircles.Laptop.Sel";
+
+        [ConsoleCommand("cropcircles.pc.icon")]
+        private void CmdPcIcon(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !LaptopOpen(player)) return;
+            float last;
+            var now = Time.realtimeSinceStartup;
+            CuiHelper.DestroyUi(player, PcSelUi);
+            if (iconClick.TryGetValue(player.userID, out last) && now - last <= 0.5f)
+            {
+                iconClick.Remove(player.userID);
+                PcApp st;
+                pcApp.TryGetValue(player.userID, out st);
+                if (st == PcApp.Closed || st == PcApp.Minimised) pcApp[player.userID] = PcApp.Open;
+                CuiHelper.DestroyUi(player, PcStartUi);
+                startShown.Remove(player.userID);
+                DrawPcApp(player);
+                return;
+            }
+            iconClick[player.userID] = now;
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "0 12", OffsetMax = "80 78" } }, LaptopUi + ".Icons", PcSelUi);
+            var col = "0.47 0.43 0.55 1";
+            c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -1", OffsetMax = "0 0" } }, PcSelUi);
+            c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 1" } }, PcSelUi);
+            c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "0 0", OffsetMax = "1 0" } }, PcSelUi);
+            c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "1 0", AnchorMax = "1 1", OffsetMin = "-1 0", OffsetMax = "0 0" } }, PcSelUi);
             CuiHelper.AddUi(player, c);
         }
 
@@ -2271,8 +2336,17 @@ namespace Oxide.Plugins
             {
                 case "open": state = PcApp.Open; break;
                 case "close": state = PcApp.Closed; break;
-                case "min": state = PcApp.Minimised; break;
-                case "taskbar": state = state == PcApp.Open ? PcApp.Minimised : PcApp.Open; break;
+                case "min": pcWasMax[player.userID] = state == PcApp.Maximised; state = PcApp.Minimised; break;
+                case "max": state = state == PcApp.Maximised ? PcApp.Open : PcApp.Maximised; break;
+                case "taskbar":
+                    if (state == PcApp.Minimised)
+                    {
+                        bool wasMax;
+                        state = pcWasMax.TryGetValue(player.userID, out wasMax) && wasMax ? PcApp.Maximised : PcApp.Open;
+                    }
+                    else if (state == PcApp.Closed) state = PcApp.Open;
+                    else { pcWasMax[player.userID] = state == PcApp.Maximised; state = PcApp.Minimised; }
+                    break;
             }
             pcApp[player.userID] = state;
             CuiHelper.DestroyUi(player, PcStartUi);
@@ -2346,6 +2420,8 @@ namespace Oxide.Plugins
         {
             if (player == null || !laptopDesk.Remove(player.userID)) return;
             pcApp.Remove(player.userID);
+            pcWasMax.Remove(player.userID);
+            iconClick.Remove(player.userID);
             startShown.Remove(player.userID);
             CuiHelper.DestroyUi(player, LaptopUi);
         }
