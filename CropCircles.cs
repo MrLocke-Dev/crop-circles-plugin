@@ -217,6 +217,11 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: item they are made from (an item players can't get otherwise)")] public string BudItem = "bleach";
             [JsonProperty("Buds: name ({name} = strain name)")] public string BudsNameFormat = "{name} Buds";
             [JsonProperty("Buds: keep the cloth a harvest normally gives")] public bool BudsKeepCloth = true;
+            [JsonProperty("Dealer laptop: Twitch Rivals desks open the dealer laptop")] public bool LaptopEnabled = true;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Dealer laptop: desk prefab names containing any of these")] public List<string> LaptopPrefabs = new List<string> { "twitchrivals" };
+            [JsonProperty("Dealer laptop: any player's desk works (false = only desks placed by admins)")] public bool LaptopAnyDesk = false;
+            [JsonProperty("Dealer laptop: buds can only be sold at a dealer laptop")] public bool SellOnlyAtLaptop = true;
+            [JsonProperty("Dealer laptop: how far from the desk you can be while selling (metres)")] public float LaptopRange = 4f;
             [JsonProperty("Buds: cloth per gram of buds harvested (0.5 = half the buds; 0 = Rust's normal cloth)")] public float ClothPerBudGram = 0.5f;
             [JsonProperty("Buds: fewer grams from an unhealthy plant")] public bool BudsScaleByHealth = true;
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
@@ -528,6 +533,7 @@ namespace Oxide.Plugins
             foreach (var p in BasePlayer.activePlayerList)
             {
                 CuiHelper.DestroyUi(p, RootUi);
+                CuiHelper.DestroyUi(p, LaptopUi);
                 CuiHelper.DestroyUi(p, TestUi);
                 CuiHelper.DestroyUi(p, PreloadUi);
                 CuiHelper.DestroyUi(p, HitUi);
@@ -566,6 +572,7 @@ namespace Oxide.Plugins
             shownThisSession.Remove(player.userID);
             preloaded.Remove(player.userID);
             openTab.Remove(player.userID);
+            laptopDesk.Remove(player.userID);
             buyCooldown.Remove(player.userID);
             sellCooldown.Remove(player.userID);
         }
@@ -708,7 +715,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "laptop.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -1057,6 +1064,13 @@ namespace Oxide.Plugins
         {
             var player = arg.Player();
             if (player == null) return;
+            if (config.LaptopEnabled && config.SellOnlyAtLaptop && !AtLaptop(player))
+            {
+                var away = LaptopOpen(player);
+                CloseLaptop(player);
+                player.ChatMessage(away ? "You walked away from the dealer laptop." : "Buds can only be sold at a <color=#9BE33A>dealer laptop</color>.");
+                return;
+            }
             float last;
             if (sellCooldown.TryGetValue(player.userID, out last))
             {
@@ -1833,6 +1847,7 @@ namespace Oxide.Plugins
         private void OpenWelcome(BasePlayer player, string tab)
         {
             if (!Tabs.Contains(tab)) tab = "home";
+            CloseLaptop(player);
             openTab[player.userID] = tab;
             CuiHelper.DestroyUi(player, RootUi);
 
@@ -2070,8 +2085,160 @@ namespace Oxide.Plugins
             Img(c, page, "sell_bar.png", 0, 382, 784, 54, ContentH);
             Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
             Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
+            if (config.LaptopEnabled && config.SellOnlyAtLaptop)
+            {
+                Txt(c, page, "Take your buds to a <color=#9BE33A>dealer laptop</color> to sell them", 14, FontBold, TextAnchor.MiddleLeft, ColText, 70, 408, 690, 22, ContentH);
+                return;
+            }
             DrawSellLine(c, player, page);
             DrawSellButtons(c, player, page);
+        }
+
+        // ---------------- Dealer laptop ----------------
+        // Using a Twitch Rivals desk (a Computer Station) opens this instead of Rust's camera screen: your buds by
+        // strain, what they're worth, and the sell buttons. With "only at a dealer laptop" on, it's the one place to sell.
+        private const string LaptopUi = "CropCircles.Laptop";
+        private const string LaptopFrameUi = "CropCircles.Laptop.Frame";
+        private const string LaptopContentUi = "CropCircles.Laptop.Content";
+        private const string LaptopStockUi = "CropCircles.Laptop.Stock";
+        private const float LaptopW = 1000f, LaptopH = 600f;
+        private readonly Dictionary<ulong, BaseEntity> laptopDesk = new Dictionary<ulong, BaseEntity>();
+
+        private bool LaptopOpen(BasePlayer player) => player != null && laptopDesk.ContainsKey(player.userID);
+        private bool MenuOpen(BasePlayer player) => player != null && (openTab.ContainsKey(player.userID) || LaptopOpen(player));
+        private string SellParent(BasePlayer player) => LaptopOpen(player) ? LaptopContentUi : PageName("shop");
+
+        private bool IsLaptopDesk(BaseEntity ent)
+        {
+            if (!config.LaptopEnabled || !(ent is ComputerStation) || ent.PrefabName == null) return false;
+            if (config.LaptopPrefabs == null || !config.LaptopPrefabs.Any(p => !string.IsNullOrEmpty(p) && ent.PrefabName.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)) return false;
+            if (config.LaptopAnyDesk || ent.OwnerID == 0) return true;
+            var owner = ent.OwnerID.ToString();
+            return permission.UserHasPermission(owner, PermAdmin) || ServerUsers.Is(ent.OwnerID, ServerUsers.UserGroup.Owner) || ServerUsers.Is(ent.OwnerID, ServerUsers.UserGroup.Moderator);
+        }
+
+        // Pressing E on the desk would sit you at Rust's camera screen; open the dealer laptop instead.
+        private object CanMountEntity(BasePlayer player, BaseMountable entity)
+        {
+            if (player == null || !IsLaptopDesk(entity)) return null;
+            OpenLaptop(player, entity);
+            return false;
+        }
+
+        // Selling needs the laptop open and the desk close by, so the console command can't be used from anywhere.
+        private bool AtLaptop(BasePlayer player)
+        {
+            BaseEntity desk;
+            if (!laptopDesk.TryGetValue(player.userID, out desk)) return false;
+            if (desk == null || desk.IsDestroyed) return desk == null && player.IsAdmin; // admin preview (/cclaptop) has no desk
+            return Vector3.Distance(player.transform.position, desk.transform.position) <= config.LaptopRange;
+        }
+
+        private void OpenLaptop(BasePlayer player, BaseEntity desk)
+        {
+            CuiHelper.DestroyUi(player, RootUi);
+            openTab.Remove(player.userID);
+            CuiHelper.DestroyUi(player, LaptopUi);
+            laptopDesk[player.userID] = desk;
+
+            var c = new CuiElementContainer();
+            c.Add(new CuiPanel
+            {
+                Image = { Color = "0 0 0 0.35", Material = "assets/content/ui/uibackgroundblur.mat" },
+                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" },
+                CursorEnabled = true
+            }, "Overlay", LaptopUi);
+            c.Add(new CuiPanel
+            {
+                Image = { Color = "0 0 0 0" },
+                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-LaptopW / 2)} {F(-LaptopH / 2)}", OffsetMax = $"{F(LaptopW / 2)} {F(LaptopH / 2)}" }
+            }, LaptopUi, LaptopFrameUi);
+            Img(c, LaptopFrameUi, "laptop.png", 0, 0, LaptopW, LaptopH, LaptopH);
+            // title bar of the screen
+            Img(c, LaptopFrameUi, "logo.png", 72, 25, 22, 22, LaptopH);
+            Txt(c, LaptopFrameUi, "DealerNet", 13, FontBold, TextAnchor.MiddleLeft, ColText, 102, 20, 300, 32, LaptopH);
+            Img(c, LaptopFrameUi, "close.png", 906, 22, 28, 28, LaptopH);
+            Btn(c, LaptopFrameUi, "cropcircles.laptop.close", 906, 22, 28, 28, LaptopH);
+
+            Container(c, LaptopFrameUi, LaptopContentUi, 108, 72, ContentW, ContentH, LaptopH);
+            var was = page;
+            page = LaptopContentUi;
+            Heading(c, "Dealer laptop");
+            Txt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 180, 6, 390, 32, ContentH);
+            Img(c, page, "balance.png", 584, 6, 200, 32, ContentH);
+            Txt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 598, 6, 80, 32, ContentH);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, page, BalanceUi);
+            Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
+
+            DrawLaptopStock(c, player);
+
+            Img(c, page, "sell_bar.png", 0, 382, 784, 54, ContentH);
+            Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
+            Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
+            DrawSellLine(c, player, page);
+            DrawSellButtons(c, player, page);
+            page = was;
+            CuiHelper.AddUi(player, c);
+        }
+
+        // Your buds by strain: grams, what they'd pay sold 1 g at a time, and in the biggest deals that fit.
+        private void DrawLaptopStock(CuiElementContainer c, BasePlayer player)
+        {
+            Container(c, LaptopContentUi, LaptopStockUi, 0, 50, ContentW, 326, ContentH);
+            const float H = 326f;
+            Txt(c, LaptopStockUi, "STRAIN", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 56, 0, 200, 20, H);
+            Txt(c, LaptopStockUi, "ON YOU", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 300, 0, 110, 20, H);
+            Txt(c, LaptopStockUi, "SOLD 1 G AT A TIME", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 430, 0, 160, 20, H);
+            Txt(c, LaptopStockUi, "IN THE BIGGEST DEALS", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 600, 0, 168, 20, H);
+            var held = BudItems(player).GroupBy(it => BudStrain(it).Key)
+                .Select(g => new { Strain = BudStrain(g.First()), Grams = g.Sum(it => it.amount) })
+                .OrderByDescending(r => r.Grams).ToList();
+            if (held.Count == 0)
+            {
+                Img(c, LaptopStockUi, "stock_row.png", 0, 26, 784, 38, H);
+                Txt(c, LaptopStockUi, "No buds on you. Harvest a hemp plant, then come back.", 14, FontRegular, TextAnchor.MiddleCenter, ColMuted, 0, 26, 784, 38, H);
+                return;
+            }
+            var bag = config.BudDeals.Where(d => d != null && d.Grams >= 1f).OrderBy(d => d.Grams).FirstOrDefault();
+            for (var i = 0; i < held.Count && i < 7; i++)
+            {
+                var r = held[i];
+                var y = 26f + i * 43f;
+                Img(c, LaptopStockUi, "stock_row.png", 0, y, 784, 38, H);
+                var icon = string.IsNullOrEmpty(r.Strain.BudIcon) ? (r.Strain.Key == "home" ? config.HomeGrownBudIcon : null) : r.Strain.BudIcon;
+                if (!string.IsNullOrEmpty(icon)) Img(c, LaptopStockUi, icon, 14, y + 3, 32, 32, H);
+                Txt(c, LaptopStockUi, r.Strain.Name, 15, FontBold, TextAnchor.MiddleLeft, ColText, 56, y, 240, 38, H);
+                Txt(c, LaptopStockUi, $"<color=#9BE33A>{r.Grams} g</color>", 15, FontBold, TextAnchor.MiddleRight, ColText, 300, y, 110, 38, H);
+                var bags = bag == null ? 0 : Mathf.FloorToInt(r.Grams / bag.Grams) * DealPrice(bag, r.Strain);
+                Txt(c, LaptopStockUi, $"{bags} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColText, 430, y, 160, 38, H);
+                Txt(c, LaptopStockUi, $"{DealValue(r.Grams, r.Strain)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColText, 600, y, 168, 38, H);
+            }
+        }
+
+        private void RedrawLaptopStock(BasePlayer player)
+        {
+            if (!LaptopOpen(player)) return;
+            CuiHelper.DestroyUi(player, LaptopStockUi);
+            var c = new CuiElementContainer();
+            DrawLaptopStock(c, player);
+            CuiHelper.AddUi(player, c);
+        }
+
+        private void CloseLaptop(BasePlayer player)
+        {
+            if (player == null || !laptopDesk.Remove(player.userID)) return;
+            CuiHelper.DestroyUi(player, LaptopUi);
+        }
+
+        [ConsoleCommand("cropcircles.laptop.close")]
+        private void CmdLaptopClose(ConsoleSystem.Arg arg) => CloseLaptop(arg.Player());
+
+        // /cclaptop (admin): open the dealer laptop without a desk, to see it.
+        [ChatCommand("cclaptop")]
+        private void ChatLaptop(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            OpenLaptop(player, null);
         }
 
         // The deal buttons and Sell all. While the dealer's busy each button shows the seconds left instead of its price.
@@ -2113,10 +2280,11 @@ namespace Oxide.Plugins
 
         private void RedrawSellButtons(BasePlayer player)
         {
-            if (player == null || !player.IsConnected || !openTab.ContainsKey(player.userID)) return;
+            if (player == null || !player.IsConnected || !MenuOpen(player)) return;
+            if (!LaptopOpen(player) && config.LaptopEnabled && config.SellOnlyAtLaptop) return;
             CuiHelper.DestroyUi(player, SellBtnsUi);
             var c = new CuiElementContainer();
-            DrawSellButtons(c, player, PageName("shop"));
+            DrawSellButtons(c, player, SellParent(player));
             CuiHelper.AddUi(player, c);
         }
 
@@ -2185,7 +2353,7 @@ namespace Oxide.Plugins
         private void Note(BasePlayer player, string text, Dictionary<ulong, string> notes, Dictionary<ulong, Timer> timers, Action<BasePlayer> redraw)
         {
             if (player == null) return;
-            if (!openTab.ContainsKey(player.userID)) { player.ChatMessage(text + "."); return; }
+            if (!MenuOpen(player)) { player.ChatMessage(text + "."); return; }
             var id = player.userID;
             notes[id] = text;
             Timer old;
@@ -2196,19 +2364,21 @@ namespace Oxide.Plugins
 
         private void RedrawSell(BasePlayer player)
         {
-            if (player == null || !player.IsConnected || !openTab.ContainsKey(player.userID)) return;
+            if (player == null || !player.IsConnected || !MenuOpen(player)) return;
+            if (!LaptopOpen(player) && config.LaptopEnabled && config.SellOnlyAtLaptop) return; // the shop has no sell line then
             CuiHelper.DestroyUi(player, SellUi);
             var c = new CuiElementContainer();
-            DrawSellLine(c, player, PageName("shop"));
+            DrawSellLine(c, player, SellParent(player));
             CuiHelper.AddUi(player, c);
+            RedrawLaptopStock(player);
         }
 
         private void RedrawBalance(BasePlayer player)
         {
-            if (!openTab.ContainsKey(player.userID)) return;
+            if (!MenuOpen(player)) return;
             CuiHelper.DestroyUi(player, BalanceUi);
             var c = new CuiElementContainer();
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, PageName("shop"), BalanceUi);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, SellParent(player), BalanceUi);
             Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
             CuiHelper.AddUi(player, c);
         }
