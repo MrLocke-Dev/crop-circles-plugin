@@ -731,7 +731,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_chart.png", "app_map.png", "app_you.png", "win_buttons.png", "win_max.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "win_buttons.png", "win_max.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2350,7 +2350,7 @@ namespace Oxide.Plugins
         // The window's body colour for an app (Dealer.net keeps the dark window).
         private void AppBody(CuiElementContainer c, string app)
         {
-            var col = app == "wallet" ? "#FFFFFF" : app == "tube" ? "#0F0F0F" : app == "maps" ? "#AADAFF" : app == "chat" ? "#313338" : null;
+            string col = null;   // every app uses the plugin's own dark window (the theme), so nothing to paint
             if (col == null) return;
             c.Add(new CuiPanel { Image = { Color = Hex(col) }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "1 1", OffsetMax = "-1 -33" } }, LaptopFrameUi);
         }
@@ -2426,47 +2426,48 @@ namespace Oxide.Plugins
         // ScrapCoin: a bitcoin-style wallet. Price and chart, what you hold, buy and sell buttons.
         private void DrawWalletApp(CuiElementContainer c, BasePlayer player)
         {
-            string ink = Hex("#0A0B0D"), grey = Hex("#5B616E"), green = Hex("#05B169"), red = Hex("#DF5F67");
+            string ink = Hex("#F3EFFA"), grey = Hex("#A99FB8"), green = Hex("#9BE33A"), red = Hex("#FF8A8A");
             var price = Mathf.RoundToInt((float)coin.Price);
             var dayAgo = coin.History.Count > 0 ? coin.History[0] : coin.Price;
             var change = dayAgo > 0 ? (coin.Price / dayAgo - 1) * 100 : 0;
             AppIconEl(c, page, "wallet", RectA('L', 0, 0, 40, 40));
-            ATxt(c, page, "ScrapCoin  <size=12><color=#5B616E>SCRC</color></size>", 16, FontBold, TextAnchor.UpperLeft, ink, 'L', 50, 0, 300, 20);
-            ATxt(c, page, $"<size=12>{(change >= 0 ? "+" : "")}{change:0.0}% today</size>", 12, FontBold, TextAnchor.UpperLeft, change >= 0 ? green : red, 'L', 50, 21, 200, 18);
+            ATxt(c, page, "ScrapCoin", 22, FontMarker, TextAnchor.UpperLeft, ink, 'L', 50, -4, 300, 26);
+            ATxt(c, page, "SCRC", 11, FontBold, TextAnchor.UpperLeft, grey, 'L', 175, 4, 60, 16);
+            ATxt(c, page, $"<size=12>{(change >= 0 ? "+" : "")}{change:0.0}% today</size>", 12, FontBold, TextAnchor.UpperLeft, change >= 0 ? green : red, 'L', 50, 25, 200, 18);
             ATxt(c, page, $"{price} {CurrencyName()}", 30, FontBold, TextAnchor.MiddleRight, ink, 'R', 0, 0, 300, 40);
-            if (CoinSpiking) { APanel(c, page, "#05B169", 'R', 310, 9, 96, 22); ATxt(c, page, "PUMPING", 12, FontBold, TextAnchor.MiddleCenter, Hex("#FFFFFF"), 'R', 310, 9, 96, 22); }
+            if (CoinSpiking) { APanel(c, page, "#9BE33A", 'R', 310, 9, 96, 22); ATxt(c, page, "PUMPING", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'R', 310, 9, 96, 22); }
             // chart: one bar per move, the last 8 hours
             var pts = coin.History.Skip(Math.Max(0, coin.History.Count - 96)).ToList();
             var lo = pts.Min() * 0.95; var hi = pts.Max() * 1.02; if (hi - lo < 1) hi = lo + 1;
             var chart = LaptopUi + ".Chart";
-            c.Add(new CuiElement { Parent = page, Name = chart, Components = { new CuiImageComponent { Color = Hex("#F5F8FF") }, RectA('S', 0, 50, 0, 150) } });
+            c.Add(new CuiElement { Parent = page, Name = chart, Components = { new CuiImageComponent { Color = Hex("#201B29") }, RectA('S', 0, 50, 0, 150) } });
             for (var i = 0; i < pts.Count; i++)
             {
                 var f = (float)((pts[i] - lo) / (hi - lo));
                 var x0 = i / 96f; var x1 = (i + 0.7f) / 96f;
-                c.Add(new CuiPanel { Image = { Color = Hex(i == pts.Count - 1 ? "#05B169" : "#0052FF") }, RectTransform = { AnchorMin = $"{F(x0)} 0", AnchorMax = $"{F(x1)} {F(Mathf.Clamp(f, 0.02f, 1f))}" } }, chart);
+                c.Add(new CuiPanel { Image = { Color = Hex(i == pts.Count - 1 ? "#F3EFFA" : "#9BE33A") }, RectTransform = { AnchorMin = $"{F(x0)} 0", AnchorMax = $"{F(x1)} {F(Mathf.Clamp(f, 0.02f, 1f))}" } }, chart);
             }
             ATxt(c, page, "Last 8 hours", 10, FontRegular, TextAnchor.UpperRight, grey, 'R', 4, 54, 200, 14);
             // holdings
             var mine = CoinsOf(player);
             var bal = GetBalance(player);
-            APanel(c, page, "#E8EAEE", 'S', 0, 210, 0, 1);
+            APanel(c, page, "#35303D", 'S', 0, 210, 0, 1);
             ATxt(c, page, "YOU OWN", 10, FontBold, TextAnchor.UpperLeft, grey, 'L', 0, 218, 200, 14);
-            ATxt(c, page, $"{mine} SCRC  <size=13><color=#5B616E>~{mine * CoinSellPrice} {CurrencyName()}</color></size>", 20, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 232, 500, 26);
+            ATxt(c, page, $"{mine} SCRC  <size=13><color=#A99FB8>~{mine * CoinSellPrice} {CurrencyName()}</color></size>", 20, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 232, 500, 26);
             ATxt(c, page, "CASH", 10, FontBold, TextAnchor.UpperRight, grey, 'R', 0, 218, 200, 14);
             ATxt(c, page, $"{bal} {CurrencyName()}", 20, FontBold, TextAnchor.UpperRight, ink, 'R', 0, 232, 300, 26);
             // buy and sell
             var amounts = new[] { "1", "10", "100", "max" };
-            ATxt(c, page, $"BUY  <color=#5B616E>{CoinBuyPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 272, 300, 14);
-            ATxt(c, page, $"SELL  <color=#5B616E>{CoinSellPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 330, 300, 14);
+            ATxt(c, page, $"BUY  <color=#A99FB8>{CoinBuyPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 272, 300, 14);
+            ATxt(c, page, $"SELL  <color=#A99FB8>{CoinSellPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 330, 300, 14);
             for (var i = 0; i < 4; i++)
             {
                 var x = i * 120f;
-                APanel(c, page, "#0052FF", 'L', x, 288, 112, 34);
-                ATxt(c, page, amounts[i] == "max" ? "Buy max" : "Buy " + amounts[i], 14, FontBold, TextAnchor.MiddleCenter, Hex("#FFFFFF"), 'L', x, 288, 112, 34);
+                AImg(c, page, "buy.png", 'L', x, 288, 112, 34);
+                ATxt(c, page, amounts[i] == "max" ? "BUY MAX" : "BUY " + amounts[i], 13, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'L', x, 288, 112, 34);
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin buy " + amounts[i], Color = "0 0 0 0" }, RectA('L', x, 288, 112, 34) } });
-                APanel(c, page, "#EEF0F3", 'L', x, 346, 112, 34);
-                ATxt(c, page, amounts[i] == "max" ? "Sell all" : "Sell " + amounts[i], 14, FontBold, TextAnchor.MiddleCenter, ink, 'L', x, 346, 112, 34);
+                AImg(c, page, "buy_off.png", 'L', x, 346, 112, 34);
+                ATxt(c, page, amounts[i] == "max" ? "SELL ALL" : "SELL " + amounts[i], 13, FontBold, TextAnchor.MiddleCenter, ColText, 'L', x, 346, 112, 34);
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin sell " + amounts[i], Color = "0 0 0 0" }, RectA('L', x, 346, 112, 34) } });
             }
             string note;
@@ -2489,20 +2490,20 @@ namespace Oxide.Plugins
                 var each = CoinBuyPrice;
                 var can = each > 0 ? GetBalance(player) / each : 0;
                 long n = what == "max" ? can : Math.Min(can, long.Parse(what));  // (checked above)
-                if (n <= 0) note = $"<color=#DF5F67>Not enough {CurrencyName()}.</color> One SCRC costs {each}.";
-                else if (!TakeBalance(player, (int)(n * each))) note = "<color=#DF5F67>Payment failed.</color> Nothing was charged.";
-                else { coin.Holdings[player.userID] = mine + n; note = $"<color=#05B169>Bought {n} SCRC</color> for {n * each} {CurrencyName()}."; }
+                if (n <= 0) note = $"<color=#FF8A8A>Not enough {CurrencyName()}.</color> One SCRC costs {each}.";
+                else if (!TakeBalance(player, (int)(n * each))) note = "<color=#FF8A8A>Payment failed.</color> Nothing was charged.";
+                else { coin.Holdings[player.userID] = mine + n; note = $"<color=#9BE33A>Bought {n} SCRC</color> for {n * each} {CurrencyName()}."; }
             }
             else
             {
                 long n = what == "max" ? mine : Math.Min(mine, long.Parse(what));
-                if (n <= 0) note = "<color=#DF5F67>You don't own any SCRC.</color>";
+                if (n <= 0) note = "<color=#FF8A8A>You don't own any SCRC.</color>";
                 else
                 {
                     var pay = (int)(n * CoinSellPrice);
                     coin.Holdings[player.userID] = mine - n;
                     PayOut(player, pay);
-                    note = $"<color=#05B169>Sold {n} SCRC</color> for {pay} {CurrencyName()}.";
+                    note = $"<color=#9BE33A>Sold {n} SCRC</color> for {pay} {CurrencyName()}.";
                 }
             }
             coinNote[player.userID] = note;
@@ -2525,13 +2526,13 @@ namespace Oxide.Plugins
         // GrowTube: a video site. Search bar, then a grid of "videos" (grow tips) with thumbnails.
         private void DrawTubeApp(CuiElementContainer c)
         {
-            string white = Hex("#F1F1F1"), grey = Hex("#AAAAAA");
+            string white = Hex("#F3EFFA"), grey = Hex("#A99FB8");
             AImg(c, page, "app_tube.png", 'L', 0, 4, 30, 30);
-            ATxt(c, page, "GrowTube", 18, FontBold, TextAnchor.MiddleLeft, white, 'L', 36, 0, 200, 38);
-            APanel(c, page, "#303030", 'R', 170, 4, 362, 30);
-            APanel(c, page, "#121212", 'R', 226, 5, 305, 28);
-            ATxt(c, page, "Search", 13, FontRegular, TextAnchor.MiddleLeft, Hex("#888888"), 'R', 226, 5, 290, 28);
-            APanel(c, page, "#222222", 'R', 171, 5, 54, 28);
+            ATxt(c, page, "GrowTube", 26, FontMarker, TextAnchor.MiddleLeft, white, 'L', 36, 0, 260, 38);
+            APanel(c, page, "#35303D", 'R', 170, 4, 362, 30);
+            APanel(c, page, "#14111A", 'R', 226, 5, 305, 28);
+            ATxt(c, page, "Search", 13, FontRegular, TextAnchor.MiddleLeft, Hex("#A99FB8"), 'R', 226, 5, 290, 28);
+            APanel(c, page, "#2A2433", 'R', 171, 5, 54, 28);
             ATxt(c, page, "GO", 11, FontBold, TextAnchor.MiddleCenter, white, 'R', 171, 5, 54, 28);
             var top = config.Strains.Where(st => st != null).OrderByDescending(st => BudYield(st)).FirstOrDefault();
             var vids = new List<string[]>
@@ -2546,9 +2547,9 @@ namespace Oxide.Plugins
             for (var i = 0; i < vids.Count; i++)
             {
                 var x = (i % 3) * 264f; var y = 50f + (i / 3) * 192f;
-                APanel(c, page, "#272727", 'L', x, y, 256, 118);
+                APanel(c, page, "#201B29", 'L', x, y, 256, 118);
                 AImg(c, page, vids[i][0], 'L', x + 78, y + 9, 100, 100);
-                APanel(c, page, "#000000", 'L', x + 214, y + 98, 38, 16);
+                APanel(c, page, "#0E0B12", 'L', x + 214, y + 98, 38, 16);
                 ATxt(c, page, vids[i][2], 10, FontBold, TextAnchor.MiddleCenter, white, 'L', x + 214, y + 98, 38, 16);
                 ATxt(c, page, vids[i][1], 14, FontBold, TextAnchor.UpperLeft, white, 'L', x, y + 124, 256, 20);
                 ATxt(c, page, "CropCircles TV", 12, FontRegular, TextAnchor.UpperLeft, grey, 'L', x, y + 145, 256, 16);
@@ -2559,7 +2560,7 @@ namespace Oxide.Plugins
         // Weedle Maps: a maps app. Results card on the left, the map on the right with a pin for every dealer PC.
         private void DrawMapsApp(CuiElementContainer c, BasePlayer player)
         {
-            string ink = Hex("#202124"), grey = Hex("#70757A");
+            string ink = Hex("#F3EFFA"), grey = Hex("#A99FB8");
             var size = (float)ConVar.Server.worldsize;
             var me = player.transform.position;
             var desks = BaseNetworkable.serverEntities.OfType<ComputerStation>().Where(IsLaptopDesk)
@@ -2576,20 +2577,20 @@ namespace Oxide.Plugins
             var fxm = Mathf.Clamp01((me.x + size / 2f) / size); var fym = Mathf.Clamp01((me.z + size / 2f) / size);
             c.Add(new CuiElement { Parent = map, Name = CuiHelper.GetGuid(), Components = { Raw("app_you.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = $"{F(fxm)} {F(fym)}", AnchorMax = $"{F(fxm)} {F(fym)}", OffsetMin = "-8 -8", OffsetMax = "8 8" } } });
             // results card
-            APanel(c, page, "#FFFFFF", 'L', 0, 0, 332, 436);
-            APanel(c, page, "#F1F3F4", 'L', 12, 12, 308, 34);
+            APanel(c, page, "#201B29", 'L', 0, 0, 332, 436);
+            APanel(c, page, "#2A2433", 'L', 12, 12, 308, 34);
             AImg(c, page, "app_maps.png", 'L', 20, 18, 22, 22);
             ATxt(c, page, "Search Weedle Maps", 13, FontRegular, TextAnchor.MiddleLeft, grey, 'L', 50, 12, 260, 34);
-            ATxt(c, page, "Dealer PCs", 18, FontBold, TextAnchor.MiddleLeft, ink, 'L', 16, 58, 300, 26);
+            ATxt(c, page, "Dealer PCs", 22, FontMarker, TextAnchor.MiddleLeft, ink, 'L', 16, 56, 300, 30);
             ATxt(c, page, $"You're in {Grid(me)}", 12, FontRegular, TextAnchor.MiddleLeft, grey, 'L', 16, 84, 300, 18);
             if (desks.Count == 0) { ATxt(c, page, "No dealer PCs on the map yet.", 13, FontRegular, TextAnchor.UpperLeft, grey, 'L', 16, 112, 300, 20); return; }
             for (var i = 0; i < desks.Count; i++)
             {
                 var y = 108f + i * 46f; var d = desks[i];
-                APanel(c, page, "#E8EAED", 'L', 16, y, 300, 1);
+                APanel(c, page, "#35303D", 'L', 16, y, 300, 1);
                 ATxt(c, page, d.Dist < 4f ? "Dealer PC · you're here" : "Dealer PC", 14, FontBold, TextAnchor.UpperLeft, ink, 'L', 16, y + 6, 220, 18);
                 ATxt(c, page, $"{Grid(d.Pos)} · {Compass(me, d.Pos)}", 12, FontRegular, TextAnchor.UpperLeft, grey, 'L', 16, y + 25, 220, 16);
-                ATxt(c, page, $"{Mathf.RoundToInt(d.Dist)} m", 13, FontBold, TextAnchor.MiddleRight, Hex("#1A73E8"), 'L', 236, y, 80, 46);
+                ATxt(c, page, $"{Mathf.RoundToInt(d.Dist)} m", 13, FontBold, TextAnchor.MiddleRight, Hex("#9BE33A"), 'L', 236, y, 80, 46);
             }
         }
 
@@ -2625,27 +2626,27 @@ namespace Oxide.Plugins
 
         private void DrawChatApp(CuiElementContainer c, BasePlayer player)
         {
-            string muted = Hex("#949BA4"), white = Hex("#F2F3F5");
+            string muted = Hex("#A99FB8"), white = Hex("#F3EFFA");
             // server sidebar
-            APanel(c, page, "#2B2D31", 'L', 0, 0, 200, 436);
-            ATxt(c, page, "Dealers Lounge", 15, FontBold, TextAnchor.MiddleLeft, white, 'L', 14, 0, 180, 40);
-            APanel(c, page, "#1F2023", 'L', 0, 40, 200, 1);
+            APanel(c, page, "#18141E", 'L', 0, 0, 200, 436);
+            ATxt(c, page, "Dealers Lounge", 18, FontMarker, TextAnchor.MiddleLeft, white, 'L', 14, 0, 180, 40);
+            APanel(c, page, "#35303D", 'L', 0, 40, 200, 1);
             ATxt(c, page, "TEXT CHANNELS", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 14, 52, 180, 18);
-            APanel(c, page, "#404249", 'L', 8, 74, 184, 28);
+            APanel(c, page, "#2E2838", 'L', 8, 74, 184, 28);
             ATxt(c, page, "#  dealers", 14, FontBold, TextAnchor.MiddleLeft, white, 'L', 16, 74, 170, 28);
             ATxt(c, page, "#  prices", 14, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 16, 104, 170, 28);
             ATxt(c, page, "#  grow-tips", 14, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 16, 134, 170, 28);
-            APanel(c, page, "#232428", 'L', 0, 392, 200, 44);
+            APanel(c, page, "#14111A", 'L', 0, 392, 200, 44);
             AvatarA(c, page, player.userID, player.displayName, 'L', 10, 398, 32);
             ATxt(c, page, Clean(player.displayName, 20), 13, FontBold, TextAnchor.UpperLeft, white, 'L', 50, 399, 145, 16);
             ATxt(c, page, "Online", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', 50, 415, 145, 14);
             // channel header
             ATxt(c, page, "#  dealers", 15, FontBold, TextAnchor.MiddleLeft, white, 'L', 216, 0, 140, 40);
             ATxt(c, page, "Talk shop. Don't snitch.", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'S', 330, 0, 16, 40);
-            APanel(c, page, "#26272B", 'S', 200, 40, 0, 1);
+            APanel(c, page, "#35303D", 'S', 200, 40, 0, 1);
             DrawChatMessages(c, player);
             // message box
-            APanel(c, page, "#383A40", 'S', 216, 392, 16, 36);
+            APanel(c, page, "#2A2433", 'S', 216, 392, 16, 36);
             ATxt(c, page, "Enter to send", 11, FontRegular, TextAnchor.MiddleRight, muted, 'S', 216, 392, 28, 36);
             DrawChatInput(c);
         }
@@ -2657,7 +2658,7 @@ namespace Oxide.Plugins
                 Parent = LaptopContentUi, Name = PcChatInputUi,
                 Components =
                 {
-                    new CuiInputFieldComponent { Command = "cropcircles.pc.say", FontSize = 14, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex("#DBDEE1"), CharsLimit = 90 },
+                    new CuiInputFieldComponent { Command = "cropcircles.pc.say", FontSize = 14, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex("#F3EFFA"), CharsLimit = 90 },
                     new CuiNeedsKeyboardComponent(),
                     RectA('S', 230, 392, 110, 36)
                 }
@@ -2668,7 +2669,7 @@ namespace Oxide.Plugins
         private void DrawChatMessages(CuiElementContainer c, BasePlayer player)
         {
             c.Add(new CuiElement { Parent = LaptopContentUi, Name = PcChatUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 200, 48, 0, 338) } });
-            string text = Hex("#DBDEE1"), muted = Hex("#949BA4");
+            string text = Hex("#F3EFFA"), muted = Hex("#A99FB8");
             var list = pcChat.Count > 0 ? pcChat.Skip(Math.Max(0, pcChat.Count - 7)).ToList()
                 : new List<PcChatMsg> { new PcChatMsg { Id = 0, Name = "The Plug", Text = "Welcome to #dealers. Say hi, swap tips, sort out deals. Be nice.", Time = DateTime.Now } };
             var y = 338f - list.Count * 48f;
@@ -2681,7 +2682,7 @@ namespace Oxide.Plugins
             }
         }
 
-        private string ChatColour(ulong id) => id == 0 ? "#23A559" : ChatColours[(int)(id % (ulong)ChatColours.Length)];
+        private string ChatColour(ulong id) => id == 0 ? "#9BE33A" : ChatColours[(int)(id % (ulong)ChatColours.Length)];
 
         private void AvatarA(CuiElementContainer c, string parent, ulong id, string name, char side, float x, float y, float size)
         {
