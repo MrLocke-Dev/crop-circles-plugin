@@ -502,6 +502,7 @@ namespace Oxide.Plugins
             permission.RegisterPermission(PermAdmin, this);
             LoadData();
             coin = Interface.Oxide.DataFileSystem.ReadObject<CoinData>(Name + "_ScrapCoin") ?? new CoinData();
+            tube = Interface.Oxide.DataFileSystem.ReadObject<TubeData>(Name + "_GrowTube") ?? new TubeData();
         }
 
         // Every hemp plant on the map. Plants have no hit shape on the server, so they can't be found by looking around.
@@ -544,6 +545,7 @@ namespace Oxide.Plugins
         private void Unload()
         {
             SaveCoin();
+            SaveTube();
             if (budDef != null && budStackBefore > 0) budDef.stackable = budStackBefore;
             foreach (var ht in hitTests.Values) ht?.Destroy();
             foreach (var p in BasePlayer.activePlayerList)
@@ -566,7 +568,7 @@ namespace Oxide.Plugins
             SaveData();
         }
 
-        private void OnServerSave() => SaveData();
+        private void OnServerSave() { SaveData(); SaveTube(); }
 
         private void OnPlayerConnected(BasePlayer player)
         {
@@ -731,7 +733,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "win_buttons.png", "win_max.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "win_buttons.png", "win_max.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2227,7 +2229,7 @@ namespace Oxide.Plugins
         private const string PcStartUi = "CropCircles.Laptop.Start";
 
         // The apps on the desktop. One runs at a time; opening another replaces it.
-        private static readonly string[] PcApps = { "wallet", "tube", "maps", "chat", "dealer" };
+        private static readonly string[] PcApps = { "wallet", "chat", "tube", "maps", "dealer" };
         private readonly Dictionary<ulong, string> pcAppId = new Dictionary<ulong, string>();
         private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : "Dealer.net";
         private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png"
@@ -2524,62 +2526,564 @@ namespace Oxide.Plugins
             while (amount > 0) { var n = Math.Min(stack, amount); Refund(player, n); amount -= n; }
         }
 
-        // GrowTube: laid out like YouTube. Top bar (menu, logo, search, you), a slim side menu, topic chips,
-        // and a grid of grow-tip videos with cover art, length, channel and views.
+        // ---------------- GrowTube ----------------
+        // Laid out like YouTube and everything clicks: the menu, chips, pages, search, Shorts, likes, subscribe,
+        // Watch later, history and notifications. Videos never play: the player shows YouTube's error, and the
+        // description holds the tip. Likes, subscribers, views, history and Watch later are saved.
+        private class TubeVideo { public string Cover, Title, Len, Topic, Ago, Desc; public int ViewsK, LikesK; }
+        private static readonly string[] TubeTopics = { "All", "Planters", "Watering", "Light", "Genes", "Clones", "Selling" };
+        private static readonly TubeVideo[] TubeVideos =
+        {
+            new TubeVideo { Cover = "tube_1.png", Title = "Planter boxes 101 (big yields)", Len = "8:42", Topic = "Planters", ViewsK = 274, Ago = "1 day ago", LikesK = 12, Desc = "Large planters hold 9 plants and small ones hold 3. Fill every spot and build them under a roof." },
+            new TubeVideo { Cover = "tube_2.png", Title = "NEVER let your plants dry out", Len = "6:15", Topic = "Watering", ViewsK = 411, Ago = "2 days ago", LikesK = 18, Desc = "Thirsty plants grow slow and dry ones wither. Fill the planter with water and top it up every visit." },
+            new TubeVideo { Cover = "tube_3.png", Title = "Light and heat hacks", Len = "11:03", Topic = "Light", ViewsK = 548, Ago = "3 days ago", LikesK = 21, Desc = "Plants want plenty of light and a warm spot. Grow indoors under ceiling lights and keep a heater close in the snow." },
+            new TubeVideo { Cover = "tube_4.png", Title = "Genes explained: G Y H W X", Len = "14:27", Topic = "Genes", ViewsK = 685, Ago = "4 days ago", LikesK = 25, Desc = "G grows faster, Y yields more and H handles the cold. W drinks more water and X does nothing, so breed them out." },
+            new TubeVideo { Cover = "tube_5.png", Title = "Why {top} clones are worth it", Len = "9:58", Topic = "Clones", ViewsK = 822, Ago = "5 days ago", LikesK = 33, Desc = "Skip the seed lottery. Buy clones at the clone shop and plant the strain you want straight away." },
+            new TubeVideo { Cover = "tube_6.png", Title = "How to sell like a pro (Dealer PC)", Len = "7:31", Topic = "Selling", ViewsK = 959, Ago = "6 days ago", LikesK = 40, Desc = "Sit at a dealer PC and open Dealer.net. Sell one deal at a time for the best price, or all at once for less." },
+            new TubeVideo { Cover = "tube_7.png", Title = "Large vs small planters: which wins?", Len = "10:12", Topic = "Planters", ViewsK = 196, Ago = "1 week ago", LikesK = 9, Desc = "A large planter grows 9 plants in one box and a small one grows 3. Go large if you have the space." },
+            new TubeVideo { Cover = "tube_8.png", Title = "Sprinklers vs water jugs", Len = "5:48", Topic = "Watering", ViewsK = 233, Ago = "2 weeks ago", LikesK = 11, Desc = "A sprinkler fed by a water pump keeps a whole room watered. Jugs work too, but you have to keep coming back." },
+            new TubeVideo { Cover = "tube_9.png", Title = "One ceiling light, nine plants", Len = "12:40", Topic = "Light", ViewsK = 307, Ago = "3 weeks ago", LikesK = 14, Desc = "Hang a ceiling light over a large planter and all 9 plants get light, day or night." },
+            new TubeVideo { Cover = "tube_10.png", Title = "Breeding the perfect six-gene plant", Len = "16:05", Topic = "Genes", ViewsK = 512, Ago = "1 month ago", LikesK = 27, Desc = "Plant your best clone in the middle with better ones round it. Keep the seedlings that come out with more G and Y." },
+            new TubeVideo { Cover = "tube_11.png", Title = "Every strain ranked by yield", Len = "13:22", Topic = "Clones", ViewsK = 438, Ago = "1 month ago", LikesK = 19, Desc = "{top} yields the most and {low} the least. Pick the strain that pays back its clones the fastest." },
+            new TubeVideo { Cover = "tube_12.png", Title = "Bags vs boxes: which deal pays most?", Len = "8:09", Topic = "Selling", ViewsK = 366, Ago = "2 months ago", LikesK = 16, Desc = "A bag pays the most per gram, a box shifts the most buds in one go. Sell small when you have the time." },
+        };
+        private static readonly string[] TubeShortTitles = { "Watering in 5 seconds", "Rate my grow out of 10", "When the raid hits your grow", "POV: you forgot to water" };
+        private static readonly int[] TubeShortLikesK = { 41, 63, 88, 57 };
+        private class TubeData
+        {
+            public Dictionary<string, List<ulong>> Likes = new Dictionary<string, List<ulong>>();
+            public Dictionary<string, List<ulong>> Dislikes = new Dictionary<string, List<ulong>>();
+            public List<ulong> Subs = new List<ulong>();
+            public Dictionary<string, long> Views = new Dictionary<string, long>();
+            public Dictionary<ulong, List<int>> History = new Dictionary<ulong, List<int>>();
+            public Dictionary<ulong, List<int>> Later = new Dictionary<ulong, List<int>>();
+        }
+        private TubeData tube;
+        private void SaveTube() { if (tube != null) Interface.Oxide.DataFileSystem.WriteObject(Name + "_GrowTube", tube); }
+
+        // What each player is looking at (not saved).
+        private class TubeView { public string Page = "home", Query = "", Note, Pid = ""; public int Chip, Num, Vid, Short; public bool Rail, Bell, BellSeen, Drawer, Help; }
+        private readonly Dictionary<ulong, TubeView> tubeView = new Dictionary<ulong, TubeView>();
+        private TubeView TubeOf(BasePlayer p) { TubeView v; if (!tubeView.TryGetValue(p.userID, out v)) tubeView[p.userID] = v = new TubeView(); return v; }
+        private readonly System.Random tubeRng = new System.Random();
+        private const string TText = "#F3EFFA", TMuted = "#A99FB8", TChip = "#2A2433", TLine = "#35303D", TDark = "#0F0D14", TGreen = "#9BE33A";
+
+        private string TubePid()
+        {
+            const string abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+            var s = new char[16]; for (var i = 0; i < 16; i++) s[i] = abc[tubeRng.Next(abc.Length)]; return new string(s);
+        }
+        private string TubeFill(string s)
+        {
+            if (s.IndexOf('{') < 0) return s;
+            var list = config.Strains.Where(st => st != null).OrderByDescending(st => BudYield(st)).ToList();
+            return s.Replace("{top}", list.Count > 0 ? list[0].Name : "Blue Dream").Replace("{low}", list.Count > 0 ? list[list.Count - 1].Name : "Home Grown");
+        }
+        private static string TubeNum(long n)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            if (n < 1000) return n.ToString(inv);
+            if (n < 100000) return (Math.Floor(n / 100.0) / 10.0).ToString("0.#", inv) + "K";
+            if (n < 1000000) return (n / 1000).ToString(inv) + "K";
+            return (Math.Floor(n / 100000.0) / 10.0).ToString("0.#", inv) + "M";
+        }
+        private long TubeViews(int i) { long x; tube.Views.TryGetValue("v" + i, out x); return TubeVideos[i].ViewsK * 1000L + x; }
+        private static int TubeCount(Dictionary<string, List<ulong>> d, string k) { List<ulong> l; return d.TryGetValue(k, out l) ? l.Count : 0; }
+        private static bool TubeHas(Dictionary<string, List<ulong>> d, string k, ulong id) { List<ulong> l; return d.TryGetValue(k, out l) && l.Contains(id); }
+        private static void TubeSet(Dictionary<string, List<ulong>> d, string k, ulong id, bool on)
+        {
+            List<ulong> l; if (!d.TryGetValue(k, out l)) d[k] = l = new List<ulong>();
+            l.Remove(id); if (on) l.Add(id);
+        }
+        private static List<int> TubeList(Dictionary<ulong, List<int>> d, ulong id) { List<int> l; if (!d.TryGetValue(id, out l)) d[id] = l = new List<int>(); return l; }
+        private bool TubeSubbed(BasePlayer p) => tube.Subs.Contains(p.userID);
+        private string TubeSubsText() => TubeNum(12400 + tube.Subs.Count) + " subscribers";
+        private void TubeVote(string key, bool up, ulong id)
+        {
+            if (up) { TubeSet(tube.Likes, key, id, !TubeHas(tube.Likes, key, id)); TubeSet(tube.Dislikes, key, id, false); }
+            else { TubeSet(tube.Dislikes, key, id, !TubeHas(tube.Dislikes, key, id)); TubeSet(tube.Likes, key, id, false); }
+        }
+        private string TubeSave(ulong id, int i)
+        {
+            var l = TubeList(tube.Later, id);
+            if (l.Remove(i)) return "Removed from Watch later";
+            l.Insert(0, i); return "Saved to Watch later";
+        }
+
+        // The videos a page shows, in order.
+        private List<int> TubeShown(BasePlayer player, TubeView v)
+        {
+            var all = Enumerable.Range(0, TubeVideos.Length);
+            switch (v.Page)
+            {
+                case "history": return TubeList(tube.History, player.userID).ToList();
+                case "later": return TubeList(tube.Later, player.userID).ToList();
+                case "liked": return all.Where(i => TubeHas(tube.Likes, "v" + i, player.userID)).ToList();
+                case "subs": return all.Take(6).ToList();
+                case "search":
+                    var words = v.Query.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    return all.Where(i =>
+                    {
+                        var hay = (TubeFill(TubeVideos[i].Title) + " " + TubeVideos[i].Topic + " " + TubeFill(TubeVideos[i].Desc)).ToLowerInvariant();
+                        return words.All(w => hay.Contains(w));
+                    }).ToList();
+                default: return all.Where(i => v.Chip == 0 || TubeVideos[i].Topic == TubeTopics[v.Chip]).ToList();
+            }
+        }
+
+        // small drawing helpers (on the app's page)
+        private void TBtn(CuiElementContainer c, string cmd, char side, float x, float y, float w, float h) =>
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.tube " + cmd, Color = "0 0 0 0" }, RectA(side, x, y, w, h) } });
+        private void TTint(CuiElementContainer c, string file, string hex, char side, float x, float y, float w, float h) =>
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw(file, Hex(hex)), RectA(side, x, y, w, h) } });
+        private void TT(CuiElementContainer c, string text, int size, bool bold, TextAnchor align, string hex, char side, float x, float y, float w, float h) =>
+            ATxt(c, page, text, size, bold ? FontBold : FontRegular, align, Hex(hex), side, x, y, w, h);
+        // A pill: two round ends (tube_dot.png) and a middle. Only the round ends' edges are see-through.
+        private void TPill(CuiElementContainer c, string hex, char side, float x, float y, float w, float h)
+        {
+            if (side == 'C') { TTint(c, "tube_dot.png", hex, 'C', x - w / 2 + h / 2, y, h, h); TTint(c, "tube_dot.png", hex, 'C', x + w / 2 - h / 2, y, h, h); APanel(c, page, hex, 'C', x, y, w - h, h); return; }
+            TTint(c, "tube_dot.png", hex, side, x, y, h, h); TTint(c, "tube_dot.png", hex, side, x + w - h, y, h, h); APanel(c, page, hex, side, x + h / 2, y, w - h, h);
+        }
+        private void TBadge(CuiElementContainer c, string text, float x, float y)
+        {
+            var w = TextWidth(text, 10, true) + 10;
+            APanel(c, page, "#0E0B12", 'L', x - w, y, w, 15);
+            TT(c, text, 10, true, TextAnchor.MiddleCenter, TText, 'L', x - w, y, w, 15);
+        }
+        private void TPager(CuiElementContainer c, int num, int pages, float y)
+        {
+            if (pages < 2) return;
+            TTint(c, "tube_dot.png", TChip, 'R', 36, y, 28, 28); TTint(c, "tube_prev.png", num > 0 ? TText : TLine, 'R', 44, y + 8, 12, 12);
+            TTint(c, "tube_dot.png", TChip, 'R', 0, y, 28, 28); TTint(c, "tube_next.png", num < pages - 1 ? TText : TLine, 'R', 8, y + 8, 12, 12);
+            TBtn(c, "page -1", 'R', 36, y, 28, 28); TBtn(c, "page 1", 'R', 0, y, 28, 28);
+            TT(c, $"{num + 1} / {pages}", 11, true, TextAnchor.MiddleRight, TMuted, 'R', 72, y, 60, 28);
+        }
+
         private void DrawTubeApp(CuiElementContainer c, BasePlayer player)
         {
-            string text = ColText, muted = ColMuted;
-            // top bar
-            for (var i = 0; i < 3; i++) APanel(c, page, "#F3EFFA", 'L', 2, 13 + i * 6, 18, 2);
+            if (tube == null) tube = new TubeData();
+            var v = TubeOf(player);
+            var watch = v.Page == "watch";
+            var x0 = watch ? 0f : v.Rail ? 72f : 160f;
+            if (watch) TubeWatch(c, player, v);
+            else if (v.Page == "shorts") TubeShortsPage(c, player, v, x0);
+            else if (v.Page == "you") TubeYou(c, player, v, x0);
+            else if (v.Page == "subs" && !TubeSubbed(player)) TubeSubsEmpty(c, x0);
+            else if (v.Page == "home" || v.Page == "subs") TubeGrid(c, player, v, x0);
+            else TubeListPage(c, player, v, x0);
+            if (!watch) TubeSide(c, player, v, v.Rail);
+            else if (v.Drawer) { APanel(c, page, "#18141E", 'L', 0, 40, 152, 396); TubeSide(c, player, v, false); }
+            TubeTop(c, player, v);
+            if (v.Bell) TubeBell(c, player);
+            if (!string.IsNullOrEmpty(v.Note))
+            {
+                var w = TextWidth(v.Note, 12, true) + 32;
+                TPill(c, TLine, 'L', 12, 398, w, 30);
+                TT(c, v.Note, 12, true, TextAnchor.MiddleCenter, TText, 'L', 12, 398, w, 30);
+            }
+        }
+
+        private void TubeTop(CuiElementContainer c, BasePlayer player, TubeView v)
+        {
+            for (var i = 0; i < 3; i++) APanel(c, page, TText, 'L', 2, 13 + i * 6, 18, 2);
+            TBtn(c, "menu", 'L', 0, 4, 26, 32);
             AImg(c, page, "app_tube.png", 'L', 30, 6, 28, 28);
-            ATxt(c, page, "GrowTube", 24, FontMarker, TextAnchor.MiddleLeft, text, 'L', 64, 0, 200, 40);
-            APanel(c, page, "#35303D", 'C', 10, 3, 344, 34);
-            APanel(c, page, "#14111A", 'C', 10, 4, 342, 32);
-            ATxt(c, page, "Search", 13, FontRegular, TextAnchor.MiddleLeft, muted, 'C', 18, 4, 310, 32);
-            APanel(c, page, "#2A2433", 'C', 208, 3, 52, 34);
-            AImg(c, page, "app_search.png", 'C', 208, 11, 18, 18);
+            ATxt(c, page, "GrowTube", 24, FontMarker, TextAnchor.MiddleLeft, Hex(TText), 'L', 64, 0, 150, 40);
+            TT(c, "GB", 8, false, TextAnchor.UpperLeft, TMuted, 'L', 214, 6, 20, 12);
+            TBtn(c, "home", 'L', 28, 4, 150, 32);
+            // search: a rounded box with a magnifier, the button on its right, and the mic
+            TPill(c, TLine, 'C', -6, 3, 288, 34);
+            TPill(c, "#14111A", 'C', -21.5f, 4, 255, 32);
+            APanel(c, page, TChip, 'C', 105.5f, 4, 31, 32);
+            TTint(c, "tube_dot.png", TChip, 'C', 121, 4, 32, 32);
+            TTint(c, "app_search.png", TMuted, 'C', -132, 12, 16, 16);
+            c.Add(new CuiElement
+            {
+                Parent = page, Name = CuiHelper.GetGuid(),
+                Components =
+                {
+                    new CuiInputFieldComponent { Command = "cropcircles.tube find", FontSize = 13, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(TText), CharsLimit = 40 },
+                    new CuiNeedsKeyboardComponent(),
+                    RectA('C', -16, 4, 204, 32)
+                }
+            });
+            TTint(c, "app_search.png", TText, 'C', 113.5f, 11, 18, 18);
+            TBtn(c, "search", 'C', 113.5f, 3, 48, 34);
+            TTint(c, "tube_dot.png", TChip, 'C', 164, 4, 32, 32);
+            TTint(c, "tube_mic.png", TText, 'C', 164, 12, 16, 16);
+            TBtn(c, "mic", 'C', 164, 4, 32, 32);
+            // right: Create, the bell and you
+            TPill(c, TChip, 'R', 80, 4, 84, 32);
+            TTint(c, "tube_plus.png", TText, 'R', 136, 12, 16, 16);
+            TT(c, "Create", 13, true, TextAnchor.MiddleLeft, TText, 'R', 86, 4, 46, 32);
+            TBtn(c, "create", 'R', 80, 4, 84, 32);
+            TTint(c, "tube_bell.png", TText, 'R', 46, 10, 20, 20);
+            if (TubeSubbed(player) && !v.BellSeen)
+            {
+                TTint(c, "tube_dot.png", "#E5202E", 'R', 38, 4, 16, 16);
+                TT(c, "3", 10, true, TextAnchor.MiddleCenter, "#FFFFFF", 'R', 38, 4, 16, 16);
+            }
+            TBtn(c, "bell", 'R', 40, 4, 32, 32);
             AvatarA(c, page, player.userID, player.displayName, 'R', 0, 5, 30);
-            // side menu
-            var side = new[] { new[] { "icon_home.png", "Home" }, new[] { "icon_grow.png", "Shorts" }, new[] { "icon_shop.png", "Subs" }, new[] { "icon_rules.png", "Library" } };
-            for (var i = 0; i < side.Length; i++)
+            TBtn(c, "you", 'R', 0, 5, 30, 30);
+        }
+
+        private void TubeSide(CuiElementContainer c, BasePlayer player, TubeView v, bool rail)
+        {
+            var main = new[] { new[] { "home", "Home", "tube_home.png" }, new[] { "shorts", "Shorts", "tube_shorts.png" }, new[] { "you", "You", "tube_you.png" }, new[] { "subs", "Subscriptions", "tube_subs.png" } };
+            if (rail)
             {
-                var y = 52f + i * 56f;
-                if (i == 0) APanel(c, page, "#2A2433", 'L', 0, y, 56, 50);
-                AImg(c, page, side[i][0], 'L', 17, y + 6, 22, 22);
-                ATxt(c, page, side[i][1], 9, FontBold, TextAnchor.UpperCenter, i == 0 ? text : muted, 'L', 0, y + 32, 56, 14);
+                for (var i = 0; i < main.Length; i++)
+                {
+                    var y = 48f + i * 62f; var on = v.Page == main[i][0];
+                    if (on) APanel(c, page, TChip, 'L', 4, y, 64, 56);
+                    TTint(c, main[i][2], TText, 'L', 25, y + 8, 22, 22);
+                    TT(c, main[i][1], 9, on, TextAnchor.UpperCenter, TText, 'L', 0, y + 34, 72, 14);
+                    TBtn(c, main[i][0], 'L', 4, y, 64, 56);
+                }
+                return;
             }
-            // topic chips
-            var chips = new[] { "All", "Planters", "Watering", "Light", "Genes", "Clones", "Selling" };
-            var cx = 68f;
-            for (var i = 0; i < chips.Length; i++)
+            for (var i = 0; i < main.Length; i++)
             {
-                var w = 18f + TextWidth(chips[i], 12, true);
-                APanel(c, page, i == 0 ? "#F3EFFA" : "#2A2433", 'L', cx, 50, w, 26);
-                ATxt(c, page, chips[i], 12, FontBold, TextAnchor.MiddleCenter, i == 0 ? ColOnGreen : text, 'L', cx, 50, w, 26);
-                cx += w + 8;
+                var y = 48f + i * 38f; var on = v.Page == main[i][0];
+                if (on) TPill(c, TChip, 'L', 4, y, 140, 34);
+                TTint(c, main[i][2], TText, 'L', 16, y + 7, 20, 20);
+                TT(c, main[i][1], 13, on, TextAnchor.MiddleLeft, TText, 'L', 48, y, 90, 34);
+                if (i >= 2) TTint(c, "tube_down.png", TText, 'L', 124, y + 11, 12, 12);
+                TBtn(c, main[i][0], 'L', 4, y, 140, 34);
             }
-            // the videos
-            var top = config.Strains.Where(st => st != null).OrderByDescending(st => BudYield(st)).FirstOrDefault();
-            var vids = new List<string[]>
+            APanel(c, page, TLine, 'L', 12, 204, 128, 1);
+            TT(c, "Subscriptions", 13, true, TextAnchor.MiddleLeft, TText, 'L', 16, 210, 130, 22);
+            if (TubeSubbed(player))
             {
-                new[] { "tube_1.png", "Planter boxes 101 (big yields)", "8:42" },
-                new[] { "tube_2.png", "NEVER let your plants dry out", "6:15" },
-                new[] { "tube_3.png", "Light and heat hacks", "11:03" },
-                new[] { "tube_4.png", "Genes explained: G Y H W X", "14:27" },
-                new[] { "tube_5.png", top == null ? "Clones: skip the breeding" : $"Why {top.Name} clones are worth it", "9:58" },
-                new[] { "tube_6.png", "How to sell like a pro (Dealer PC)", "7:31" },
+                AImg(c, page, "logo.png", 'L', 16, 236, 22, 22);
+                TT(c, "CropCircles TV", 12, false, TextAnchor.MiddleLeft, TText, 'L', 46, 236, 100, 22);
+                TBtn(c, "subs", 'L', 4, 232, 140, 30);
+            }
+            else TT(c, "Subscribe to see channels here.", 11, false, TextAnchor.UpperLeft, TMuted, 'L', 16, 236, 130, 30);
+            APanel(c, page, TLine, 'L', 12, 274, 128, 1);
+            var mine = new[] { new[] { "history", "History", "tube_history.png" }, new[] { "later", "Watch later", "tube_later.png" }, new[] { "liked", "Liked videos", "tube_like.png" } };
+            for (var i = 0; i < mine.Length; i++)
+            {
+                var y = 282f + i * 34f; var on = v.Page == mine[i][0];
+                if (on) TPill(c, TChip, 'L', 4, y, 140, 32);
+                TTint(c, mine[i][2], TText, 'L', 17, y + 7, 18, 18);
+                TT(c, mine[i][1], 12, on, TextAnchor.MiddleLeft, TText, 'L', 48, y, 90, 32);
+                TBtn(c, mine[i][0], 'L', 4, y, 140, 32);
+            }
+            TT(c, "How GrowTube works", 10, false, TextAnchor.MiddleLeft, TMuted, 'L', 16, 396, 130, 14);
+            TBtn(c, "help", 'L', 16, 396, 110, 14);
+            TT(c, "Terms  Privacy  More", 10, false, TextAnchor.MiddleLeft, TMuted, 'L', 16, 412, 130, 14);
+            TBtn(c, "terms", 'L', 16, 412, 110, 14);
+        }
+
+        // One video in a grid: cover, length, the channel's logo, title, channel and views, and the ⋮ (Watch later).
+        private void TubeCard(CuiElementContainer c, int i, float x, float y, float w, float h)
+        {
+            var vd = TubeVideos[i]; var title = TubeFill(vd.Title);
+            AImg(c, page, vd.Cover, 'L', x, y, w, h);
+            TBadge(c, vd.Len, x + w - 6, y + h - 21);
+            TBtn(c, "watch " + i, 'L', x, y, w, h);
+            AImg(c, page, "logo.png", 'L', x, y + h + 8, 26, 26);
+            var tw = w - 52; var lines = Mathf.Min(2, TextLines(title, 12, tw, true));
+            TT(c, title, 12, true, TextAnchor.UpperLeft, TText, 'L', x + 34, y + h + 6, tw, 30);
+            TBtn(c, "watch " + i, 'L', x + 34, y + h + 6, tw, lines * 14);
+            var my = y + h + 8 + lines * 14;
+            TT(c, "CropCircles TV", 11, false, TextAnchor.UpperLeft, TMuted, 'L', x + 34, my, tw, 14);
+            TT(c, $"{TubeNum(TubeViews(i))} views · {vd.Ago}", 11, false, TextAnchor.UpperLeft, TMuted, 'L', x + 34, my + 14, tw + 14, 14);
+            TTint(c, "tube_more.png", TText, 'L', x + w - 14, y + h + 8, 14, 14);
+            TBtn(c, "save " + i, 'L', x + w - 18, y + h + 4, 20, 24);
+        }
+
+        private void TubeGrid(CuiElementContainer c, BasePlayer player, TubeView v, float x0)
+        {
+            var gw = 784f - x0; var w = Mathf.Min(200f, (gw - 32f) / 3f); var h = w * 9f / 16f;
+            var left = x0 + (gw - (3 * w + 32)) / 2f;
+            var list = TubeShown(player, v);
+            if (v.Page == "home")
+            {
+                var cx = left;
+                for (var i = 0; i < TubeTopics.Length; i++)
+                {
+                    var cw = 20 + TextWidth(TubeTopics[i], 12, true); var on = i == v.Chip;
+                    TPill(c, on ? TText : TChip, 'L', cx, 48, cw, 28);
+                    TT(c, TubeTopics[i], 12, true, TextAnchor.MiddleCenter, on ? TDark : TText, 'L', cx, 48, cw, 28);
+                    TBtn(c, "chip " + i, 'L', cx, 48, cw, 28);
+                    cx += cw + 8;
+                }
+            }
+            else TT(c, "Latest from CropCircles TV", 16, true, TextAnchor.MiddleLeft, TText, 'L', left, 46, 400, 30);
+            var pages = Mathf.Max(1, (list.Count + 5) / 6); v.Num = Mathf.Clamp(v.Num, 0, pages - 1);
+            TPager(c, v.Num, pages, 48);
+            for (var k = 0; k < 6 && v.Num * 6 + k < list.Count; k++)
+                TubeCard(c, list[v.Num * 6 + k], left + (k % 3) * (w + 16), 86 + (k / 3) * (h + 64), w, h);
+        }
+
+        private void TubeSubsEmpty(CuiElementContainer c, float x0)
+        {
+            var gw = 784f - x0; var mid = x0 + gw / 2f;
+            TTint(c, "tube_subs.png", TText, 'L', mid - 32, 104, 64, 64);
+            TT(c, "Don't miss new videos", 20, true, TextAnchor.MiddleCenter, TText, 'L', x0, 182, gw, 30);
+            TT(c, "Subscribe to CropCircles TV to see their latest videos here.", 13, false, TextAnchor.MiddleCenter, TMuted, 'L', x0, 212, gw, 22);
+            TPill(c, TText, 'L', mid - 50, 248, 100, 34);
+            TT(c, "Subscribe", 13, true, TextAnchor.MiddleCenter, TDark, 'L', mid - 50, 248, 100, 34);
+            TBtn(c, "sub", 'L', mid - 50, 248, 100, 34);
+        }
+
+        // History, Watch later, Liked videos and search results: a list with the cover on the left.
+        private void TubeListPage(CuiElementContainer c, BasePlayer player, TubeView v, float x0)
+        {
+            var list = TubeShown(player, v);
+            var head = v.Page == "search" ? $"Results for \"{v.Query}\"" : v.Page == "history" ? "History" : v.Page == "later" ? "Watch later" : "Liked videos";
+            TT(c, head, 18, true, TextAnchor.MiddleLeft, TText, 'L', x0, 44, 440, 32);
+            var pages = Mathf.Max(1, (list.Count + 2) / 3); v.Num = Mathf.Clamp(v.Num, 0, pages - 1);
+            TPager(c, v.Num, pages, 46);
+            if (pages < 2) TT(c, list.Count == 1 ? "1 video" : $"{list.Count} videos", 12, false, TextAnchor.MiddleRight, TMuted, 'R', 0, 44, 120, 32);
+            if (list.Count == 0)
+            {
+                var empty = v.Page == "search" ? "No results found. Try different words." : v.Page == "history" ? "Videos you watch will show up here."
+                    : v.Page == "later" ? "Save videos to watch later. They'll show up here." : "Videos you like will show up here.";
+                TT(c, empty, 13, false, TextAnchor.MiddleCenter, TMuted, 'L', x0, 180, 784 - x0, 40);
+                return;
+            }
+            for (var k = 0; k < 3 && v.Num * 3 + k < list.Count; k++)
+            {
+                var i = list[v.Num * 3 + k]; var vd = TubeVideos[i]; var y = 84f + k * 112f; var title = TubeFill(vd.Title);
+                AImg(c, page, vd.Cover, 'L', x0, y, 176, 99);
+                TBadge(c, vd.Len, x0 + 170, y + 78);
+                TBtn(c, "watch " + i, 'L', x0, y, 176, 99);
+                var tx = x0 + 190; var tw = 784 - tx - 28;
+                var lines = Mathf.Min(2, TextLines(title, 14, tw, true));
+                TT(c, title, 14, true, TextAnchor.UpperLeft, TText, 'L', tx, y, tw, 36);
+                TBtn(c, "watch " + i, 'L', tx, y, tw, lines * 17);
+                var my = y + lines * 17 + 4;
+                TT(c, $"{TubeNum(TubeViews(i))} views · {vd.Ago}", 11, false, TextAnchor.UpperLeft, TMuted, 'L', tx, my, tw, 14);
+                AImg(c, page, "logo.png", 'L', tx, my + 20, 18, 18);
+                TT(c, "CropCircles TV", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', tx + 24, my + 20, 150, 18);
+                TT(c, TubeFill(vd.Desc), 11, false, TextAnchor.UpperLeft, TMuted, 'L', tx, my + 44, tw, 28);
+                TTint(c, "tube_more.png", TText, 'L', 770, y + 2, 14, 14);
+                TBtn(c, "drop " + i, 'L', 764, y, 20, 24);
+            }
+        }
+
+        // "You": you, your history, and the Watch later and Liked videos playlists.
+        private void TubeYou(CuiElementContainer c, BasePlayer player, TubeView v, float x0)
+        {
+            var name = Clean(player.displayName, 24);
+            var hist = TubeList(tube.History, player.userID);
+            AvatarA(c, page, player.userID, player.displayName, 'L', x0, 48, 56);
+            TT(c, name, 20, true, TextAnchor.MiddleLeft, TText, 'L', x0 + 70, 48, 400, 30);
+            TT(c, $"@{name.Replace(" ", "")} · {hist.Count} watched", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', x0 + 70, 78, 400, 20);
+            var gw = 784f - x0; var w = (gw - 36f) / 4f; var h = w * 9f / 16f;
+            TT(c, "History", 16, true, TextAnchor.MiddleLeft, TText, 'L', x0, 112, 200, 24);
+            TPill(c, TChip, 'R', 0, 110, 72, 28);
+            TT(c, "View all", 12, true, TextAnchor.MiddleCenter, TText, 'R', 0, 110, 72, 28);
+            TBtn(c, "history", 'R', 0, 110, 72, 28);
+            if (hist.Count == 0) TT(c, "Videos you watch will show up here.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', x0, 146, 400, 20);
+            for (var k = 0; k < 4 && k < hist.Count; k++)
+            {
+                var i = hist[k]; var x = x0 + k * (w + 12);
+                AImg(c, page, TubeVideos[i].Cover, 'L', x, 144, w, h);
+                TBadge(c, TubeVideos[i].Len, x + w - 6, 144 + h - 21);
+                TT(c, TubeFill(TubeVideos[i].Title), 12, true, TextAnchor.UpperLeft, TText, 'L', x, 144 + h + 4, w, 15);
+                TBtn(c, "watch " + i, 'L', x, 144, w, h + 20);
+            }
+            TT(c, "Playlists", 16, true, TextAnchor.MiddleLeft, TText, 'L', x0, 272, 200, 24);
+            var later = TubeList(tube.Later, player.userID);
+            var liked = Enumerable.Range(0, TubeVideos.Length).Where(i => TubeHas(tube.Likes, "v" + i, player.userID)).ToList();
+            var lists = new[] { new { Id = "later", Name = "Watch later", Icon = "tube_later.png", List = later }, new { Id = "liked", Name = "Liked videos", Icon = "tube_like.png", List = liked } };
+            for (var k = 0; k < 2; k++)
+            {
+                var x = x0 + k * (w + 12); const float y = 300f; var l = lists[k];
+                if (l.List.Count > 0) AImg(c, page, TubeVideos[l.List[0]].Cover, 'L', x, y, w, h);
+                else { APanel(c, page, TChip, 'L', x, y, w, h); TTint(c, l.Icon, TMuted, 'L', x + w / 2 - 14, y + h / 2 - 14, 28, 28); }
+                TBadge(c, l.List.Count == 1 ? "1 video" : $"{l.List.Count} videos", x + w - 6, y + h - 21);
+                TT(c, l.Name, 12, true, TextAnchor.UpperLeft, TText, 'L', x, y + h + 4, w, 15);
+                TT(c, "View full playlist", 11, false, TextAnchor.UpperLeft, TMuted, 'L', x, y + h + 20, w, 14);
+                TBtn(c, l.Id, 'L', x, y, w, h + 34);
+            }
+        }
+
+        // Watching: the player (always YouTube's error), title, channel, buttons, description, and Up next.
+        private void TubeWatch(CuiElementContainer c, BasePlayer player, TubeView v)
+        {
+            var i = Mathf.Clamp(v.Vid, 0, TubeVideos.Length - 1); var vd = TubeVideos[i]; var id = player.userID;
+            APanel(c, page, "#000000", 'L', 0, 48, 464, 261);
+            TTint(c, "tube_alert.png", TText, 'L', 212, 104, 40, 40);
+            TT(c, $"An error occurred. Please try again later. (Playback ID: {v.Pid})", 13, false, TextAnchor.UpperCenter, TText, 'L', 40, 154, 384, 36);
+            if (v.Help) TT(c, "GrowTube can't play videos in Rust. The tip is in the description below.", 12, false, TextAnchor.UpperCenter, TMuted, 'L', 40, 194, 384, 32);
+            else
+            {
+                TT(c, "Learn More", 12, true, TextAnchor.MiddleCenter, "#3EA6FF", 'L', 192, 194, 80, 18);
+                TBtn(c, "learn", 'L', 192, 194, 80, 18);
+            }
+            APanel(c, page, "#4A4458", 'L', 12, 279, 440, 3);
+            TTint(c, "tube_play.png", TText, 'L', 14, 287, 16, 16);
+            TBtn(c, "play", 'L', 8, 284, 28, 22);
+            TT(c, $"0:00 / {vd.Len}", 12, false, TextAnchor.MiddleLeft, TText, 'L', 40, 285, 120, 20);
+            // under the player
+            TT(c, TubeFill(vd.Title), 16, true, TextAnchor.MiddleLeft, TText, 'L', 0, 314, 464, 22);
+            AImg(c, page, "logo.png", 'L', 0, 342, 36, 36);
+            TT(c, "CropCircles TV", 14, true, TextAnchor.UpperLeft, TText, 'L', 44, 342, 110, 18);
+            TT(c, TubeSubsText(), 11, false, TextAnchor.UpperLeft, TMuted, 'L', 44, 361, 110, 14);
+            var subbed = TubeSubbed(player);
+            TPill(c, subbed ? TChip : TText, 'L', 152, 344, 84, 32);
+            TT(c, subbed ? "Subscribed" : "Subscribe", 12, true, TextAnchor.MiddleCenter, subbed ? TText : TDark, 'L', 152, 344, 84, 32);
+            TBtn(c, "sub", 'L', 152, 344, 84, 32);
+            var liked = TubeHas(tube.Likes, "v" + i, id); var disliked = TubeHas(tube.Dislikes, "v" + i, id);
+            TPill(c, TChip, 'L', 244, 344, 86, 32);
+            TTint(c, "tube_like.png", liked ? TGreen : TText, 'L', 254, 353, 14, 14);
+            TT(c, TubeNum(vd.LikesK * 1000L + TubeCount(tube.Likes, "v" + i)), 11, true, TextAnchor.MiddleLeft, TText, 'L', 272, 344, 32, 32);
+            APanel(c, page, "#4A4458", 'L', 302, 352, 1, 16);
+            TTint(c, "tube_dislike.png", disliked ? TGreen : TText, 'L', 310, 353, 14, 14);
+            TBtn(c, "like", 'L', 244, 344, 58, 32); TBtn(c, "dislike", 'L', 302, 344, 28, 32);
+            TPill(c, TChip, 'L', 336, 344, 62, 32);
+            TTint(c, "tube_share.png", TText, 'L', 346, 353, 14, 14);
+            TT(c, "Share", 12, true, TextAnchor.MiddleLeft, TText, 'L', 364, 344, 34, 32);
+            TBtn(c, "share", 'L', 336, 344, 62, 32);
+            var saved = TubeList(tube.Later, id).Contains(i);
+            TPill(c, TChip, 'L', 404, 344, 60, 32);
+            TTint(c, "tube_save.png", saved ? TGreen : TText, 'L', 414, 353, 14, 14);
+            TT(c, "Save", 12, true, TextAnchor.MiddleLeft, TText, 'L', 432, 344, 30, 32);
+            TBtn(c, "save " + i, 'L', 404, 344, 60, 32);
+            APanel(c, page, TChip, 'L', 0, 386, 464, 50);
+            TT(c, $"{TubeViews(i).ToString("N0", CultureInfo.InvariantCulture)} views  {vd.Ago}", 12, true, TextAnchor.UpperLeft, TText, 'L', 10, 390, 444, 16);
+            TT(c, TubeFill(vd.Desc), 11, false, TextAnchor.UpperLeft, TText, 'L', 10, 406, 444, 28);
+            // Up next
+            for (var k = 0; k < 5; k++)
+            {
+                var n = (i + 1 + k) % TubeVideos.Length; var nd = TubeVideos[n]; var y = 48f + k * 77f;
+                AImg(c, page, nd.Cover, 'L', 480, y, 128, 72);
+                TBadge(c, nd.Len, 604, y + 53);
+                TT(c, TubeFill(nd.Title), 12, true, TextAnchor.UpperLeft, TText, 'L', 616, y, 168, 30);
+                TT(c, "CropCircles TV", 11, false, TextAnchor.UpperLeft, TMuted, 'L', 616, y + 32, 168, 14);
+                TT(c, $"{TubeNum(TubeViews(n))} views · {nd.Ago}", 11, false, TextAnchor.UpperLeft, TMuted, 'L', 616, y + 46, 168, 14);
+                TBtn(c, "watch " + n, 'L', 480, y, 304, 72);
+            }
+        }
+
+        // Shorts: a tall player (the same error), the buttons on its right, and arrows to the next one.
+        private void TubeShortsPage(CuiElementContainer c, BasePlayer player, TubeView v, float x0)
+        {
+            var s = ((v.Short % TubeShortTitles.Length) + TubeShortTitles.Length) % TubeShortTitles.Length; var key = "s" + s; var id = player.userID;
+            var px = x0 + (784f - x0 - 276f) / 2f;
+            APanel(c, page, "#000000", 'L', px, 48, 216, 384);
+            TTint(c, "tube_alert.png", TText, 'L', px + 90, 160, 36, 36);
+            TT(c, $"An error occurred. Please try again later. (Playback ID: {v.Pid})", 12, false, TextAnchor.UpperCenter, TText, 'L', px + 16, 204, 184, 48);
+            AImg(c, page, "logo.png", 'L', px + 10, 352, 24, 24);
+            TT(c, "@CropCirclesTV", 12, true, TextAnchor.MiddleLeft, TText, 'L', px + 40, 352, 106, 24);
+            var subbed = TubeSubbed(player);
+            TPill(c, subbed ? TChip : TText, 'L', px + 146, 352, 62, 24);
+            TT(c, subbed ? "Subscribed" : "Subscribe", 10, true, TextAnchor.MiddleCenter, subbed ? TText : TDark, 'L', px + 146, 352, 62, 24);
+            TBtn(c, "sub", 'L', px + 146, 352, 62, 24);
+            TT(c, TubeShortTitles[s], 13, true, TextAnchor.UpperLeft, TText, 'L', px + 10, 384, 196, 40);
+            var ax = px + 228;
+            var acts = new[]
+            {
+                new { Cmd = "slike", Icon = "tube_like.png", On = TubeHas(tube.Likes, key, id), Label = TubeNum(TubeShortLikesK[s] * 1000L + TubeCount(tube.Likes, key)) },
+                new { Cmd = "sdislike", Icon = "tube_dislike.png", On = TubeHas(tube.Dislikes, key, id), Label = "Dislike" },
+                new { Cmd = "share", Icon = "tube_share.png", On = false, Label = "Share" },
             };
-            for (var i = 0; i < vids.Count; i++)
+            for (var k = 0; k < acts.Length; k++)
             {
-                var x = 68f + (i % 3) * 248f; var y = 86f + (i / 3) * 176f;
-                AImg(c, page, vids[i][0], 'L', x, y, 220, 124);
-                APanel(c, page, "#0E0B12", 'L', x + 178, y + 104, 38, 16);
-                ATxt(c, page, vids[i][2], 10, FontBold, TextAnchor.MiddleCenter, text, 'L', x + 178, y + 104, 38, 16);
-                AImg(c, page, "logo.png", 'L', x, y + 130, 24, 24);
-                ATxt(c, page, vids[i][1], 13, FontBold, TextAnchor.UpperLeft, text, 'L', x + 32, y + 128, 188, 18);
-                ATxt(c, page, "CropCircles TV", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', x + 32, y + 146, 188, 14);
-                ATxt(c, page, $"{(i + 2) * 137}K views · {i + 1} day{(i == 0 ? "" : "s")} ago", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', x + 32, y + 160, 188, 14);
+                var y = 220f + k * 70f;
+                TTint(c, "tube_dot.png", TChip, 'L', ax, y, 44, 44);
+                TTint(c, acts[k].Icon, acts[k].On ? TGreen : TText, 'L', ax + 12, y + 12, 20, 20);
+                TT(c, acts[k].Label, 11, true, TextAnchor.UpperCenter, TText, 'L', ax - 8, y + 47, 60, 14);
+                TBtn(c, acts[k].Cmd, 'L', ax, y, 44, 44);
             }
+            TTint(c, "tube_dot.png", TChip, 'R', 0, 186, 40, 40); TTint(c, "tube_up.png", TText, 'R', 12, 198, 16, 16); TBtn(c, "short -1", 'R', 0, 186, 40, 40);
+            TTint(c, "tube_dot.png", TChip, 'R', 0, 236, 40, 40); TTint(c, "tube_down.png", TText, 'R', 12, 248, 16, 16); TBtn(c, "short 1", 'R', 0, 236, 40, 40);
+        }
+
+        // The bell: your notifications (the channel's newest three once you've subscribed).
+        private void TubeBell(CuiElementContainer c, BasePlayer player)
+        {
+            var subbed = TubeSubbed(player); var h = subbed ? 216f : 96f;
+            APanel(c, page, TLine, 'R', 40, 42, 300, h);
+            APanel(c, page, "#201B29", 'R', 41, 43, 298, h - 2);
+            TT(c, "Notifications", 14, true, TextAnchor.MiddleLeft, TText, 'R', 126, 44, 200, 34);
+            APanel(c, page, TLine, 'R', 41, 80, 298, 1);
+            if (!subbed) { TT(c, "Subscribe to channels to get told when they upload.", 12, false, TextAnchor.UpperLeft, TMuted, 'R', 54, 90, 272, 40); return; }
+            for (var k = 0; k < 3; k++)
+            {
+                var y = 86f + k * 56f; var vd = TubeVideos[k];
+                AImg(c, page, "logo.png", 'R', 300, y + 6, 28, 28);
+                TT(c, $"CropCircles TV uploaded: {TubeFill(vd.Title)}", 11, false, TextAnchor.UpperLeft, TText, 'R', 124, y + 4, 168, 30);
+                TT(c, vd.Ago, 10, false, TextAnchor.UpperLeft, TMuted, 'R', 124, y + 34, 168, 14);
+                AImg(c, page, vd.Cover, 'R', 52, y + 6, 64, 36);
+                TBtn(c, "watch " + k, 'R', 41, y, 298, 56);
+            }
+        }
+
+        [ConsoleCommand("cropcircles.tube")]
+        private void CmdTube(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !LaptopOpen(player) || CurrentApp(player) != "tube") return;
+            if (tube == null) tube = new TubeData();
+            var v = TubeOf(player); var id = player.userID; var count = TubeVideos.Length;
+            var act = arg.GetString(0); var n = arg.GetInt(1, -1);
+            string note = null;
+            switch (act)
+            {
+                case "menu": if (v.Page == "watch") v.Drawer = !v.Drawer; else v.Rail = !v.Rail; break;
+                case "home": case "shorts": case "you": case "subs": case "history": case "later": case "liked":
+                    v.Page = act; v.Num = 0;
+                    if (act == "home") v.Chip = 0;
+                    if (act == "shorts") v.Pid = TubePid();
+                    break;
+                case "chip": if (n < 0 || n >= TubeTopics.Length) return; v.Chip = n; v.Num = 0; break;
+                case "page": v.Num += n; break;   // kept in range when drawn
+                case "watch":
+                    if (n < 0 || n >= count) return;
+                    v.Page = "watch"; v.Vid = n; v.Help = false; v.Pid = TubePid();
+                    long seen; tube.Views.TryGetValue("v" + n, out seen); tube.Views["v" + n] = seen + 1;
+                    var hist = TubeList(tube.History, id); hist.Remove(n); hist.Insert(0, n); if (hist.Count > 30) hist.RemoveAt(30);
+                    break;
+                case "play": v.Pid = TubePid(); note = "Still not working. Try again later."; break;
+                case "learn": v.Help = true; break;
+                case "sub":
+                    if (tube.Subs.Remove(id)) note = "Subscription removed";
+                    else { tube.Subs.Add(id); v.BellSeen = false; note = "Subscription added"; }
+                    break;
+                case "like": TubeVote("v" + v.Vid, true, id); break;
+                case "dislike": TubeVote("v" + v.Vid, false, id); break;
+                case "slike": TubeVote("s" + v.Short, true, id); break;
+                case "sdislike": TubeVote("s" + v.Short, false, id); break;
+                case "share": note = "Sharing is off on dealer PCs."; break;
+                case "save": { var k = n >= 0 ? n : v.Vid; if (k < 0 || k >= count) return; note = TubeSave(id, k); break; }
+                case "drop":
+                    if (n < 0 || n >= count) return;
+                    if (v.Page == "history") { TubeList(tube.History, id).Remove(n); note = "Removed from History"; }
+                    else if (v.Page == "later") { TubeList(tube.Later, id).Remove(n); note = "Removed from Watch later"; }
+                    else if (v.Page == "liked") { TubeSet(tube.Likes, "v" + n, id, false); note = "Removed from Liked videos"; }
+                    else note = TubeSave(id, n);
+                    break;
+                case "bell": v.Bell = !v.Bell; v.BellSeen = true; break;
+                case "mic": note = "Voice search isn't on dealer PCs. Type instead."; break;
+                case "create": note = "Uploads are off on dealer PCs."; break;
+                case "help": note = "It doesn't. Every video errors, so read the descriptions."; break;
+                case "terms": note = "By watching you agree to nothing. Nothing plays anyway."; break;
+                case "find":   // typed in the search box (Enter or clicking away)
+                {
+                    var q = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args.Skip(1)), 40);
+                    if (q.Length == 0) return;
+                    v.Query = q; v.Page = "search"; v.Num = 0;
+                    break;
+                }
+                case "search": if (v.Query.Length == 0) return; v.Page = "search"; v.Num = 0; break;
+                case "short": v.Short = ((v.Short + n) % TubeShortTitles.Length + TubeShortTitles.Length) % TubeShortTitles.Length; v.Pid = TubePid(); break;
+                default: return;
+            }
+            if (act != "bell") v.Bell = false;
+            if (act != "menu") v.Drawer = false;
+            if (note != null)
+            {
+                v.Note = note;
+                timer.Once(3f, () => { if (v.Note == note) { v.Note = null; if (player != null && LaptopOpen(player) && CurrentApp(player) == "tube") DrawPcApp(player); } });
+            }
+            DrawPcApp(player);
         }
 
         // Weedle Maps: a maps app. Results card on the left, the map on the right with a pin for every dealer PC.
