@@ -104,6 +104,16 @@ namespace Oxide.Plugins
             [JsonProperty("Buds yield per healthy plant (grams)")] public int BudYield = -1;
         }
 
+        // Something for sale on Gun Runner (Toke Browser): a Rust item by its short name, how many, and the price.
+        private class GunOffer
+        {
+            [JsonProperty("Item short name")] public string Item;
+            [JsonProperty("Name shown")] public string Name;
+            [JsonProperty("Type (Pistol, Shotgun, SMG, Rifle, Ammo...)")] public string Kind;
+            [JsonProperty("Amount")] public int Amount = 1;
+            [JsonProperty("Price")] public int Price;
+        }
+
         private class BudDeal
         {
             public string Name;
@@ -230,6 +240,26 @@ namespace Oxide.Plugins
             [JsonProperty("Dealer PC: buds can only be sold at a dealer PC")] public bool SellOnlyAtLaptop = true;
             [JsonProperty("Dealer PC: how far from the desk you can be while selling (metres)")] public float LaptopRange = 4f;
             [JsonProperty("Dealer PC: the desk works without power")] public bool LaptopNoPower = true;
+            [JsonProperty("Gun Runner: the gun shop website is on")] public bool GunsEnabled = true;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Gun Runner: what's for sale (paid in the shop's currency)")]
+            public List<GunOffer> GunOffers = new List<GunOffer>
+            {
+                new GunOffer { Item = "pistol.revolver", Name = "Revolver", Kind = "Pistol", Price = 75 },
+                new GunOffer { Item = "pistol.semiauto", Name = "Semi-Automatic Pistol", Kind = "Pistol", Price = 150 },
+                new GunOffer { Item = "pistol.python", Name = "Python Revolver", Kind = "Pistol", Price = 300 },
+                new GunOffer { Item = "shotgun.double", Name = "Double Barrel Shotgun", Kind = "Shotgun", Price = 120 },
+                new GunOffer { Item = "shotgun.pump", Name = "Pump Shotgun", Kind = "Shotgun", Price = 350 },
+                new GunOffer { Item = "smg.2", Name = "Custom SMG", Kind = "SMG", Price = 300 },
+                new GunOffer { Item = "smg.thompson", Name = "Thompson", Kind = "SMG", Price = 350 },
+                new GunOffer { Item = "smg.mp5", Name = "MP5A4", Kind = "SMG", Price = 500 },
+                new GunOffer { Item = "rifle.semiauto", Name = "Semi-Automatic Rifle", Kind = "Rifle", Price = 400 },
+                new GunOffer { Item = "rifle.bolt", Name = "Bolt Action Rifle", Kind = "Rifle", Price = 750 },
+                new GunOffer { Item = "rifle.lr300", Name = "LR-300 Assault Rifle", Kind = "Rifle", Price = 1000 },
+                new GunOffer { Item = "rifle.ak", Name = "Assault Rifle", Kind = "Rifle", Price = 1200 },
+                new GunOffer { Item = "ammo.pistol", Name = "Pistol Bullet x100", Kind = "Ammo", Amount = 100, Price = 60 },
+                new GunOffer { Item = "ammo.shotgun", Name = "12 Gauge Buckshot x32", Kind = "Ammo", Amount = 32, Price = 50 },
+                new GunOffer { Item = "ammo.rifle", Name = "5.56 Rifle Ammo x100", Kind = "Ammo", Amount = 100, Price = 100 },
+            };
             [JsonProperty("Buds: cloth per gram of buds harvested (0.5 = half the buds; 0 = Rust's normal cloth)")] public float ClothPerBudGram = 0.5f;
             [JsonProperty("Buds: fewer grams from an unhealthy plant")] public bool BudsScaleByHealth = true;
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
@@ -450,6 +480,7 @@ namespace Oxide.Plugins
                     Puts("Config updated to version 23: the half box button reads 1/2 BOX.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
+                if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
                 var defaultStrains = new Configuration().Strains;
                 foreach (var st in config.Strains)
@@ -736,7 +767,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_guns.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2360,8 +2391,8 @@ namespace Oxide.Plugins
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.app reload dealer", Color = "0 0 0 0" }, RectA('L', 58, 6, 28, 28) } });
                 TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
                 AImg(c, page, "addr_bar.png", 'L', 118, 5, 570, 30);
-                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : "app_toke.png", 'L', 132, 12, 16, 16);
-                TT(c, tv.Page == "dealer" ? "dealernet.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
+                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_guns.png" : "app_toke.png", 'L', 132, 12, 16, 16);
+                TT(c, tv.Page == "dealer" ? "dealer.onion" : tv.Page == "guns" ? "gunrunner.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
                 TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
                 if (tv.Page == "dealer")
                 {
@@ -2375,7 +2406,9 @@ namespace Oxide.Plugins
                     var area = CuiHelper.GetGuid();
                     c.Add(new CuiElement { Parent = page, Name = area, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 41, 0, 395) } });
                     page = area;
-                    if (tv.Page == "search") DrawTokeSearch(c, tv); else DrawTokeHome(c);
+                    if (tv.Page == "search") DrawTokeSearch(c, tv);
+                    else if (tv.Page == "guns" && config.GunsEnabled) DrawGunSite(c, player);
+                    else DrawTokeHome(c);
                 }
             }
             page = was;
@@ -2435,19 +2468,121 @@ namespace Oxide.Plugins
             TT(c, "Favourites", 13, true, TextAnchor.MiddleLeft, TText, 'C', 0, 226, 420, 20);
             AImg(c, page, "fav_box.png", 'C', -150, 252, 120, 84);
             AImg(c, page, DealerFavicon(), 'C', -150, 264, 32, 32);
-            TT(c, "Dealer.net", 12, true, TextAnchor.MiddleCenter, TText, 'C', -150, 304, 120, 18);
+            TT(c, "dealer.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', -150, 304, 120, 18);
             TokeBtn(c, "go dealer", 'C', -150, 252, 120, 84);
+            if (!config.GunsEnabled) return;
+            AImg(c, page, "fav_box.png", 'C', -18, 252, 120, 84);
+            AImg(c, page, "site_guns.png", 'C', -18, 264, 32, 32);
+            TT(c, "gunrunner.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', -18, 304, 120, 18);
+            TokeBtn(c, "go guns", 'C', -18, 252, 120, 84);
         }
 
+        // Search results: both sites, the one that fits what you typed first (gun words put Gun Runner on top).
+        private static readonly string[] GunWords = { "gun", "weapon", "rifle", "pistol", "ak", "smg", "shotgun", "ammo", "bullet", "mp5", "lr", "bolt", "thompson", "revolver" };
         private void DrawTokeSearch(CuiElementContainer c, TokeView v)
         {
             TT(c, $"Results for \"{v.Query}\"", 16, true, TextAnchor.MiddleLeft, TText, 'L', 24, 14, 600, 24);
             TT(c, "DuckDuckDank", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 38, 300, 16);
-            AImg(c, page, DealerFavicon(), 'L', 24, 72, 16, 16);
-            TT(c, "dealernet.onion", 11, false, TextAnchor.MiddleLeft, TGreen, 'L', 46, 70, 400, 20);
-            TT(c, "Dealer.net: sell your buds", 16, true, TextAnchor.MiddleLeft, "#B9A4FF", 'L', 24, 90, 600, 24);
-            TT(c, "Sell one deal at a time for the best price, or everything at once.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 114, 600, 18);
-            TokeBtn(c, "go dealer", 'L', 20, 66, 620, 70);
+            var q = v.Query.ToLowerInvariant();
+            var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "dealer.onion", "dealer.onion: sell your buds", "Sell one deal at a time for the best price, or everything at once." } };
+            if (config.GunsEnabled)
+            {
+                var guns = new[] { "guns", "site_guns.png", "gunrunner.onion", "gunrunner.onion: guns and ammo", "Pay in scrap. It goes straight to your inventory." };
+                if (GunWords.Any(w => q.Contains(w))) sites.Insert(0, guns); else sites.Add(guns);
+            }
+            for (var i = 0; i < sites.Count; i++)
+            {
+                var y = 66f + i * 80f; var r = sites[i];
+                AImg(c, page, r[1], 'L', 24, y + 6, 16, 16);
+                TT(c, r[2], 11, false, TextAnchor.MiddleLeft, TGreen, 'L', 46, y + 4, 400, 20);
+                TT(c, r[3], 16, true, TextAnchor.MiddleLeft, "#B9A4FF", 'L', 24, y + 24, 600, 24);
+                TT(c, r[4], 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, y + 48, 600, 18);
+                TokeBtn(c, "go " + r[0], 'L', 20, y, 620, 70);
+            }
+        }
+
+        // Gun Runner (a site in Toke Browser): guns and ammo for scrap, straight into your inventory. Laid out like
+        // Dealer.net: header with your balance, the list (scrolls), and a bar at the bottom for messages.
+        private const string GunListUi = "CropCircles.Laptop.Guns";
+        private readonly Dictionary<ulong, string> gunNote = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, float> gunLast = new Dictionary<ulong, float>();
+        private void DrawGunSite(CuiElementContainer c, BasePlayer player)
+        {
+            ATxt(c, page, "Gun Runner", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
+            ATxt(c, page, "Pay in scrap. It goes straight to your inventory.", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
+            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
+            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
+            ATxt(c, page, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, 92, 32);
+            var offers = (config.GunOffers ?? new List<GunOffer>()).Where(o => o != null && !string.IsNullOrEmpty(o.Item)).ToList();
+            c.Add(new CuiElement
+            {
+                Parent = page, Name = GunListUi,
+                Components =
+                {
+                    new CuiImageComponent { Color = "0 0 0 0" },
+                    new CuiScrollViewComponent
+                    {
+                        Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-(26 + Mathf.Max(1, offers.Count) * 43f))}", OffsetMax = "0 0" },
+                        VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
+                    },
+                    new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 60", OffsetMax = "0 -50" }
+                }
+            });
+            var P = GunListUi;
+            ATxt(c, P, "ITEM", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', 56, 0, 200, 20);
+            ATxt(c, P, "TYPE", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 374, 0, 110, 20);
+            ATxt(c, P, "PRICE", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 194, 0, 160, 20);
+            if (offers.Count == 0) ATxt(c, P, "Nothing for sale right now.", 14, FontRegular, TextAnchor.MiddleCenter, ColMuted, 'S', 0, 26, 0, 38);
+            for (var i = 0; i < offers.Count; i++)
+            {
+                var o = offers[i]; var y = 26f + i * 43f;
+                AImg(c, P, "stock_row.png", 'S', 0, y, 0, 38);
+                var def = ItemManager.FindItemDefinition(o.Item);
+                if (def != null) c.Add(new CuiElement { Parent = P, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, RectA('L', 14, y + 3, 32, 32) } });
+                ATxt(c, P, o.Name ?? o.Item, 15, FontBold, TextAnchor.MiddleLeft, ColText, 'L', 56, y, 260, 38);
+                ATxt(c, P, o.Kind ?? "", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 374, y, 110, 38);
+                ATxt(c, P, $"{o.Price} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 194, y, 160, 38);
+                AImg(c, P, "buy.png", 'R', 16, y + 5, 112, 28);
+                ATxt(c, P, "BUY", 13, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'R', 16, y + 5, 112, 28);
+                c.Add(new CuiElement { Parent = P, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.guns buy " + i, Color = "0 0 0 0" }, RectA('R', 16, y + 5, 112, 28) } });
+            }
+            // bottom bar: what happened
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("sell_bar.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 54" } } });
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("site_guns.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 6", OffsetMax = "54 48" } } });
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = "GUN RUNNER", FontSize = 11, Font = FontBold, Align = TextAnchor.UpperLeft, Color = ColMuted }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "70 28", OffsetMax = "-16 46" } } });
+            string note;
+            if (!gunNote.TryGetValue(player.userID, out note)) note = "Pick something and press BUY.";
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = note, FontSize = 14, Font = FontBold, Align = TextAnchor.UpperLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "70 6", OffsetMax = "-16 28" } } });
+        }
+
+        [ConsoleCommand("cropcircles.guns")]
+        private void CmdGuns(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !config.GunsEnabled || !AppOpen(player, "dealer") || TokeOf(player).Page != "guns") return;
+            if (arg.GetString(0) != "buy") return;
+            var offers = (config.GunOffers ?? new List<GunOffer>()).Where(o => o != null && !string.IsNullOrEmpty(o.Item)).ToList();
+            var i = arg.GetInt(1, -1);
+            if (i < 0 || i >= offers.Count) return;
+            float last;
+            if (gunLast.TryGetValue(player.userID, out last) && Time.realtimeSinceStartup - last < 1f) return;   // no double buys
+            gunLast[player.userID] = Time.realtimeSinceStartup;
+            var o = offers[i];
+            var def = ItemManager.FindItemDefinition(o.Item);
+            string note;
+            if (def == null) note = $"<color=#FF8A8A>{o.Name} isn't available.</color>";
+            else if (GetBalance(player) < o.Price) note = $"<color=#FF8A8A>Not enough {CurrencyName()}.</color> {o.Name} costs {o.Price}.";
+            else if (!TakeBalance(player, o.Price)) note = "<color=#FF8A8A>Payment failed.</color> Nothing was charged.";
+            else
+            {
+                var item = ItemManager.Create(def, Mathf.Max(1, o.Amount));
+                if (!player.inventory.GiveItem(item)) item.Drop(player.GetDropPosition(), player.GetDropVelocity());   // full: it drops at your feet
+                note = $"<color=#9BE33A>Bought {o.Name}</color> for {o.Price} {CurrencyName()}.";
+            }
+            gunNote[player.userID] = note;
+            DrawPcWindow(player, "dealer");
+            timer.Once(6f, () => { string cur; if (gunNote.TryGetValue(player.userID, out cur) && cur == note) { gunNote.Remove(player.userID); if (player != null && AppOpen(player, "dealer") && TokeOf(player).Page == "guns") DrawPcWindow(player, "dealer"); } });
         }
 
         private void TokeGo(TokeView v, string to)
@@ -2464,7 +2599,7 @@ namespace Oxide.Plugins
             var v = TokeOf(player);
             switch (arg.GetString(0))
             {
-                case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer") return; TokeGo(v, to); break; }
+                case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer" && !(to == "guns" && config.GunsEnabled)) return; TokeGo(v, to); break; }
                 case "back": if (v.Back.Count == 0) return; v.Fwd.Add(v.Page); v.Page = v.Back[v.Back.Count - 1]; v.Back.RemoveAt(v.Back.Count - 1); break;
                 case "fwd": if (v.Fwd.Count == 0) return; v.Back.Add(v.Page); v.Page = v.Fwd[v.Fwd.Count - 1]; v.Fwd.RemoveAt(v.Fwd.Count - 1); break;
                 case "find":   // typed in the home page's search box
@@ -2762,7 +2897,7 @@ namespace Oxide.Plugins
             new TubeVideo { Cover = "tube_3.png", Title = "Light and heat hacks", Len = "11:03", Topic = "Light", ViewsK = 548, Ago = "3 days ago", LikesK = 21, Desc = "Plants want plenty of light and a warm spot. Grow indoors under ceiling lights and keep a heater close in the snow." },
             new TubeVideo { Cover = "tube_4.png", Title = "Genes explained: G Y H W X", Len = "14:27", Topic = "Genes", ViewsK = 685, Ago = "4 days ago", LikesK = 25, Desc = "G grows faster, Y yields more and H handles the cold. W drinks more water and X does nothing, so breed them out." },
             new TubeVideo { Cover = "tube_5.png", Title = "Why {top} clones are worth it", Len = "9:58", Topic = "Clones", ViewsK = 822, Ago = "5 days ago", LikesK = 33, Desc = "Skip the seed lottery. Buy clones at the clone shop and plant the strain you want straight away." },
-            new TubeVideo { Cover = "tube_6.png", Title = "How to sell like a pro (Dealer PC)", Len = "7:31", Topic = "Selling", ViewsK = 959, Ago = "6 days ago", LikesK = 40, Desc = "Sit at a dealer PC and open Dealer.net in Toke Browser. Sell one deal at a time for the best price, or all at once for less." },
+            new TubeVideo { Cover = "tube_6.png", Title = "How to sell like a pro (Dealer PC)", Len = "7:31", Topic = "Selling", ViewsK = 959, Ago = "6 days ago", LikesK = 40, Desc = "Sit at a dealer PC and open dealer.onion in Toke Browser. Sell one deal at a time for the best price, or all at once for less." },
             new TubeVideo { Cover = "tube_7.png", Title = "Large vs small planters: which wins?", Len = "10:12", Topic = "Planters", ViewsK = 196, Ago = "1 week ago", LikesK = 9, Desc = "A large planter grows 9 plants in one box and a small one grows 3. Go large if you have the space." },
             new TubeVideo { Cover = "tube_8.png", Title = "Sprinklers vs water jugs", Len = "5:48", Topic = "Watering", ViewsK = 233, Ago = "2 weeks ago", LikesK = 11, Desc = "A sprinkler fed by a water pump keeps a whole room watered. Jugs work too, but you have to keep coming back." },
             new TubeVideo { Cover = "tube_9.png", Title = "One ceiling light, nine plants", Len = "12:40", Topic = "Light", ViewsK = 307, Ago = "3 weeks ago", LikesK = 14, Desc = "Hang a ceiling light over a large planter and all 9 plants get light, day or night." },

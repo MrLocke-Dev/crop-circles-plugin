@@ -7,7 +7,7 @@ VIDEOS = [
  ("tube_3.png", "Light and heat hacks", "11:03", "Light", 548, "3 days ago", 21, "Plants want plenty of light and a warm spot. Grow indoors under ceiling lights and keep a heater close in the snow."),
  ("tube_4.png", "Genes explained: G Y H W X", "14:27", "Genes", 685, "4 days ago", 25, "G grows faster, Y yields more and H handles the cold. W drinks more water and X does nothing, so breed them out."),
  ("tube_5.png", "Why {top} clones are worth it", "9:58", "Clones", 822, "5 days ago", 33, "Skip the seed lottery. Buy clones at the clone shop and plant the strain you want straight away."),
- ("tube_6.png", "How to sell like a pro (Dealer PC)", "7:31", "Selling", 959, "6 days ago", 40, "Sit at a dealer PC and open Dealer.net in Toke Browser. Sell one deal at a time for the best price, or all at once for less."),
+ ("tube_6.png", "How to sell like a pro (Dealer PC)", "7:31", "Selling", 959, "6 days ago", 40, "Sit at a dealer PC and open dealer.onion in Toke Browser. Sell one deal at a time for the best price, or all at once for less."),
  ("tube_7.png", "Large vs small planters: which wins?", "10:12", "Planters", 196, "1 week ago", 9, "A large planter grows 9 plants in one box and a small one grows 3. Go large if you have the space."),
  ("tube_8.png", "Sprinklers vs water jugs", "5:48", "Watering", 233, "2 weeks ago", 11, "A sprinkler fed by a water pump keeps a whole room watered. Jugs work too, but you have to keep coming back."),
  ("tube_9.png", "One ceiling light, nine plants", "12:40", "Light", 307, "3 weeks ago", 14, "Hang a ceiling light over a large planter and all 9 plants get light, day or night."),
