@@ -2457,15 +2457,16 @@ namespace Oxide.Plugins
             ATxt(c, page, "CASH", 10, FontBold, TextAnchor.UpperRight, grey, 'R', 0, 218, 200, 14);
             ATxt(c, page, $"{bal} {CurrencyName()}", 20, FontBold, TextAnchor.UpperRight, ink, 'R', 0, 232, 300, 26);
             // buy and sell
-            var amounts = new[] { "1", "10", "100", "max" };
+            var buys = new[] { "10", "100", "1000", "max" };
+            var amounts = new[] { "1", "10", "100", "max" };   // sell
             ATxt(c, page, $"BUY  <color=#A99FB8>{CoinBuyPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 272, 300, 14);
             ATxt(c, page, $"SELL  <color=#A99FB8>{CoinSellPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 330, 300, 14);
             for (var i = 0; i < 4; i++)
             {
                 var x = i * 120f;
                 AImg(c, page, "buy.png", 'L', x, 288, 112, 34);
-                ATxt(c, page, amounts[i] == "max" ? "BUY MAX" : "BUY " + amounts[i], 13, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'L', x, 288, 112, 34);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin buy " + amounts[i], Color = "0 0 0 0" }, RectA('L', x, 288, 112, 34) } });
+                ATxt(c, page, buys[i] == "max" ? "BUY MAX" : "BUY " + buys[i], 13, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'L', x, 288, 112, 34);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin buy " + buys[i], Color = "0 0 0 0" }, RectA('L', x, 288, 112, 34) } });
                 AImg(c, page, "buy_off.png", 'L', x, 346, 112, 34);
                 ATxt(c, page, amounts[i] == "max" ? "SELL ALL" : "SELL " + amounts[i], 13, FontBold, TextAnchor.MiddleCenter, ColText, 'L', x, 346, 112, 34);
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin sell " + amounts[i], Color = "0 0 0 0" }, RectA('L', x, 346, 112, 34) } });
