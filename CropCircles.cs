@@ -2187,13 +2187,16 @@ namespace Oxide.Plugins
             });
             var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
 
+            // the desktop background: the server logo big in the middle, with the name under it
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-200 -150", OffsetMax = "200 170" } }, LaptopUi, LaptopUi + ".Wallpaper");
+            Img(c, LaptopUi + ".Wallpaper", "logo.png", 90, 0, 220, 220, 320);
+            Txt(c, LaptopUi + ".Wallpaper", "Crop Circles", 40, FontMarker, TextAnchor.MiddleCenter, ColNeon, 0, 232, 400, 60, 320);
+
             // desktop icons, top left
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass0} {GlassTop}", AnchorMax = $"{Glass0} {GlassTop}", OffsetMin = "14 -172", OffsetMax = "94 -14" } }, LaptopUi, LaptopUi + ".Icons");
-            Img(c, LaptopUi + ".Icons", "logo.png", 20, 0, 40, 40, 158);
-            Txt(c, LaptopUi + ".Icons", "Crop Circles", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 44, 80, 30, 158);
-            Img(c, LaptopUi + ".Icons", budIcon, 20, 84, 40, 40, 158);
-            Txt(c, LaptopUi + ".Icons", "Dealer.net", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 128, 80, 30, 158);
-            Btn(c, LaptopUi + ".Icons", "cropcircles.pc.icon", 0, 80, 80, 66, 158);   // double-click Dealer.net to open it
+            Img(c, LaptopUi + ".Icons", budIcon, 20, 4, 40, 40, 158);
+            Txt(c, LaptopUi + ".Icons", "Dealer.net", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 48, 80, 30, 158);
+            Btn(c, LaptopUi + ".Icons", "cropcircles.pc.icon", 0, 0, 80, 66, 158);   // double-click Dealer.net to open it
 
             // taskbar: start button and the open app in the middle, clock on the right
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass1} {GlassBottom}", AnchorMax = $"{Glass1} {GlassBottom}", OffsetMin = "-120 0", OffsetMax = "-14 36" } }, LaptopUi, LaptopUi + ".Clock");
@@ -2319,7 +2322,7 @@ namespace Oxide.Plugins
             // the outline is four thin lines straight on the icon area (a panel over the icon would swallow the second click)
             var c = new CuiElementContainer();
             var col = "0.47 0.43 0.55 1";
-            var lines = new[] { new[] { "0 78", "80 79" }, new[] { "0 12", "80 13" }, new[] { "0 12", "1 79" }, new[] { "79 12", "80 79" } };
+            var lines = new[] { new[] { "0 157", "80 158" }, new[] { "0 92", "80 93" }, new[] { "0 92", "1 158" }, new[] { "79 92", "80 158" } };
             for (var i = 0; i < 4; i++)
                 c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = lines[i][0], OffsetMax = lines[i][1] } }, LaptopUi + ".Icons", PcSelUi + i);
             CuiHelper.AddUi(player, c);
