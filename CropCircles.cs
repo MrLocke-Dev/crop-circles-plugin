@@ -229,6 +229,7 @@ namespace Oxide.Plugins
             [JsonProperty("Dealer PC: any player's desk works (false = only desks placed by admins)")] public bool LaptopAnyDesk = false;
             [JsonProperty("Dealer PC: buds can only be sold at a dealer PC")] public bool SellOnlyAtLaptop = true;
             [JsonProperty("Dealer PC: how far from the desk you can be while selling (metres)")] public float LaptopRange = 4f;
+            [JsonProperty("Dealer PC: the desk works without power")] public bool LaptopNoPower = true;
             [JsonProperty("Buds: cloth per gram of buds harvested (0.5 = half the buds; 0 = Rust's normal cloth)")] public float ClothPerBudGram = 0.5f;
             [JsonProperty("Buds: fewer grams from an unhealthy plant")] public bool BudsScaleByHealth = true;
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
@@ -525,6 +526,8 @@ namespace Oxide.Plugins
 
         private void OnServerInitialized()
         {
+            PowerAllDesks();                                   // dealer PC desks need no power
+            deskPowerTimer = timer.Every(10f, PowerAllDesks);
             CoinStart();
             foreach (var e in BaseNetworkable.serverEntities)
             {
@@ -2146,6 +2149,17 @@ namespace Oxide.Plugins
         // Somewhere to draw sell updates: the shop page, or the Dealer.net app while it's on screen.
         private bool SellScreen(BasePlayer player) => LaptopOpen(player) ? AppShown(player) : openTab.ContainsKey(player.userID);
 
+        // Dealer PC desks don't need power: they're kept switched on (the game's "has power" flag), checked every 10 s
+        // in case wiring changes it back.
+        private Timer deskPowerTimer;
+        private void PowerDesk(BaseEntity desk)
+        {
+            if (!config.LaptopNoPower || desk == null || desk.IsDestroyed || !IsLaptopDesk(desk)) return;
+            if (!desk.HasFlag(BaseEntity.Flags.Reserved8)) desk.SetFlag(BaseEntity.Flags.Reserved8, true);
+        }
+        private void PowerAllDesks() { foreach (var d in BaseNetworkable.serverEntities.OfType<ComputerStation>().ToList()) PowerDesk(d); }
+        private void OnEntitySpawned(ComputerStation desk) { NextTick(() => PowerDesk(desk)); }
+
         private bool IsLaptopDesk(BaseEntity ent)
         {
             if (!config.LaptopEnabled || !(ent is ComputerStation) || ent.PrefabName == null) return false;
@@ -2187,6 +2201,7 @@ namespace Oxide.Plugins
             laptopDesk[player.userID] = desk;
             pcApps.Remove(player.userID);
             pcZ.Remove(player.userID);
+            tokeView.Remove(player.userID);
             startShown.Remove(player.userID);
 
             // The whole screen becomes a computer monitor like Rust's own Computer Station screen (pc_screen.png is
@@ -2221,7 +2236,7 @@ namespace Oxide.Plugins
         }
 
         // ---- the PC works like a desktop: double-click an app's icon to open it. Several apps can be open at once,
-        // each in its own window (set a little apart, like Windows); clicking a window behind brings it to the front.
+        // each in its own window (they open centred); clicking a window behind brings it to the front.
         // A window has minimise (-) and close (X). The taskbar shows every running app: click to bring it up, or to
         // minimise the one in front. The start button has Shut down (gets you up).
         private enum PcApp { Closed, Open, Minimised }
@@ -2248,6 +2263,8 @@ namespace Oxide.Plugins
         private void SetApp(BasePlayer p, string id, PcApp s)
         {
             Dictionary<string, PcApp> d; if (!pcApps.TryGetValue(p.userID, out d)) pcApps[p.userID] = d = new Dictionary<string, PcApp>();
+            PcApp before; d.TryGetValue(id, out before);
+            if (id == "dealer" && s == PcApp.Open && before == PcApp.Closed) tokeView.Remove(p.userID);   // Toke Browser opens on its home page
             d[id] = s;
             var z = PcZ(p); z.Remove(id);
             if (s == PcApp.Open) z.Add(id);          // opened or brought up: in front
@@ -2258,7 +2275,7 @@ namespace Oxide.Plugins
         // An app's window is open on screen (not minimised), so its buttons work and it gets redrawn.
         private bool AppOpen(BasePlayer p, string id) => LaptopOpen(p) && AppState(p, id) == PcApp.Open;
         // Dealer.net on screen (the selling page), which is where sell updates are drawn
-        private bool AppShown(BasePlayer player) => AppOpen(player, "dealer");
+        private bool AppShown(BasePlayer player) => AppOpen(player, "dealer") && TokeOf(player).Page == "dealer";
 
         private const string Glass0 = "0.05234", Glass1 = "0.94766", GlassTop = "0.95417", GlassBottom = "0.04167", DesktopBottom = "0.09167";
         private const string PcTaskbarUi = "CropCircles.Laptop.Taskbar";
@@ -2291,7 +2308,7 @@ namespace Oxide.Plugins
             foreach (var id in PcZ(player).ToList())
             {
                 if (AppState(player, id) != PcApp.Open) continue;
-                var k = Array.IndexOf(PcApps, id) - 2; float dx = k * 26f, dy = -k * 22f;
+                const float dx = 0f, dy = 0f;   // every window opens centred
                 c.Add(new CuiElement { Parent = LaptopUi, Name = PcSlot(id), Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-406 + dx)} {F(-231.5f + dy)}", OffsetMax = $"{F(406 + dx)} {F(264.5f + dy)}" } } });
                 DrawWindow(c, player, id, id == front);
             }
@@ -2331,43 +2348,143 @@ namespace Oxide.Plugins
             else if (app == "chat") DrawChatApp(c, player);
             else
             {
-                // Toke Browser: a tab, back / forward / reload and the address bar, then the Dealer.net website
-                APanel(c, page, "#14111A", 'S', 0, 0, 0, 30);
-                APanel(c, page, TChip, 'L', 4, 2, 190, 28);
-                AImg(c, page, DealerFavicon(), 'L', 12, 8, 16, 16);
-                TT(c, "Dealer.net", 12, true, TextAnchor.MiddleLeft, TText, 'L', 34, 2, 150, 28);
-                APanel(c, page, "#201B29", 'S', 0, 30, 0, 40);
-                TTint(c, "tube_prev.png", TLine, 'L', 14, 44, 12, 12);
-                TTint(c, "tube_next.png", TLine, 'L', 40, 44, 12, 12);
-                TTint(c, "tube_reload.png", TText, 'L', 64, 42, 16, 16);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.app reload dealer", Color = "0 0 0 0" }, RectA('L', 58, 36, 28, 28) } });
-                TPill(c, TLine, 'L', 92, 35, 600, 30);
-                TPill(c, "#14111A", 'L', 93, 36, 598, 28);
-                AImg(c, page, "app_toke.png", 'L', 106, 42, 16, 16);
-                TT(c, "dealernet.onion", 12, false, TextAnchor.MiddleLeft, TText, 'L', 128, 36, 400, 28);
-                TTint(c, "tube_more.png", TText, 'R', 14, 43, 14, 14);
-                APanel(c, page, TLine, 'S', 0, 69, 0, 1);
-                // the Dealer.net page fills the rest (the sell bar stays at the bottom; the strain list scrolls if it's long)
-                c.Add(new CuiElement { Parent = page, Name = LaptopContentUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 70, 0, 366) } });
-                page = LaptopContentUi;
-                ATxt(c, page, "Dealer PC", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
-                ATxt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
-                AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
-                ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
-                c.Add(new CuiElement { Parent = page, Name = BalanceUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcBalanceRect() } });
-                Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
-                DrawLaptopStock(c, player);
-                // sell bar: measured from the bottom, as the shop's is
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("sell_bar.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 54" } } });
-                Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
-                Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
-                DrawSellLine(c, player, page);
-                DrawSellButtons(c, player, page);
+                // Toke Browser (a Tor Browser parody): toolbar (back, forward, reload, home, address), the bookmarks bar
+                // with Dealer.net, then the page: the Toke home page, a search, or the Dealer.net website
+                var tv = TokeOf(player);
+                APanel(c, page, "#201B29", 'S', 0, 0, 0, 66);
+                TTint(c, "tube_prev.png", tv.Back.Count > 0 ? TText : TLine, 'L', 14, 14, 12, 12);
+                TTint(c, "tube_next.png", tv.Fwd.Count > 0 ? TText : TLine, 'L', 40, 14, 12, 12);
+                TTint(c, "tube_reload.png", TText, 'L', 64, 12, 16, 16);
+                TTint(c, "tube_home.png", TText, 'L', 90, 12, 16, 16);
+                TokeBtn(c, "back", 'L', 6, 6, 28, 28); TokeBtn(c, "fwd", 'L', 32, 6, 28, 28);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.app reload dealer", Color = "0 0 0 0" }, RectA('L', 58, 6, 28, 28) } });
+                TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
+                TPill(c, TLine, 'L', 118, 5, 570, 30);
+                TPill(c, "#14111A", 'L', 119, 6, 568, 28);
+                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : "app_toke.png", 'L', 132, 12, 16, 16);
+                TT(c, tv.Page == "dealer" ? "dealernet.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
+                TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
+                // bookmarks bar: Dealer.net is a favourite
+                AImg(c, page, DealerFavicon(), 'L', 12, 45, 16, 16);
+                TT(c, "Dealer.net", 11, true, TextAnchor.MiddleLeft, TText, 'L', 32, 40, 80, 26);
+                TokeBtn(c, "go dealer", 'L', 6, 40, 92, 26);
+                APanel(c, page, TLine, 'S', 0, 66, 0, 1);
+                if (tv.Page == "dealer")
+                {
+                    // the Dealer.net website (the sell bar stays at the bottom; the strain list scrolls if it's long)
+                    c.Add(new CuiElement { Parent = page, Name = LaptopContentUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 67, 0, 369) } });
+                    page = LaptopContentUi;
+                    DrawDealerSite(c, player);
+                }
+                else
+                {
+                    var area = CuiHelper.GetGuid();
+                    c.Add(new CuiElement { Parent = page, Name = area, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 67, 0, 369) } });
+                    page = area;
+                    if (tv.Page == "search") DrawTokeSearch(c, tv); else DrawTokeHome(c);
+                }
             }
             page = was;
             // a window behind the front one: the first click on it just brings it to the front
             if (!front)
                 c.Add(new CuiButton { Button = { Command = "cropcircles.pc.app focus " + app, Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }, Text = { Text = "" } }, frame);
+        }
+
+        // The Dealer.net website (inside Toke Browser): the strains you carry and the sell bar.
+        private void DrawDealerSite(CuiElementContainer c, BasePlayer player)
+        {
+            ATxt(c, page, "Dealer PC", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
+            ATxt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
+            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
+            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
+            c.Add(new CuiElement { Parent = page, Name = BalanceUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcBalanceRect() } });
+            Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
+            DrawLaptopStock(c, player);
+            // sell bar: measured from the bottom, as the shop's is
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { Raw("sell_bar.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 54" } } });
+            Img(c, page, "buds_og_kush.png", 12, 385, 48, 48, ContentH);
+            Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
+            DrawSellLine(c, player, page);
+            DrawSellButtons(c, player, page);
+        }
+
+        // ---------------- Toke Browser ----------------
+        // A Tor Browser parody. Opens on its home page (logo, search, favourites); Dealer.net is a favourite and a
+        // bookmark. Back / forward / home move between the pages; search always finds Dealer.net.
+        private class TokeView { public string Page = "home", Query = ""; public List<string> Back = new List<string>(), Fwd = new List<string>(); }
+        private readonly Dictionary<ulong, TokeView> tokeView = new Dictionary<ulong, TokeView>();
+        private TokeView TokeOf(BasePlayer p) { TokeView v; if (!tokeView.TryGetValue(p.userID, out v)) tokeView[p.userID] = v = new TokeView(); return v; }
+        private void TokeBtn(CuiElementContainer c, string cmd, char side, float x, float y, float w, float h) =>
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.toke " + cmd, Color = "0 0 0 0" }, RectA(side, x, y, w, h) } });
+
+        private void DrawTokeHome(CuiElementContainer c)
+        {
+            AImg(c, page, "app_toke.png", 'C', 0, 20, 64, 64);
+            ATxt(c, page, "Toke. Privately.", 26, FontMarker, TextAnchor.MiddleCenter, Hex(TText), 'C', 0, 88, 500, 36);
+            TT(c, "You're connected to the Toke network.", 12, false, TextAnchor.MiddleCenter, TMuted, 'C', 0, 124, 500, 18);
+            TPill(c, TLine, 'C', 0, 156, 420, 36);
+            TPill(c, "#14111A", 'C', 0, 157, 418, 34);
+            TTint(c, "app_search.png", TMuted, 'C', -188, 166, 16, 16);
+            c.Add(new CuiElement
+            {
+                Parent = page, Name = CuiHelper.GetGuid(),
+                Components =
+                {
+                    new CuiInputFieldComponent { Command = "cropcircles.pc.toke find", FontSize = 13, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(TText), CharsLimit = 40 },
+                    new CuiNeedsKeyboardComponent(),
+                    RectA('C', -34, 157, 280, 34)
+                }
+            });
+            TPill(c, TGreen, 'C', 160, 160, 84, 28);
+            TT(c, "Search", 12, true, TextAnchor.MiddleCenter, "#12200A", 'C', 160, 160, 84, 28);
+            TokeBtn(c, "search", 'C', 160, 160, 84, 28);
+            TT(c, "Search with DuckDuckDank", 10, false, TextAnchor.MiddleCenter, TMuted, 'C', 0, 194, 420, 16);
+            TT(c, "Favourites", 13, true, TextAnchor.MiddleLeft, TText, 'C', 0, 226, 420, 20);
+            APanel(c, page, TChip, 'C', -150, 252, 120, 84);
+            AImg(c, page, DealerFavicon(), 'C', -150, 264, 32, 32);
+            TT(c, "Dealer.net", 12, true, TextAnchor.MiddleCenter, TText, 'C', -150, 304, 120, 18);
+            TokeBtn(c, "go dealer", 'C', -150, 252, 120, 84);
+        }
+
+        private void DrawTokeSearch(CuiElementContainer c, TokeView v)
+        {
+            TT(c, $"Results for \"{v.Query}\"", 16, true, TextAnchor.MiddleLeft, TText, 'L', 24, 14, 600, 24);
+            TT(c, "DuckDuckDank", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 38, 300, 16);
+            AImg(c, page, DealerFavicon(), 'L', 24, 72, 16, 16);
+            TT(c, "dealernet.onion", 11, false, TextAnchor.MiddleLeft, TGreen, 'L', 46, 70, 400, 20);
+            TT(c, "Dealer.net: sell your buds", 16, true, TextAnchor.MiddleLeft, "#B9A4FF", 'L', 24, 90, 600, 24);
+            TT(c, "Sell one deal at a time for the best price, or everything at once.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 114, 600, 18);
+            TokeBtn(c, "go dealer", 'L', 20, 66, 620, 70);
+        }
+
+        private void TokeGo(TokeView v, string to)
+        {
+            if (v.Page == to) return;
+            v.Back.Add(v.Page); v.Fwd.Clear(); v.Page = to;
+        }
+
+        [ConsoleCommand("cropcircles.pc.toke")]
+        private void CmdToke(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !AppOpen(player, "dealer")) return;
+            var v = TokeOf(player);
+            switch (arg.GetString(0))
+            {
+                case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer") return; TokeGo(v, to); break; }
+                case "back": if (v.Back.Count == 0) return; v.Fwd.Add(v.Page); v.Page = v.Back[v.Back.Count - 1]; v.Back.RemoveAt(v.Back.Count - 1); break;
+                case "fwd": if (v.Fwd.Count == 0) return; v.Back.Add(v.Page); v.Page = v.Fwd[v.Fwd.Count - 1]; v.Fwd.RemoveAt(v.Fwd.Count - 1); break;
+                case "find":   // typed in the home page's search box
+                {
+                    var q = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args.Skip(1)), 40);
+                    if (q.Length == 0) return;
+                    v.Query = q; TokeGo(v, "search");
+                    break;
+                }
+                case "search": if (v.Query.Length == 0) return; TokeGo(v, "search"); break;
+                default: return;
+            }
+            DrawPcWindow(player, "dealer");
         }
 
         // ---------------- Parody apps ----------------
