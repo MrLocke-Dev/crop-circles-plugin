@@ -733,7 +733,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "win_buttons.png", "win_max.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "coin_card.png", "balance_wide.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2185,9 +2185,8 @@ namespace Oxide.Plugins
             openTab.Remove(player.userID);
             CuiHelper.DestroyUi(player, LaptopUi);
             laptopDesk[player.userID] = desk;
-            pcApp[player.userID] = PcApp.Closed;
-            pcAppId.Remove(player.userID);
-            pcWasMax.Remove(player.userID);
+            pcApps.Remove(player.userID);
+            pcZ.Remove(player.userID);
             startShown.Remove(player.userID);
 
             // The whole screen becomes a computer monitor like Rust's own Computer Station screen (pc_screen.png is
@@ -2221,104 +2220,116 @@ namespace Oxide.Plugins
             RevealLater(player, LaptopUi, () => LaptopOpen(player));
         }
 
-        // ---- the PC works like a desktop: click Dealer.net to open the app; close (X) or minimise (-) it;
-        // the taskbar icon opens, minimises or brings it back; the start button has Shut down (gets you up).
-        private enum PcApp { Closed, Open, Minimised, Maximised }
-        private readonly Dictionary<ulong, PcApp> pcApp = new Dictionary<ulong, PcApp>();
-        private readonly Dictionary<ulong, bool> pcWasMax = new Dictionary<ulong, bool>();
+        // ---- the PC works like a desktop: double-click an app's icon to open it. Several apps can be open at once,
+        // each in its own window (set a little apart, like Windows); clicking a window behind brings it to the front.
+        // A window has minimise (-) and close (X). The taskbar shows every running app: click to bring it up, or to
+        // minimise the one in front. The start button has Shut down (gets you up).
+        private enum PcApp { Closed, Open, Minimised }
+        private readonly Dictionary<ulong, Dictionary<string, PcApp>> pcApps = new Dictionary<ulong, Dictionary<string, PcApp>>();
+        private readonly Dictionary<ulong, List<string>> pcZ = new Dictionary<ulong, List<string>>();   // back to front
         private const string PcStartUi = "CropCircles.Laptop.Start";
 
-        // The apps on the desktop. One runs at a time; opening another replaces it.
+        // The apps on the desktop, in icon order.
         private static readonly string[] PcApps = { "wallet", "chat", "tube", "maps", "dealer" };
-        private readonly Dictionary<ulong, string> pcAppId = new Dictionary<ulong, string>();
         private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : "Dealer.net";
         private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png"
             : config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
-        // An app's icon. ScrapCoin is a gold coin with Rust's own scrap icon in the middle.
-        private void AppIconEl(CuiElementContainer c, string parent, string id, CuiRectTransformComponent rect)
+        // An app's icon (ScrapCoin's gold scrap is in its picture).
+        private void AppIconEl(CuiElementContainer c, string parent, string id, CuiRectTransformComponent rect) =>
+            c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { Raw(AppIcon(id), "1 1 1 1"), rect } });
+
+        private PcApp AppState(BasePlayer p, string id)
         {
-            var name = CuiHelper.GetGuid();
-            c.Add(new CuiElement { Parent = parent, Name = name, Components = { Raw(AppIcon(id), "1 1 1 1"), rect } });   // ScrapCoin's gold scrap is in its picture
+            Dictionary<string, PcApp> d; PcApp s;
+            return pcApps.TryGetValue(p.userID, out d) && d.TryGetValue(id, out s) ? s : PcApp.Closed;
         }
-
-        private string CurrentApp(BasePlayer player) { string id; return pcAppId.TryGetValue(player.userID, out id) ? id : "dealer"; }
-
+        private List<string> PcZ(BasePlayer p) { List<string> z; if (!pcZ.TryGetValue(p.userID, out z)) pcZ[p.userID] = z = new List<string>(); return z; }
+        private void SetApp(BasePlayer p, string id, PcApp s)
+        {
+            Dictionary<string, PcApp> d; if (!pcApps.TryGetValue(p.userID, out d)) pcApps[p.userID] = d = new Dictionary<string, PcApp>();
+            d[id] = s;
+            var z = PcZ(p); z.Remove(id);
+            if (s == PcApp.Open) z.Add(id);          // opened or brought up: in front
+            else if (s == PcApp.Minimised) z.Insert(0, id);
+        }
+        // The window in front (the one you're using), or "" when none is open.
+        private string CurrentApp(BasePlayer p) { var z = PcZ(p); for (var i = z.Count - 1; i >= 0; i--) if (AppState(p, z[i]) == PcApp.Open) return z[i]; return ""; }
+        // An app's window is open on screen (not minimised), so its buttons work and it gets redrawn.
+        private bool AppOpen(BasePlayer p, string id) => LaptopOpen(p) && AppState(p, id) == PcApp.Open;
         // Dealer.net on screen (the selling page), which is where sell updates are drawn
-        private bool AppShown(BasePlayer player)
-        {
-            PcApp st;
-            return LaptopOpen(player) && CurrentApp(player) == "dealer" && pcApp.TryGetValue(player.userID, out st) && (st == PcApp.Open || st == PcApp.Maximised);
-        }
+        private bool AppShown(BasePlayer player) => AppOpen(player, "dealer");
 
-        // Draws the taskbar marker and, if open, the app window, from the player's app state.
         private const string Glass0 = "0.05234", Glass1 = "0.94766", GlassTop = "0.95417", GlassBottom = "0.04167", DesktopBottom = "0.09167";
         private const string PcTaskbarUi = "CropCircles.Laptop.Taskbar";
+        private static string PcSlot(string id) => LaptopFrameUi + "." + id;          // the window's place on screen (keeps its stacking)
+        private static string PcFrame(string id) => LaptopFrameUi + "." + id + ".W";  // the window itself (redrawn on its own)
+        private static string PcContent(string id) => id == "dealer" ? LaptopContentUi : LaptopContentUi + "." + id;
 
-        // Draws the taskbar and, if open, the app window, from the player's app state.
+        // Draws the whole desktop's windows and the taskbar from the player's app states.
         private void DrawPcApp(BasePlayer player)
         {
-            PcApp state;
-            pcApp.TryGetValue(player.userID, out state);
-            CuiHelper.DestroyUi(player, LaptopFrameUi);
+            foreach (var id in PcApps) CuiHelper.DestroyUi(player, PcSlot(id));
             CuiHelper.DestroyUi(player, PcTaskbarUi);
             var c = new CuiElementContainer();
-            var app = CurrentApp(player);
-            var appIcon = AppIcon(app);
-
-            // taskbar: the start button, plus the app's icon while it's running (green line = open, grey = minimised)
-            var running = state != PcApp.Closed;
-            var half = running ? 46 : 24;
+            var front = CurrentApp(player);
+            // taskbar: the start button, then every running app (green line = in front, grey = open behind or minimised)
+            var running = PcApps.Where(id => AppState(player, id) != PcApp.Closed).ToList();
+            var half = 24 + running.Count * 22;
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = $"{-half} 0", OffsetMax = $"{half} 36" } }, LaptopUi, PcTaskbarUi);
             Img(c, PcTaskbarUi, "logo.png", 12, 6, 24, 24, 36);
             Btn(c, PcTaskbarUi, "cropcircles.pc.start", 6, 0, 36, 36, 36);
-            if (running)
+            for (var i = 0; i < running.Count; i++)
             {
-                AppIconEl(c, PcTaskbarUi, app, Rect(56, 5, 26, 26, 36));
-                Btn(c, PcTaskbarUi, "cropcircles.pc.app taskbar", 50, 0, 38, 36, 36);
-                var shown = state != PcApp.Minimised;
-                c.Add(new CuiPanel { Image = { Color = shown ? "0.608 0.890 0.227 1" : "0.66 0.62 0.72 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = shown ? "62 2" : "65 2", OffsetMax = shown ? "76 4" : "73 4" } }, PcTaskbarUi);
+                var id = running[i]; var x = 50 + i * 44;
+                AppIconEl(c, PcTaskbarUi, id, Rect(x + 6, 5, 26, 26, 36));
+                Btn(c, PcTaskbarUi, "cropcircles.pc.app taskbar " + id, x, 0, 38, 36, 36);
+                var on = id == front;
+                c.Add(new CuiPanel { Image = { Color = on ? "0.608 0.890 0.227 1" : "0.66 0.62 0.72 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = on ? $"{x + 12} 2" : $"{x + 15} 2", OffsetMax = on ? $"{x + 26} 4" : $"{x + 23} 4" } }, PcTaskbarUi);
             }
-
-            if (state == PcApp.Open || state == PcApp.Maximised)
+            // the open windows, back to front
+            foreach (var id in PcZ(player).ToList())
             {
-                if (state == PcApp.Open)
-                {
-                    // a window in the middle of the desktop
-                    c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-406 -231.5", OffsetMax = "406 264.5" } }, LaptopUi, LaptopFrameUi);
-                    Img(c, LaptopFrameUi, "pc_window.png", 0, 0, 812, 496, 496);
-                    AppBody(c, app);
-                    c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "14 14", OffsetMax = $"{F(14 + ContentW)} {F(14 + ContentH)}" } }, LaptopFrameUi, LaptopContentUi);
-                }
-                else
-                {
-                    // maximised: fills the desktop above the taskbar, page in the middle
-                    // maximised: fills the desktop above the taskbar (top corners round like the screen), and the page
-                    // stretches with it: header and list along the top, sell bar along the bottom
-                    c.Add(new CuiElement { Parent = LaptopUi, Name = LaptopFrameUi, Components = { Raw("win_max.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = $"{Glass0} {DesktopBottom}", AnchorMax = $"{Glass1} {GlassTop}" } } });
-                    AppBody(c, app);
-                    c.Add(new CuiElement { Parent = LaptopFrameUi, Name = CuiHelper.GetGuid(), Components = { Raw("win_buttons.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "1 1", AnchorMax = "1 1", OffsetMin = "-139 -31", OffsetMax = "-1 -1" } } });
-                    c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "40 24", OffsetMax = "-40 -56" } }, LaptopFrameUi, LaptopContentUi);
-                }
-                // title bar: icon, name, and the three buttons (top-right corner, whichever size the window is)
-                c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -32", OffsetMax = "0 0" } }, LaptopFrameUi, LaptopFrameUi + ".Bar");
-                AppIconEl(c, LaptopFrameUi + ".Bar", app, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" });
-                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = AppTitle(app), FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
-                var cmds = new[] { "min", "max", "close" };
-                for (var i = 0; i < 3; i++)
-                    c.Add(new CuiButton { Button = { Command = "cropcircles.pc.app " + cmds[i], Color = "0 0 0 0" }, RectTransform = { AnchorMin = "1 0", AnchorMax = "1 1", OffsetMin = $"{-138 + i * 46} 0", OffsetMax = $"{-92 + i * 46} 0" }, Text = { Text = "" } }, LaptopFrameUi + ".Bar");
+                if (AppState(player, id) != PcApp.Open) continue;
+                var k = Array.IndexOf(PcApps, id) - 2; float dx = k * 26f, dy = -k * 22f;
+                c.Add(new CuiElement { Parent = LaptopUi, Name = PcSlot(id), Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-406 + dx)} {F(-231.5f + dy)}", OffsetMax = $"{F(406 + dx)} {F(264.5f + dy)}" } } });
+                DrawWindow(c, player, id, id == front);
+            }
+            CuiHelper.AddUi(player, c);
+        }
 
-                var was = page;
-                page = LaptopContentUi;
-                if (app != "dealer")
-                {
-                    if (app == "wallet") DrawWalletApp(c, player);
-                    else if (app == "tube") DrawTubeApp(c, player);
-                    else if (app == "maps") DrawMapsApp(c, player);
-                    else DrawChatApp(c, player);
-                    page = was;
-                    CuiHelper.AddUi(player, c);
-                    return;
-                }
+        // Redraws one app's window in its place (its stacking stays the same).
+        private void DrawPcWindow(BasePlayer player, string id)
+        {
+            if (!AppOpen(player, id)) return;
+            CuiHelper.DestroyUi(player, PcFrame(id));
+            var c = new CuiElementContainer();
+            DrawWindow(c, player, id, id == CurrentApp(player));
+            CuiHelper.AddUi(player, c);
+        }
+
+        private void DrawWindow(CuiElementContainer c, BasePlayer player, string app, bool front)
+        {
+            var frame = PcFrame(app);
+            c.Add(new CuiElement { Parent = PcSlot(app), Name = frame, Components = { new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" } } });
+            Img(c, frame, "pc_window.png", 0, 0, 812, 496, 496);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "14 14", OffsetMax = $"{F(14 + ContentW)} {F(14 + ContentH)}" } }, frame, PcContent(app));
+            // title bar: icon, name, minimise and close
+            var bar = frame + ".Bar";
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -32", OffsetMax = "0 0" } }, frame, bar);
+            AppIconEl(c, bar, app, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" });
+            c.Add(new CuiElement { Parent = bar, Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = AppTitle(app), FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
+            var cmds = new[] { "min", "close" };
+            for (var i = 0; i < 2; i++)
+                c.Add(new CuiButton { Button = { Command = $"cropcircles.pc.app {cmds[i]} {app}", Color = "0 0 0 0" }, RectTransform = { AnchorMin = "1 0", AnchorMax = "1 1", OffsetMin = $"{-92 + i * 46} 0", OffsetMax = $"{-46 + i * 46} 0" }, Text = { Text = "" } }, bar);
+
+            var was = page;
+            page = PcContent(app);
+            if (app == "wallet") DrawWalletApp(c, player);
+            else if (app == "tube") DrawTubeApp(c, player);
+            else if (app == "maps") DrawMapsApp(c, player);
+            else if (app == "chat") DrawChatApp(c, player);
+            else
+            {
                 ATxt(c, page, "Dealer PC", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
                 ATxt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
                 AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
@@ -2332,9 +2343,11 @@ namespace Oxide.Plugins
                 Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
                 DrawSellLine(c, player, page);
                 DrawSellButtons(c, player, page);
-                page = was;
             }
-            CuiHelper.AddUi(player, c);
+            page = was;
+            // a window behind the front one: the first click on it just brings it to the front
+            if (!front)
+                c.Add(new CuiButton { Button = { Command = "cropcircles.pc.app focus " + app, Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }, Text = { Text = "" } }, frame);
         }
 
         // ---------------- Parody apps ----------------
@@ -2414,7 +2427,7 @@ namespace Oxide.Plugins
             if (coin.History.Count > CoinHistoryMax) coin.History.RemoveRange(0, coin.History.Count - CoinHistoryMax);
             SaveCoin();
             foreach (var p in BasePlayer.activePlayerList)
-                if (LaptopOpen(p) && CurrentApp(p) == "wallet") DrawPcApp(p);
+                if (AppOpen(p, "wallet")) DrawPcWindow(p, "wallet");
         }
 
         private int CoinBuyPrice => Mathf.CeilToInt((float)(coin.Price * (1 + config.CoinFee)));
@@ -2488,13 +2501,12 @@ namespace Oxide.Plugins
                 12, false, TextAnchor.UpperLeft, grey, 'L', 0, 378, 460, 58);
 
             // your balance, top right (like Dealer.net)
-            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
-            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
-            ATxt(c, page, $"{GetBalance(player)} {cur}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, 92, 32);
-            // the Buy / Sell card
+            // the Buy / Sell card (rounded), with your balance above it at the same width
             const float bx = 484f;
-            APanel(c, page, line, 'L', bx, 44, 300, 392);
-            APanel(c, page, card, 'L', bx + 1, 45, 298, 390);
+            AImg(c, page, "balance_wide.png", 'L', bx, 6, 300, 32);
+            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', bx + 14, 6, 80, 32);
+            ATxt(c, page, $"{GetBalance(player)} {cur}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'L', bx + 96, 6, 192, 32);
+            AImg(c, page, "coin_card.png", 'L', bx, 44, 300, 392);
             var modes = new[] { new[] { "buy", "Buy SC" }, new[] { "sell", "Sell SC" } };
             for (var k = 0; k < 2; k++)
             {
@@ -2550,14 +2562,14 @@ namespace Oxide.Plugins
         private void CmdCoin(ConsoleSystem.Arg arg)
         {
             var player = arg.Player();
-            if (player == null || !LaptopOpen(player) || CurrentApp(player) != "wallet") return;
+            if (player == null || !AppOpen(player, "wallet")) return;
             var v = CoinViewOf(player);
             var act = arg.GetString(0); var opt = arg.GetString(1);
             switch (act)
             {
-                case "mode": v.Sell = opt == "sell"; DrawPcApp(player); return;
-                case "amount": if (opt == "10" || opt == "100" || opt == "1000" || opt == "max") { v.Amount = opt; DrawPcApp(player); } return;
-                case "range": if (opt == "live" || opt == "day" || opt == "week") { v.Range = opt; DrawPcApp(player); } return;
+                case "mode": v.Sell = opt == "sell"; DrawPcWindow(player, "wallet"); return;
+                case "amount": if (opt == "10" || opt == "100" || opt == "1000" || opt == "max") { v.Amount = opt; DrawPcWindow(player, "wallet"); } return;
+                case "range": if (opt == "live" || opt == "day" || opt == "week") { v.Range = opt; DrawPcWindow(player, "wallet"); } return;
                 case "go": CoinTrade(player, !v.Sell, v.Amount); return;
                 case "buy": case "sell": CoinTrade(player, act == "buy", arg.GetString(1, "1")); return;
             }
@@ -2592,8 +2604,8 @@ namespace Oxide.Plugins
             }
             coinNote[player.userID] = note;
             SaveCoin();
-            DrawPcApp(player);
-            timer.Once(6f, () => { string cur; if (coinNote.TryGetValue(player.userID, out cur) && cur == note) { coinNote.Remove(player.userID); if (player != null && LaptopOpen(player) && CurrentApp(player) == "wallet") DrawPcApp(player); } });
+            DrawPcWindow(player, "wallet");
+            timer.Once(6f, () => { string cur; if (coinNote.TryGetValue(player.userID, out cur) && cur == note) { coinNote.Remove(player.userID); if (player != null && AppOpen(player, "wallet")) DrawPcWindow(player, "wallet"); } });
         }
 
         // Pays out currency; scrap comes in full stacks so big payouts don't overflow a slot.
@@ -2702,15 +2714,24 @@ namespace Oxide.Plugins
                 case "later": return TubeList(tube.Later, player.userID).ToList();
                 case "liked": return all.Where(i => TubeHas(tube.Likes, "v" + i, player.userID)).ToList();
                 case "subs": return all.ToList();
-                case "search":
-                    var words = v.Query.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                    return all.Where(i =>
-                    {
-                        var hay = (TubeFill(TubeVideos[i].Title) + " " + TubeVideos[i].Topic + " " + TubeFill(TubeVideos[i].Desc)).ToLowerInvariant();
-                        return words.All(w => hay.Contains(w));
-                    }).ToList();
+                case "search": return TubeSearch(v.Query);
                 default: return all.Where(i => v.Chip == 0 || TubeVideos[i].Topic == TubeTopics[v.Chip]).ToList();
             }
+        }
+
+        // Search: a video matches if any word you typed is in its title, topic or description (title and topic
+        // count more), best matches first. Little words (a, to, the...) only count if they're all you typed.
+        private List<int> TubeSearch(string query)
+        {
+            var words = query.ToLowerInvariant().Split(new[] { ' ', ',', '.', '?', '!' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            var big = words.Where(w => w.Length > 2).ToList(); if (big.Count > 0) words = big;
+            return Enumerable.Range(0, TubeVideos.Length).Select(i =>
+            {
+                var head = (TubeFill(TubeVideos[i].Title) + " " + TubeVideos[i].Topic).ToLowerInvariant();
+                var body = TubeFill(TubeVideos[i].Desc).ToLowerInvariant();
+                var score = words.Sum(w => (head.Contains(w) ? 2 : 0) + (body.Contains(w) ? 1 : 0));
+                return new { i, score };
+            }).Where(r => r.score > 0).OrderByDescending(r => r.score).ThenBy(r => r.i).Select(r => r.i).ToList();
         }
 
         // small drawing helpers (on the app's page)
@@ -3108,7 +3129,7 @@ namespace Oxide.Plugins
         private void CmdTube(ConsoleSystem.Arg arg)
         {
             var player = arg.Player();
-            if (player == null || !LaptopOpen(player) || CurrentApp(player) != "tube") return;
+            if (player == null || !AppOpen(player, "tube")) return;
             if (tube == null) tube = new TubeData();
             var v = TubeOf(player); var id = player.userID; var count = TubeVideos.Length;
             var act = arg.GetString(0); var n = arg.GetInt(1, -1);
@@ -3166,9 +3187,9 @@ namespace Oxide.Plugins
             if (note != null)
             {
                 v.Note = note;
-                timer.Once(3f, () => { if (v.Note == note) { v.Note = null; if (player != null && LaptopOpen(player) && CurrentApp(player) == "tube") DrawPcApp(player); } });
+                timer.Once(3f, () => { if (v.Note == note) { v.Note = null; if (player != null && AppOpen(player, "tube")) DrawPcWindow(player, "tube"); } });
             }
-            DrawPcApp(player);
+            DrawPcWindow(player, "tube");
         }
 
         // Weedle Maps: a maps app. Results card on the left, the map on the right with a pin for every dealer PC.
@@ -3269,7 +3290,7 @@ namespace Oxide.Plugins
         {
             c.Add(new CuiElement
             {
-                Parent = LaptopContentUi, Name = PcChatInputUi,
+                Parent = PcContent("chat"), Name = PcChatInputUi,
                 Components =
                 {
                     new CuiInputFieldComponent { Command = "cropcircles.pc.say", FontSize = 14, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex("#F3EFFA"), CharsLimit = 90 },
@@ -3282,7 +3303,7 @@ namespace Oxide.Plugins
         // The last messages that fit, newest at the bottom (a welcome from The Plug when the channel's empty).
         private void DrawChatMessages(CuiElementContainer c, BasePlayer player)
         {
-            c.Add(new CuiElement { Parent = LaptopContentUi, Name = PcChatUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 200, 48, 0, 338) } });
+            c.Add(new CuiElement { Parent = PcContent("chat"), Name = PcChatUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 200, 48, 0, 338) } });
             string text = Hex("#F3EFFA"), muted = Hex("#A99FB8");
             var list = pcChat.Count > 0 ? pcChat.Skip(Math.Max(0, pcChat.Count - 7)).ToList()
                 : new List<PcChatMsg> { new PcChatMsg { Id = 0, Name = "The Plug", Text = "Welcome to #dealers. Say hi, swap tips, sort out deals. Be nice.", Time = DateTime.Now } };
@@ -3316,7 +3337,7 @@ namespace Oxide.Plugins
         private void CmdPcSay(ConsoleSystem.Arg arg)
         {
             var player = arg.Player();
-            if (player == null || !LaptopOpen(player) || CurrentApp(player) != "chat") return;
+            if (player == null || !AppOpen(player, "chat")) return;
             var text = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args), 90);
             CuiHelper.DestroyUi(player, PcChatInputUi);   // empty the box
             var ci = new CuiElementContainer(); DrawChatInput(ci); CuiHelper.AddUi(player, ci);
@@ -3329,9 +3350,7 @@ namespace Oxide.Plugins
             // everyone with Pisscord open sees it straight away
             foreach (var p in BasePlayer.activePlayerList)
             {
-                if (!LaptopOpen(p) || CurrentApp(p) != "chat") continue;
-                PcApp st;
-                if (!pcApp.TryGetValue(p.userID, out st) || (st != PcApp.Open && st != PcApp.Maximised)) continue;
+                if (!AppOpen(p, "chat")) continue;
                 CuiHelper.DestroyUi(p, PcChatUi);
                 var c = new CuiElementContainer(); DrawChatMessages(c, p); CuiHelper.AddUi(p, c);
             }
@@ -3357,10 +3376,7 @@ namespace Oxide.Plugins
             if (iconClick.TryGetValue(player.userID, out last) && now - last <= 0.8f && iconClickId.TryGetValue(player.userID, out lastId) && lastId == id)
             {
                 iconClick.Remove(player.userID);
-                PcApp st;
-                pcApp.TryGetValue(player.userID, out st);
-                if (CurrentApp(player) != id) { pcAppId[player.userID] = id; pcWasMax[player.userID] = st == PcApp.Maximised; st = PcApp.Closed; }
-                if (st == PcApp.Closed || st == PcApp.Minimised) { bool wm; pcApp[player.userID] = pcWasMax.TryGetValue(player.userID, out wm) && wm ? PcApp.Maximised : PcApp.Open; }
+                SetApp(player, id, PcApp.Open);   // opens it, brings it back, or brings it to the front
                 CuiHelper.DestroyUi(player, PcStartUi);
                 startShown.Remove(player.userID);
                 DrawPcApp(player);
@@ -3383,25 +3399,20 @@ namespace Oxide.Plugins
         {
             var player = arg.Player();
             if (player == null || !LaptopOpen(player)) return;
-            PcApp state;
-            pcApp.TryGetValue(player.userID, out state);
-            switch (arg.GetString(0))
+            var act = arg.GetString(0);
+            var id = arg.GetString(1, CurrentApp(player));
+            if (Array.IndexOf(PcApps, id) < 0) return;
+            var state = AppState(player, id);
+            switch (act)
             {
-                case "open": state = PcApp.Open; break;
-                case "close": state = PcApp.Closed; break;
-                case "min": pcWasMax[player.userID] = state == PcApp.Maximised; state = PcApp.Minimised; break;
-                case "max": state = state == PcApp.Maximised ? PcApp.Open : PcApp.Maximised; break;
-                case "taskbar":
-                    if (state == PcApp.Minimised)
-                    {
-                        bool wasMax;
-                        state = pcWasMax.TryGetValue(player.userID, out wasMax) && wasMax ? PcApp.Maximised : PcApp.Open;
-                    }
-                    else if (state == PcApp.Closed) state = PcApp.Open;
-                    else { pcWasMax[player.userID] = state == PcApp.Maximised; state = PcApp.Minimised; }
+                case "open": case "focus": SetApp(player, id, PcApp.Open); break;
+                case "close": SetApp(player, id, PcApp.Closed); break;
+                case "min": SetApp(player, id, PcApp.Minimised); break;
+                case "taskbar":   // bring it up, or minimise it if it's already in front
+                    SetApp(player, id, state == PcApp.Open && CurrentApp(player) == id ? PcApp.Minimised : PcApp.Open);
                     break;
+                default: return;
             }
-            pcApp[player.userID] = state;
             CuiHelper.DestroyUi(player, PcStartUi);
             DrawPcApp(player);
         }
@@ -3490,9 +3501,8 @@ namespace Oxide.Plugins
         private void CloseLaptop(BasePlayer player)
         {
             if (player == null || !laptopDesk.Remove(player.userID)) return;
-            pcApp.Remove(player.userID);
-            pcWasMax.Remove(player.userID);
-            pcAppId.Remove(player.userID);
+            pcApps.Remove(player.userID);
+            pcZ.Remove(player.userID);
             iconClick.Remove(player.userID);
             iconClickId.Remove(player.userID);
             pcChatLast.Remove(player.userID);
