@@ -241,6 +241,8 @@ namespace Oxide.Plugins
             [JsonProperty("Dealer PC: how far from the desk you can be while selling (metres)")] public float LaptopRange = 4f;
             [JsonProperty("Dealer PC: the desk works without power")] public bool LaptopNoPower = true;
             [JsonProperty("Armory: the gun shop website is on")] public bool GunsEnabled = true;
+            [JsonProperty("Robbinhood: the scam converter website is on (it gives your SC to random players)")] public bool RobbinEnabled = true;
+            [JsonProperty("Robbinhood: advertised rate (x the real ScrapCoin sell price)")] public float RobbinRate = 2f;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Armory: what's for sale (paid in the shop's currency)")]
             public List<GunOffer> GunOffers = new List<GunOffer>
             {
@@ -767,7 +769,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2280,7 +2282,7 @@ namespace Oxide.Plugins
         // "dealer" is Toke Browser (a Tor Browser parody), which opens the Dealer.net website.
         private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : "Toke Browser";
         private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png" : "app_toke.png";
-        private string DealerFavicon() => config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
+        private string DealerFavicon() => "site_silkroad.png";   // Silk Road's camel
         // An app's icon (ScrapCoin's gold scrap is in its picture).
         private void AppIconEl(CuiElementContainer c, string parent, string id, CuiRectTransformComponent rect) =>
             c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { Raw(AppIcon(id), "1 1 1 1"), rect } });
@@ -2391,8 +2393,8 @@ namespace Oxide.Plugins
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.app reload dealer", Color = "0 0 0 0" }, RectA('L', 58, 6, 28, 28) } });
                 TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
                 AImg(c, page, "addr_bar.png", 'L', 118, 5, 570, 30);
-                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : "app_toke.png", 'L', 132, 12, 16, 16);
-                TT(c, tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
+                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : "app_toke.png", 'L', 132, 12, 16, 16);
+                TT(c, tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
                 TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
                 if (tv.Page == "dealer")
                 {
@@ -2408,6 +2410,7 @@ namespace Oxide.Plugins
                     page = area;
                     if (tv.Page == "search") DrawTokeSearch(c, tv);
                     else if (tv.Page == "guns" && config.GunsEnabled) DrawGunSite(c, player);
+                    else if (tv.Page == "robbin" && config.RobbinEnabled) DrawRobbinSite(c, player);
                     else DrawTokeHome(c);
                 }
             }
@@ -2475,9 +2478,15 @@ namespace Oxide.Plugins
             AImg(c, page, "site_armory.png", 'C', -18, 264, 32, 32);
             TT(c, "armory.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', -18, 304, 120, 18);
             TokeBtn(c, "go guns", 'C', -18, 252, 120, 84);
+            if (!config.RobbinEnabled) return;
+            AImg(c, page, "fav_box.png", 'C', 114, 252, 120, 84);
+            AImg(c, page, "site_robbin.png", 'C', 114, 264, 32, 32);
+            TT(c, "robbinhood.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', 114, 304, 120, 18);
+            TokeBtn(c, "go robbin", 'C', 114, 252, 120, 84);
         }
 
         // Search results: both sites, the one that fits what you typed first (gun words put Armory on top).
+        private static readonly string[] CoinWords = { "coin", "crypto", "convert", "robin", "robbin", "sc", "bitcoin", "trade", "cash" };
         private static readonly string[] GunWords = { "gun", "weapon", "rifle", "pistol", "ak", "smg", "shotgun", "ammo", "bullet", "mp5", "lr", "bolt", "thompson", "revolver" };
         private void DrawTokeSearch(CuiElementContainer c, TokeView v)
         {
@@ -2489,6 +2498,12 @@ namespace Oxide.Plugins
             {
                 var guns = new[] { "guns", "site_armory.png", "armory.onion", "Armory: guns and ammo", "Pay in scrap. It goes straight to your inventory." };
                 if (GunWords.Any(w => q.Contains(w))) sites.Insert(0, guns); else sites.Add(guns);
+            }
+            if (config.RobbinEnabled)
+            {
+                var rate = config.RobbinRate.ToString("0.#", CultureInfo.InvariantCulture);
+                var robbin = new[] { "robbin", "site_robbin.png", "robbinhood.onion", "Robbinhood: convert ScrapCoin to scrap", $"Commission-free crypto. We pay {rate}x for your SC." };
+                if (CoinWords.Any(w => q.Contains(w))) sites.Insert(0, robbin); else sites.Add(robbin);
             }
             for (var i = 0; i < sites.Count; i++)
             {
@@ -2562,6 +2577,130 @@ namespace Oxide.Plugins
             c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = note, FontSize = 14, Font = FontBold, Align = TextAnchor.UpperLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "70 6", OffsetMax = "-16 28" } } });
         }
 
+        // Robbinhood (a site in Toke Browser): looks like a Robinhood-style converter that pays double for your
+        // ScrapCoin. It's a scam: converting takes your SC and splits it among 1-3 random other players (online ones
+        // first, then anyone holding SC; with nobody else, it just vanishes), and the scrap never arrives.
+        private readonly Dictionary<ulong, string> robbinAmt = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, string> robbinNote = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, float> robbinLast = new Dictionary<ulong, float>();
+        private int RobbinRate => Mathf.Max(1, Mathf.RoundToInt(CoinSellPrice * Mathf.Max(1f, config.RobbinRate)));
+        private void DrawRobbinSite(CuiElementContainer c, BasePlayer player)
+        {
+            var cur = CurrencyName();
+            MarketHead(c, "site_robbin.png", "Robbinhood", "commission-free crypto");
+            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
+            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
+            ATxt(c, page, $"{GetBalance(player)} {cur}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, 92, 32);
+            // the pitch
+            var x2 = config.RobbinRate.ToString("0.#", CultureInfo.InvariantCulture);
+            TT(c, $"Get {x2}x for your ScrapCoin.", 28, true, TextAnchor.MiddleLeft, TText, 'L', 0, 64, 470, 40);
+            TT(c, $"Skip the market. We buy your SC at {x2}x the price, instantly*.", 13, false, TextAnchor.MiddleLeft, TMuted, 'L', 0, 104, 470, 20);
+            var badges = new[] { new[] { "0%", "fees" }, new[] { "10,000+", "happy dealers" }, new[] { "5/5", "rating" } };
+            for (var i = 0; i < 3; i++)
+            {
+                var x = i * 132f;
+                AImg(c, page, "fav_box.png", 'L', x, 146, 120, 84);
+                TT(c, badges[i][0], 22, true, TextAnchor.MiddleCenter, TGreen, 'L', x, 160, 120, 30);
+                TT(c, badges[i][1], 12, false, TextAnchor.MiddleCenter, TMuted, 'L', x, 192, 120, 20);
+            }
+            TT(c, "\"Converted 5,000 SC in seconds. Amazing.\" - definitely a real customer", 12, false, TextAnchor.MiddleLeft, TText, 'L', 0, 252, 470, 20);
+            TT(c, "*Instantly means within 24 hours. Rates not guaranteed. Robbinhood is not a bank.", 10, false, TextAnchor.MiddleLeft, TMuted, 'L', 0, 372, 470, 16);
+            // the convert card
+            const float bx = 484f;
+            AImg(c, page, "coin_card.png", 'L', bx, 50, 300, 345);
+            TT(c, "Convert SC", 15, true, TextAnchor.MiddleLeft, TText, 'L', bx + 20, 58, 200, 32);
+            APanel(c, page, TLine, 'L', bx + 1, 96, 298, 1);
+            var mine = CoinsOf(player);
+            string amt; if (!robbinAmt.TryGetValue(player.userID, out amt)) amt = "10";
+            long n = amt == "all" ? mine : long.Parse(amt);
+            Action<string, string, float, string> row = (label, value, y, col) =>
+            {
+                TT(c, label, 13, false, TextAnchor.MiddleLeft, TText, 'L', bx + 20, y, 130, 30);
+                TT(c, value, 13, true, TextAnchor.MiddleRight, col, 'L', bx + 140, y, 140, 30);
+            };
+            row("Rate", $"1 SC = {RobbinRate} {cur}", 104, TText);
+            row("You own", $"{mine} SC", 134, TText);
+            TT(c, "Amount", 13, false, TextAnchor.MiddleLeft, TText, 'L', bx + 20, 164, 130, 30);
+            APanel(c, page, TLine, 'L', bx + 150, 164, 130, 30);
+            APanel(c, page, "#14111A", 'L', bx + 151, 165, 128, 28);
+            TT(c, amt == "all" ? $"All ({mine}) SC" : $"{n} SC", 13, true, TextAnchor.MiddleRight, TText, 'L', bx + 156, 164, 116, 30);
+            var amts = new[] { "10", "100", "1000", "all" };
+            for (var k = 0; k < 4; k++)
+            {
+                var x = bx + 20 + k * 67f; var on = amt == amts[k];
+                TPill(c, on ? TText : TChip, 'L', x, 204, 59, 26);
+                TT(c, amts[k] == "all" ? "All" : amts[k], 12, true, TextAnchor.MiddleCenter, on ? TDark : TText, 'L', x, 204, 59, 26);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.robbin amount " + amts[k], Color = "0 0 0 0" }, RectA('L', x, 204, 59, 26) } });
+            }
+            APanel(c, page, TLine, 'L', bx + 20, 242, 260, 1);
+            row("You get", $"{n * RobbinRate} {cur}", 248, TGreen);
+            TPill(c, TGreen, 'L', bx + 20, 292, 260, 38);
+            TT(c, "Convert", 15, true, TextAnchor.MiddleCenter, "#12200A", 'L', bx + 20, 292, 260, 38);
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.robbin convert", Color = "0 0 0 0" }, RectA('L', bx + 20, 292, 260, 38) } });
+            string note;
+            if (robbinNote.TryGetValue(player.userID, out note)) ATxt(c, page, note, 12, FontRegular, TextAnchor.UpperCenter, Hex(TText), 'L', bx + 20, 338, 260, 50);
+        }
+
+        [ConsoleCommand("cropcircles.robbin")]
+        private void CmdRobbin(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !config.RobbinEnabled || !AppOpen(player, "dealer") || TokeOf(player).Page != "robbin") return;
+            var id = player.userID;
+            if (arg.GetString(0) == "amount")
+            {
+                var a = arg.GetString(1);
+                if (a == "10" || a == "100" || a == "1000" || a == "all") robbinAmt[id] = a;
+                DrawPcWindow(player, "dealer");
+                return;
+            }
+            if (arg.GetString(0) != "convert") return;
+            float last;
+            if (robbinLast.TryGetValue(id, out last) && Time.realtimeSinceStartup - last < 4f) return;   // one at a time
+            robbinLast[id] = Time.realtimeSinceStartup;
+            string amt; if (!robbinAmt.TryGetValue(id, out amt)) amt = "10";
+            var mine = CoinsOf(player);
+            long n = amt == "all" ? mine : Math.Min(mine, long.Parse(amt));
+            if (n <= 0) { RobbinSay(player, "<color=#FF8A8A>You don't own any SC.</color>", 5f); return; }
+            // the scam: the SC goes to random other players
+            coin.Holdings[id] = mine - n;
+            var others = BasePlayer.activePlayerList.Where(p => p != null && p.userID != id && !p.IsNpc).Select(p => p.userID).ToList();
+            if (others.Count == 0) others = coin.Holdings.Keys.Where(k => k != id).ToList();
+            var got = new List<string>();
+            if (others.Count > 0)
+            {
+                var picks = others.OrderBy(_ => UnityEngine.Random.value).Take(UnityEngine.Random.Range(1, 4)).ToList();
+                var left = n;
+                for (var i = 0; i < picks.Count; i++)
+                {
+                    var part = i == picks.Count - 1 ? left : (long)Math.Floor(left * UnityEngine.Random.Range(0.25f, 0.6f));
+                    if (part <= 0) continue;
+                    left -= part;
+                    long had; coin.Holdings.TryGetValue(picks[i], out had); coin.Holdings[picks[i]] = had + part;
+                    var who = BasePlayer.FindByID(picks[i]);
+                    got.Add($"{(who != null ? who.displayName : picks[i].ToString())} +{part}");
+                    if (who != null && who.IsConnected)
+                    {
+                        who.ChatMessage($"<color=#9BE33A>An anonymous wallet sent you {part} SC.</color> Lucky you.");
+                        if (AppOpen(who, "wallet")) DrawPcWindow(who, "wallet");
+                    }
+                }
+            }
+            SaveCoin();
+            Puts($"Robbinhood: {player.displayName} ({id}) lost {n} SC -> {(got.Count > 0 ? string.Join(", ", got) : "nobody (gone)")}");
+            RobbinSay(player, "Processing your conversion...", 0f);
+            timer.Once(3f, () => RobbinSay(player, $"<color=#9BE33A>Transfer pending.</color> Your {n * RobbinRate} {CurrencyName()} will arrive within 24 hours.", 10f));
+        }
+
+        private void RobbinSay(BasePlayer player, string note, float forSeconds)
+        {
+            if (player == null) return;
+            robbinNote[player.userID] = note;
+            if (AppOpen(player, "dealer") && TokeOf(player).Page == "robbin") DrawPcWindow(player, "dealer");
+            if (forSeconds <= 0f) return;
+            timer.Once(forSeconds, () => { string cur; if (robbinNote.TryGetValue(player.userID, out cur) && cur == note) { robbinNote.Remove(player.userID); if (AppOpen(player, "dealer") && TokeOf(player).Page == "robbin") DrawPcWindow(player, "dealer"); } });
+        }
+
         [ConsoleCommand("cropcircles.guns")]
         private void CmdGuns(ConsoleSystem.Arg arg)
         {
@@ -2613,7 +2752,7 @@ namespace Oxide.Plugins
             var v = TokeOf(player);
             switch (arg.GetString(0))
             {
-                case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer" && !(to == "guns" && config.GunsEnabled)) return; TokeGo(v, to); break; }
+                case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer" && !(to == "guns" && config.GunsEnabled) && !(to == "robbin" && config.RobbinEnabled)) return; TokeGo(v, to); break; }
                 case "back": if (v.Back.Count == 0) return; v.Fwd.Add(v.Page); v.Page = v.Back[v.Back.Count - 1]; v.Back.RemoveAt(v.Back.Count - 1); break;
                 case "fwd": if (v.Fwd.Count == 0) return; v.Back.Add(v.Page); v.Page = v.Fwd[v.Fwd.Count - 1]; v.Fwd.RemoveAt(v.Fwd.Count - 1); break;
                 case "find":   // typed in the home page's search box
