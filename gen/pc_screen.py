@@ -9,6 +9,55 @@ W, H = int(1280 * S), int(720 * S)
 SX0, SY0, SX1, SY1 = 67, 33, 1213, 690   # screen, in UI units (where Rust's own screen sits)
 TASKBAR = 36                              # taskbar height, along the bottom of the glass
 
+def wallpaper(w, h):
+    """A desktop wallpaper: deep purple glow, faint crop-circle rings, and a big glowing leaf in the middle."""
+    import math
+    cx, cy = w * 0.5, h * 0.5
+    # radial purple glow
+    yy, xx = __import__('numpy').mgrid[0:h, 0:w]
+    np = __import__('numpy')
+    d = np.sqrt(((xx - cx) / (w * 0.62)) ** 2 + ((yy - cy) / (h * 0.75)) ** 2).clip(0, 1)
+    inner, outer = np.array([62, 30, 90]), np.array([11, 8, 17])
+    base = (inner[None, None, :] * (1 - d[..., None]) ** 1.6 + outer[None, None, :] * (1 - (1 - d[..., None]) ** 1.6)).astype('uint8')
+    img = Image.fromarray(base, 'RGB')
+    # crop-circle rings
+    rings = Image.new('L', (w, h), 0)
+    rd = ImageDraw.Draw(rings)
+    unit = h / 621
+    for r, wd in [(150, 3), (205, 2), (262, 5), (330, 2), (420, 3)]:
+        R = r * unit
+        rd.ellipse([cx - R, cy - R, cx + R, cy + R], outline=255, width=max(1, int(wd * unit)))
+    for ang, r0, rr in [(30, 262, 26), (150, 262, 26), (270, 262, 26), (90, 420, 16), (210, 420, 16), (330, 420, 16)]:
+        R0, RR = r0 * unit, rr * unit
+        x, y = cx + R0 * math.cos(math.radians(ang)), cy + R0 * math.sin(math.radians(ang))
+        rd.ellipse([x - RR, y - RR, x + RR, y + RR], fill=255)
+    rings = rings.filter(ImageFilter.GaussianBlur(1.2 * unit))
+    img.paste(Image.new('RGB', (w, h), (120, 80, 160)), (0, 0), rings.point(lambda v: v * 0.35))
+    # the leaf, from the logo, big and glowing
+    lg = Image.open(os.path.join(D, 'logo.png')).convert('RGB')
+    a = np.asarray(lg).astype(int)
+    leaf = ((a[..., 1] > 150) & (a[..., 0] < 200) & (a[..., 2] < 120)).astype('uint8') * 255
+    lm = Image.fromarray(leaf, 'L')
+    # keep only the leaf (inside the ring), not the green ring itself
+    cut = Image.new('L', lm.size, 0); ImageDraw.Draw(cut).ellipse([lm.width * 0.14, lm.height * 0.14, lm.width * 0.86, lm.height * 0.86], fill=255)
+    lm = Image.composite(lm, Image.new('L', lm.size, 0), cut)
+    bb = lm.getbbox(); lm = lm.crop(bb)
+    LH = int(330 * unit); LW = int(lm.width * LH / lm.height)
+    lm = lm.resize((LW, LH), Image.BICUBIC).filter(ImageFilter.GaussianBlur(3.2 * unit)).point(lambda v: 0 if v < 100 else 255 if v > 156 else int((v - 100) * 255 / 56))  # smooth the upscaled edge
+    ox, oy = int(cx - LW / 2), int(cy - LH / 2 - 10 * unit)
+    full = Image.new('L', (w, h), 0); full.paste(lm, (ox, oy))
+    glow = full.filter(ImageFilter.GaussianBlur(38 * unit))
+    img.paste(Image.new('RGB', (w, h), (110, 200, 50)), (0, 0), glow.point(lambda v: int(v * 0.55)))
+    glow2 = full.filter(ImageFilter.GaussianBlur(12 * unit))
+    img.paste(Image.new('RGB', (w, h), (150, 230, 70)), (0, 0), glow2.point(lambda v: int(v * 0.45)))
+    grad = Image.new('RGB', (w, h))
+    gd_ = ImageDraw.Draw(grad)
+    for y in range(h):
+        t = min(1, max(0, (y - oy) / max(1, LH)))
+        gd_.line([0, y, w, y], fill=(int(185 - 110 * t), int(245 - 80 * t), int(95 - 50 * t)))
+    img.paste(grad, (0, 0), full)
+    return img
+
 im = Image.new('RGB', (W, H), (14, 14, 13))
 # bezel: dark plastic, a little lighter towards the screen
 bez = Image.new('L', (W, H), 0)
@@ -23,8 +72,7 @@ d.rounded_rectangle([int((SX0 - 3) * S), int((SY0 - 3) * S), int((SX1 + 3) * S),
 fr = Image.open(os.path.join(D, 'frame.png')).convert('RGB')
 u = fr.width / 1040
 sw, sh = int((SX1 - SX0) * S), int((SY1 - SY0) * S)
-glass = fr.crop((int(20 * u), int(92 * u), int(1020 * u), int(540 * u))).resize((sw, sh), Image.LANCZOS)
-glass = ImageEnhance.Brightness(glass).enhance(1.7)  # the desktop wallpaper, a bit brighter than the app window
+glass = wallpaper(sw, sh)
 gd = ImageDraw.Draw(glass)
 # taskbar
 gd.rectangle([0, sh - int(TASKBAR * S), sw, sh], fill=(18, 15, 23))
