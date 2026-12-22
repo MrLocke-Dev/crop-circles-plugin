@@ -2489,9 +2489,9 @@ namespace Oxide.Plugins
 
             // the Buy / Sell card
             const float bx = 484f;
-            APanel(c, page, line, 'L', bx, 0, 300, 352);
-            APanel(c, page, card, 'L', bx + 1, 1, 298, 350);
-            var modes = new[] { new[] { "buy", "Buy SCRC" }, new[] { "sell", "Sell SCRC" } };
+            APanel(c, page, line, 'L', bx, 0, 300, 436);
+            APanel(c, page, card, 'L', bx + 1, 1, 298, 434);
+            var modes = new[] { new[] { "buy", "Buy SC" }, new[] { "sell", "Sell SC" } };
             for (var k = 0; k < 2; k++)
             {
                 var on = v.Sell == (k == 1); var x = bx + 20 + k * 100;
@@ -2518,7 +2518,7 @@ namespace Oxide.Plugins
             TT(c, v.Sell ? "Get paid in" : "Pay with", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 60, 130, 30);
             box(cur.Substring(0, 1).ToUpper() + cur.Substring(1), 60);
             TT(c, "Amount", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 98, 130, 30);
-            box(v.Amount == "max" ? $"Max ({can}) SCRC" : $"{n} SCRC", 98);
+            box(v.Amount == "max" ? $"Max ({can}) SC" : $"{n} SC", 98);
             var amts = new[] { "10", "100", "1000", "max" };
             for (var k = 0; k < 4; k++)
             {
@@ -2531,7 +2531,7 @@ namespace Oxide.Plugins
             APanel(c, page, line, 'L', bx + 20, 208, 260, 1);
             row(v.Sell ? "You get" : "Estimated cost", $"{n * each} {cur}", 214);
             TT(c, "You own", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 246, 130, 22);
-            TT(c, $"{mine} SCRC", 12, true, TextAnchor.MiddleRight, grey, 'L', bx + 140, 246, 140, 22);
+            TT(c, $"{mine} SC", 12, true, TextAnchor.MiddleRight, grey, 'L', bx + 140, 246, 140, 22);
             TT(c, "Cash", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 266, 130, 22);
             TT(c, $"{bal} {cur}", 12, true, TextAnchor.MiddleRight, grey, 'L', bx + 140, 266, 140, 22);
             var ok = n > 0 && n <= can;
@@ -2539,7 +2539,7 @@ namespace Oxide.Plugins
             TT(c, v.Sell ? "Sell" : "Buy", 15, true, TextAnchor.MiddleCenter, ok ? "#12200A" : grey, 'L', bx + 20, 300, 260, 38);
             CBtn(c, "go", 'L', bx + 20, 300, 260, 38);
             string note;
-            if (coinNote.TryGetValue(player.userID, out note)) ATxt(c, page, note, 13, FontRegular, TextAnchor.UpperCenter, Hex(ink), 'L', bx, 364, 300, 60);
+            if (coinNote.TryGetValue(player.userID, out note)) ATxt(c, page, note, 13, FontRegular, TextAnchor.UpperCenter, Hex(ink), 'L', bx + 20, 352, 260, 60);
         }
 
         [ConsoleCommand("cropcircles.coin")]
@@ -2570,20 +2570,20 @@ namespace Oxide.Plugins
                 var each = CoinBuyPrice;
                 var can = each > 0 ? GetBalance(player) / each : 0;
                 long n = what == "max" ? can : Math.Min(can, long.Parse(what));  // (checked above)
-                if (n <= 0) note = $"<color=#FF8A8A>Not enough {CurrencyName()}.</color> One SCRC costs {each}.";
+                if (n <= 0) note = $"<color=#FF8A8A>Not enough {CurrencyName()}.</color> One SC costs {each}.";
                 else if (!TakeBalance(player, (int)(n * each))) note = "<color=#FF8A8A>Payment failed.</color> Nothing was charged.";
-                else { coin.Holdings[player.userID] = mine + n; note = $"<color=#9BE33A>Bought {n} SCRC</color> for {n * each} {CurrencyName()}."; }
+                else { coin.Holdings[player.userID] = mine + n; note = $"<color=#9BE33A>Bought {n} SC</color> for {n * each} {CurrencyName()}."; }
             }
             else
             {
                 long n = what == "max" ? mine : Math.Min(mine, long.Parse(what));
-                if (n <= 0) note = "<color=#FF8A8A>You don't own any SCRC.</color>";
+                if (n <= 0) note = "<color=#FF8A8A>You don't own any SC.</color>";
                 else
                 {
                     var pay = (int)(n * CoinSellPrice);
                     coin.Holdings[player.userID] = mine - n;
                     PayOut(player, pay);
-                    note = $"<color=#9BE33A>Sold {n} SCRC</color> for {pay} {CurrencyName()}.";
+                    note = $"<color=#9BE33A>Sold {n} SC</color> for {pay} {CurrencyName()}.";
                 }
             }
             coinNote[player.userID] = note;
