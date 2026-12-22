@@ -2238,11 +2238,7 @@ namespace Oxide.Plugins
         private void AppIconEl(CuiElementContainer c, string parent, string id, CuiRectTransformComponent rect)
         {
             var name = CuiHelper.GetGuid();
-            c.Add(new CuiElement { Parent = parent, Name = name, Components = { Raw(AppIcon(id), "1 1 1 1"), rect } });
-            if (id != "wallet") return;
-            var scrap = ItemManager.FindItemDefinition("scrap");
-            if (scrap != null)
-                c.Add(new CuiElement { Parent = name, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = scrap.itemid }, new CuiRectTransformComponent { AnchorMin = "0.22 0.22", AnchorMax = "0.78 0.78" } } });
+            c.Add(new CuiElement { Parent = parent, Name = name, Components = { Raw(AppIcon(id), "1 1 1 1"), rect } });   // ScrapCoin's gold scrap is in its picture
         }
 
         private string CurrentApp(BasePlayer player) { string id; return pcAppId.TryGetValue(player.userID, out id) ? id : "dealer"; }
@@ -2375,7 +2371,7 @@ namespace Oxide.Plugins
         private CoinData coin;
         private Timer coinTimer;
         private readonly Dictionary<ulong, string> coinNote = new Dictionary<ulong, string>();
-        private const int CoinHistoryMax = 288;   // a day of 5-minute moves
+        private const int CoinHistoryMax = 2016;   // a week of 5-minute moves (the chart shows 1 hour, 1 day or 1 week)
 
         // A new wipe starts a new coin: price back to normal, everyone's holdings cleared.
         private void OnNewSave(string filename)
@@ -2425,56 +2421,125 @@ namespace Oxide.Plugins
         private int CoinSellPrice => Mathf.Max(0, Mathf.FloorToInt((float)(coin.Price * (1 - config.CoinFee))));
         private long CoinsOf(BasePlayer player) { long n; return coin.Holdings.TryGetValue(player.userID, out n) ? n : 0; }
 
-        // ScrapCoin: a bitcoin-style wallet. Price and chart, what you hold, buy and sell buttons.
+        // ScrapCoin: laid out like a crypto page (Robinhood). Left: the name, the price and its change, a line chart
+        // with LIVE / 1D / 1W, and what ScrapCoin is. Right: a Buy / Sell card with the amount, the estimate and the button.
+        private class CoinView { public bool Sell; public string Amount = "10"; public string Range = "day"; }
+        private readonly Dictionary<ulong, CoinView> coinView = new Dictionary<ulong, CoinView>();
+        private CoinView CoinViewOf(BasePlayer p) { CoinView v; if (!coinView.TryGetValue(p.userID, out v)) coinView[p.userID] = v = new CoinView(); return v; }
+        private void CBtn(CuiElementContainer c, string cmd, char side, float x, float y, float w, float h) =>
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin " + cmd, Color = "0 0 0 0" }, RectA(side, x, y, w, h) } });
+
         private void DrawWalletApp(CuiElementContainer c, BasePlayer player)
         {
-            string ink = Hex("#F3EFFA"), grey = Hex("#A99FB8"), green = Hex("#9BE33A"), red = Hex("#FF8A8A");
+            var v = CoinViewOf(player); var cur = CurrencyName();
+            const string ink = "#F3EFFA", grey = "#A99FB8", line = "#35303D", card = "#201B29";
+            // the range's prices
+            var take = v.Range == "live" ? 12 : v.Range == "week" ? CoinHistoryMax : 288;
+            var pts = coin.History.Skip(Math.Max(0, coin.History.Count - take)).ToList();
+            if (pts.Count == 0) pts.Add(coin.Price);
             var price = Mathf.RoundToInt((float)coin.Price);
-            var dayAgo = coin.History.Count > 0 ? coin.History[0] : coin.Price;
-            var change = dayAgo > 0 ? (coin.Price / dayAgo - 1) * 100 : 0;
-            AppIconEl(c, page, "wallet", RectA('L', 0, 0, 40, 40));
-            ATxt(c, page, "ScrapCoin", 22, FontMarker, TextAnchor.UpperLeft, ink, 'L', 50, -4, 300, 26);
-            ATxt(c, page, "SCRC", 11, FontBold, TextAnchor.UpperLeft, grey, 'L', 175, 4, 60, 16);
-            ATxt(c, page, $"<size=12>{(change >= 0 ? "+" : "")}{change:0.0}% today</size>", 12, FontBold, TextAnchor.UpperLeft, change >= 0 ? green : red, 'L', 50, 25, 200, 18);
-            ATxt(c, page, $"{price} {CurrencyName()}", 30, FontBold, TextAnchor.MiddleRight, ink, 'R', 0, 0, 300, 40);
-            if (CoinSpiking) { APanel(c, page, "#9BE33A", 'C', 0, 9, 96, 22); ATxt(c, page, "PUMPING", 12, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'C', 0, 9, 96, 22); }
-            // chart: one bar per move, the last 8 hours
-            var pts = coin.History.Skip(Math.Max(0, coin.History.Count - 96)).ToList();
-            var lo = pts.Min() * 0.95; var hi = pts.Max() * 1.02; if (hi - lo < 1) hi = lo + 1;
-            var chart = LaptopUi + ".Chart";
-            c.Add(new CuiElement { Parent = page, Name = chart, Components = { new CuiImageComponent { Color = Hex("#201B29") }, RectA('S', 0, 50, 0, 150) } });
-            for (var i = 0; i < pts.Count; i++)
+            var start = pts[0]; var diff = coin.Price - start; var pct = start > 0 ? diff / start * 100 : 0;
+            var up = diff >= 0; var col = up ? TGreen : "#FF5C5C";
+            AppIconEl(c, page, "wallet", RectA('L', 0, 4, 30, 30));
+            ATxt(c, page, "ScrapCoin", 26, FontMarker, TextAnchor.MiddleLeft, Hex(ink), 'L', 38, 0, 300, 38);
+            TT(c, $"{price} {cur}", 30, true, TextAnchor.MiddleLeft, ink, 'L', 0, 36, 460, 38);
+            var chg = $"{(up ? "+" : "-")}{Math.Abs(Math.Round(diff))} {cur} ({(up ? "+" : "-")}{Math.Abs(pct).ToString("0.00", CultureInfo.InvariantCulture)}%)";
+            var when = v.Range == "live" ? "Past hour" : v.Range == "week" ? "Past week" : "Past day";
+            var cw = TextWidth(chg, 13, true);
+            TT(c, chg, 13, true, TextAnchor.MiddleLeft, col, 'L', 0, 74, cw + 4, 20);
+            TT(c, when, 13, false, TextAnchor.MiddleLeft, grey, 'L', cw + 8, 74, 120, 20);
+            if (CoinSpiking)
             {
-                var f = (float)((pts[i] - lo) / (hi - lo));
-                var x0 = i / 96f; var x1 = (i + 0.7f) / 96f;
-                c.Add(new CuiPanel { Image = { Color = Hex(i == pts.Count - 1 ? "#F3EFFA" : "#9BE33A") }, RectTransform = { AnchorMin = $"{F(x0)} 0", AnchorMax = $"{F(x1)} {F(Mathf.Clamp(f, 0.02f, 1f))}" } }, chart);
+                var px = cw + 16 + TextWidth(when, 13, false);
+                TPill(c, TGreen, 'L', px, 74, 76, 20);
+                TT(c, "PUMPING", 11, true, TextAnchor.MiddleCenter, "#12200A", 'L', px, 74, 76, 20);
             }
-            ATxt(c, page, "Last 8 hours", 10, FontRegular, TextAnchor.UpperRight, grey, 'R', 4, 54, 200, 14);
-            // holdings
-            var mine = CoinsOf(player);
-            var bal = GetBalance(player);
-            APanel(c, page, "#35303D", 'S', 0, 210, 0, 1);
-            ATxt(c, page, "YOU OWN", 10, FontBold, TextAnchor.UpperLeft, grey, 'L', 0, 218, 200, 14);
-            ATxt(c, page, $"{mine} SCRC  <size=13><color=#A99FB8>~{mine * CoinSellPrice} {CurrencyName()}</color></size>", 20, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 232, 500, 26);
-            ATxt(c, page, "CASH", 10, FontBold, TextAnchor.UpperRight, grey, 'R', 0, 218, 200, 14);
-            ATxt(c, page, $"{bal} {CurrencyName()}", 20, FontBold, TextAnchor.UpperRight, ink, 'R', 0, 232, 300, 26);
-            // buy and sell
-            var buys = new[] { "10", "100", "1000", "max" };
-            var amounts = new[] { "10", "100", "1000", "max" };   // sell
-            ATxt(c, page, $"BUY  <color=#A99FB8>{CoinBuyPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 272, 300, 14);
-            ATxt(c, page, $"SELL  <color=#A99FB8>{CoinSellPrice} {CurrencyName()} each</color>", 10, FontBold, TextAnchor.UpperLeft, ink, 'L', 0, 330, 300, 14);
-            for (var i = 0; i < 4; i++)
+            // the line chart: one thin column per 2 px joins each point to the next
+            const float cx0 = 0f, cy0 = 104f, cwid = 460f, chei = 196f; const int cols = 230;
+            var lo = pts.Min(); var hi = pts.Max(); if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+            float prevY = 0;
+            for (var j = 0; j < cols; j++)
             {
-                var x = i * 120f;
-                AImg(c, page, "buy.png", 'L', x, 288, 112, 34);
-                ATxt(c, page, buys[i] == "max" ? "BUY MAX" : "BUY " + buys[i], 13, FontBold, TextAnchor.MiddleCenter, ColOnGreen, 'L', x, 288, 112, 34);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin buy " + buys[i], Color = "0 0 0 0" }, RectA('L', x, 288, 112, 34) } });
-                AImg(c, page, "buy_off.png", 'L', x, 346, 112, 34);
-                ATxt(c, page, amounts[i] == "max" ? "SELL ALL" : "SELL " + amounts[i], 13, FontBold, TextAnchor.MiddleCenter, ColText, 'L', x, 346, 112, 34);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.coin sell " + amounts[i], Color = "0 0 0 0" }, RectA('L', x, 346, 112, 34) } });
+                var t = pts.Count == 1 ? 0 : j / (float)(cols - 1) * (pts.Count - 1);
+                var i0 = Mathf.FloorToInt(t); var i1 = Mathf.Min(pts.Count - 1, i0 + 1);
+                var val = pts[i0] + (pts[i1] - pts[i0]) * (t - i0);
+                var y = cy0 + (1f - (0.06f + 0.88f * (float)((val - lo) / (hi - lo)))) * chei;
+                if (j == 0) prevY = y;
+                var top = Mathf.Min(y, prevY); var bot = Mathf.Max(y, prevY) + 2.5f;
+                APanel(c, page, col, 'L', cx0 + j * 2f, top, 2.2f, bot - top);
+                prevY = y;
             }
+            TTint(c, "tube_dot.png", col, 'L', cx0 + cwid - 6, prevY - 3, 9, 9);
+            // range tabs
+            var tabs = new[] { new[] { "live", "LIVE" }, new[] { "day", "1D" }, new[] { "week", "1W" } };
+            var tx = 0f;
+            for (var k = 0; k < tabs.Length; k++)
+            {
+                var w = TextWidth(tabs[k][1], 12, true) + (k == 0 ? 10 : 0);
+                if (k == 0) TTint(c, "tube_dot.png", col, 'L', tx, 320, 6, 6);
+                TT(c, tabs[k][1], 12, true, TextAnchor.MiddleLeft, ink, 'L', tx + (k == 0 ? 10 : 0), 312, w + 4, 22);
+                if (v.Range == tabs[k][0]) APanel(c, page, col, 'L', tx, 336, w, 2);
+                CBtn(c, "range " + tabs[k][0], 'L', tx - 6, 308, w + 12, 32);
+                tx += w + 26;
+            }
+            APanel(c, page, line, 'L', 0, 346, 460, 1);
+            TT(c, "About ScrapCoin", 16, true, TextAnchor.MiddleLeft, ink, 'L', 0, 352, 460, 24);
+            TT(c, $"ScrapCoin is paid for in {cur}. Its price moves every {Mathf.RoundToInt(config.CoinTickMinutes)} min and spikes for an hour once a day. {Mathf.RoundToInt(config.CoinFee * 100)}% fee on every trade. A new wipe starts it again.",
+                12, false, TextAnchor.UpperLeft, grey, 'L', 0, 378, 460, 58);
+
+            // the Buy / Sell card
+            const float bx = 484f;
+            APanel(c, page, line, 'L', bx, 0, 300, 352);
+            APanel(c, page, card, 'L', bx + 1, 1, 298, 350);
+            var modes = new[] { new[] { "buy", "Buy SCRC" }, new[] { "sell", "Sell SCRC" } };
+            for (var k = 0; k < 2; k++)
+            {
+                var on = v.Sell == (k == 1); var x = bx + 20 + k * 100;
+                TT(c, modes[k][1], 15, true, TextAnchor.MiddleLeft, on ? ink : grey, 'L', x, 10, 96, 32);
+                if (on) APanel(c, page, TGreen, 'L', x, 42, TextWidth(modes[k][1], 15, true), 2);
+                CBtn(c, "mode " + modes[k][0], 'L', x, 8, 92, 38);
+            }
+            APanel(c, page, line, 'L', bx + 1, 48, 298, 1);
+            var mine = CoinsOf(player); var bal = GetBalance(player);
+            var each = v.Sell ? CoinSellPrice : CoinBuyPrice;
+            long can = v.Sell ? mine : (each > 0 ? bal / each : 0);
+            long n = v.Amount == "max" ? can : long.Parse(v.Amount);
+            Action<string, string, float> row = (label, value, y) =>
+            {
+                TT(c, label, 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, y, 130, 30);
+                TT(c, value, 13, true, TextAnchor.MiddleRight, ink, 'L', bx + 140, y, 140, 30);
+            };
+            Action<string, float> box = (text, y) =>
+            {
+                APanel(c, page, line, 'L', bx + 150, y, 130, 30);
+                APanel(c, page, "#14111A", 'L', bx + 151, y + 1, 128, 28);
+                TT(c, text, 13, true, TextAnchor.MiddleRight, ink, 'L', bx + 156, y, 116, 30);
+            };
+            TT(c, v.Sell ? "Get paid in" : "Pay with", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 60, 130, 30);
+            box(cur.Substring(0, 1).ToUpper() + cur.Substring(1), 60);
+            TT(c, "Amount", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 98, 130, 30);
+            box(v.Amount == "max" ? $"Max ({can}) SCRC" : $"{n} SCRC", 98);
+            var amts = new[] { "10", "100", "1000", "max" };
+            for (var k = 0; k < 4; k++)
+            {
+                var x = bx + 20 + k * 67f; var on = v.Amount == amts[k];
+                TPill(c, on ? ink : TChip, 'L', x, 138, 59, 26);
+                TT(c, amts[k] == "max" ? "Max" : amts[k], 12, true, TextAnchor.MiddleCenter, on ? TDark : ink, 'L', x, 138, 59, 26);
+                CBtn(c, "amount " + amts[k], 'L', x, 138, 59, 26);
+            }
+            row("Estimated price", $"{each} {cur}", 174);
+            APanel(c, page, line, 'L', bx + 20, 208, 260, 1);
+            row(v.Sell ? "You get" : "Estimated cost", $"{n * each} {cur}", 214);
+            TT(c, "You own", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 246, 130, 22);
+            TT(c, $"{mine} SCRC", 12, true, TextAnchor.MiddleRight, grey, 'L', bx + 140, 246, 140, 22);
+            TT(c, "Cash", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 266, 130, 22);
+            TT(c, $"{bal} {cur}", 12, true, TextAnchor.MiddleRight, grey, 'L', bx + 140, 266, 140, 22);
+            var ok = n > 0 && n <= can;
+            TPill(c, ok ? TGreen : TChip, 'L', bx + 20, 300, 260, 38);
+            TT(c, v.Sell ? "Sell" : "Buy", 15, true, TextAnchor.MiddleCenter, ok ? "#12200A" : grey, 'L', bx + 20, 300, 260, 38);
+            CBtn(c, "go", 'L', bx + 20, 300, 260, 38);
             string note;
-            ATxt(c, page, coinNote.TryGetValue(player.userID, out note) ? note : $"{Mathf.RoundToInt(config.CoinFee * 100)}% fee on every trade. Price moves every {Mathf.RoundToInt(config.CoinTickMinutes)} min, with a big spike once a day.", 12, FontRegular, TextAnchor.UpperLeft, grey, 'S', 0, 394, 0, 36);
+            if (coinNote.TryGetValue(player.userID, out note)) ATxt(c, page, note, 13, FontRegular, TextAnchor.UpperCenter, Hex(ink), 'L', bx, 364, 300, 60);
         }
 
         [ConsoleCommand("cropcircles.coin")]
@@ -2482,8 +2547,20 @@ namespace Oxide.Plugins
         {
             var player = arg.Player();
             if (player == null || !LaptopOpen(player) || CurrentApp(player) != "wallet") return;
-            var buy = arg.GetString(0) == "buy";
-            var what = arg.GetString(1, "1");
+            var v = CoinViewOf(player);
+            var act = arg.GetString(0); var opt = arg.GetString(1);
+            switch (act)
+            {
+                case "mode": v.Sell = opt == "sell"; DrawPcApp(player); return;
+                case "amount": if (opt == "10" || opt == "100" || opt == "1000" || opt == "max") { v.Amount = opt; DrawPcApp(player); } return;
+                case "range": if (opt == "live" || opt == "day" || opt == "week") { v.Range = opt; DrawPcApp(player); } return;
+                case "go": CoinTrade(player, !v.Sell, v.Amount); return;
+                case "buy": case "sell": CoinTrade(player, act == "buy", arg.GetString(1, "1")); return;
+            }
+        }
+
+        private void CoinTrade(BasePlayer player, bool buy, string what)
+        {
             long asked;
             if (what != "max" && (!long.TryParse(what, out asked) || asked <= 0)) return;
             var mine = CoinsOf(player);
@@ -2553,7 +2630,8 @@ namespace Oxide.Plugins
         {
             public Dictionary<string, List<ulong>> Likes = new Dictionary<string, List<ulong>>();
             public Dictionary<string, List<ulong>> Dislikes = new Dictionary<string, List<ulong>>();
-            public List<ulong> Subs = new List<ulong>();
+            public List<ulong> Subs = new List<ulong>();     // (old: subscribing used to be opt-in)
+            public List<ulong> Unsubs = new List<ulong>();   // everyone is subscribed to CropCircles TV unless they unsubscribe
             public Dictionary<string, long> Views = new Dictionary<string, long>();
             public Dictionary<ulong, List<int>> History = new Dictionary<ulong, List<int>>();
             public Dictionary<ulong, List<int>> Later = new Dictionary<ulong, List<int>>();
@@ -2596,8 +2674,8 @@ namespace Oxide.Plugins
             l.Remove(id); if (on) l.Add(id);
         }
         private static List<int> TubeList(Dictionary<ulong, List<int>> d, ulong id) { List<int> l; if (!d.TryGetValue(id, out l)) d[id] = l = new List<int>(); return l; }
-        private bool TubeSubbed(BasePlayer p) => tube.Subs.Contains(p.userID);
-        private string TubeSubsText() => TubeNum(12400 + tube.Subs.Count) + " subscribers";
+        private bool TubeSubbed(BasePlayer p) => !tube.Unsubs.Contains(p.userID);
+        private string TubeSubsText() => TubeNum(12400 - tube.Unsubs.Count) + " subscribers";
         private void TubeVote(string key, bool up, ulong id)
         {
             if (up) { TubeSet(tube.Likes, key, id, !TubeHas(tube.Likes, key, id)); TubeSet(tube.Dislikes, key, id, false); }
@@ -2729,6 +2807,7 @@ namespace Oxide.Plugins
             TTint(c, "tube_plus.png", TText, 'R', 136, 12, 16, 16);
             TT(c, "Create", 13, true, TextAnchor.MiddleLeft, TText, 'R', 86, 4, 46, 32);
             TBtn(c, "create", 'R', 80, 4, 84, 32);
+            TTint(c, "tube_dot.png", TChip, 'R', 40, 4, 32, 32);
             TTint(c, "tube_bell.png", TText, 'R', 46, 10, 20, 20);
             if (TubeSubbed(player) && !v.BellSeen)
             {
@@ -3047,8 +3126,8 @@ namespace Oxide.Plugins
                 case "play": v.Pid = TubePid(); note = "Still not working. Try again later."; break;
                 case "learn": v.Help = true; break;
                 case "sub":
-                    if (tube.Subs.Remove(id)) note = "Subscription removed";
-                    else { tube.Subs.Add(id); v.BellSeen = false; note = "Subscription added"; }
+                    if (tube.Unsubs.Remove(id)) { v.BellSeen = false; note = "Subscription added"; }
+                    else { tube.Unsubs.Add(id); note = "Subscription removed"; }
                     break;
                 case "like": TubeVote("v" + v.Vid, true, id); break;
                 case "dislike": TubeVote("v" + v.Vid, false, id); break;
