@@ -2195,7 +2195,7 @@ namespace Oxide.Plugins
             for (var i = 0; i < PcApps.Length; i++)   // double-click an icon to open its app
             {
                 var y = i * 78f;
-                Img(c, LaptopUi + ".Icons", AppIcon(PcApps[i]), 20, y + 4, 40, 40, IconsH);
+                AppIconEl(c, LaptopUi + ".Icons", PcApps[i], Rect(20, y + 4, 40, 40, IconsH));
                 Txt(c, LaptopUi + ".Icons", AppTitle(PcApps[i]), 11, FontBold, TextAnchor.UpperCenter, ColText, 0, y + 48, 80, 30, IconsH);
                 Btn(c, LaptopUi + ".Icons", "cropcircles.pc.icon " + PcApps[i], 0, y, 80, 66, IconsH);
             }
@@ -2223,6 +2223,17 @@ namespace Oxide.Plugins
         private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : "Dealer.net";
         private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png"
             : config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
+        // An app's icon. ScrapCoin is a gold coin with Rust's own scrap icon in the middle.
+        private void AppIconEl(CuiElementContainer c, string parent, string id, CuiRectTransformComponent rect)
+        {
+            var name = CuiHelper.GetGuid();
+            c.Add(new CuiElement { Parent = parent, Name = name, Components = { Raw(AppIcon(id), "1 1 1 1"), rect } });
+            if (id != "wallet") return;
+            var scrap = ItemManager.FindItemDefinition("scrap");
+            if (scrap != null)
+                c.Add(new CuiElement { Parent = name, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = scrap.itemid }, new CuiRectTransformComponent { AnchorMin = "0.22 0.22", AnchorMax = "0.78 0.78" } } });
+        }
+
         private string CurrentApp(BasePlayer player) { string id; return pcAppId.TryGetValue(player.userID, out id) ? id : "dealer"; }
 
         // Dealer.net on screen (the selling page), which is where sell updates are drawn
@@ -2255,7 +2266,7 @@ namespace Oxide.Plugins
             Btn(c, PcTaskbarUi, "cropcircles.pc.start", 6, 0, 36, 36, 36);
             if (running)
             {
-                Img(c, PcTaskbarUi, appIcon, 56, 5, 26, 26, 36);
+                AppIconEl(c, PcTaskbarUi, app, Rect(56, 5, 26, 26, 36));
                 Btn(c, PcTaskbarUi, "cropcircles.pc.app taskbar", 50, 0, 38, 36, 36);
                 var shown = state != PcApp.Minimised;
                 c.Add(new CuiPanel { Image = { Color = shown ? "0.608 0.890 0.227 1" : "0.66 0.62 0.72 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = shown ? "62 2" : "65 2", OffsetMax = shown ? "76 4" : "73 4" } }, PcTaskbarUi);
@@ -2283,7 +2294,7 @@ namespace Oxide.Plugins
                 }
                 // title bar: icon, name, and the three buttons (top-right corner, whichever size the window is)
                 c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -32", OffsetMax = "0 0" } }, LaptopFrameUi, LaptopFrameUi + ".Bar");
-                c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { Raw(appIcon, "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" } } });
+                AppIconEl(c, LaptopFrameUi + ".Bar", app, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "12 7", OffsetMax = "30 25" });
                 c.Add(new CuiElement { Parent = LaptopFrameUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = AppTitle(app), FontSize = 12, Font = FontBold, Align = TextAnchor.MiddleLeft, Color = ColText }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "38 0", OffsetMax = "338 0" } } });
                 var cmds = new[] { "min", "max", "close" };
                 for (var i = 0; i < 3; i++)
@@ -2362,7 +2373,8 @@ namespace Oxide.Plugins
             for (var i = 0; i < rows.Count; i++)
             {
                 var y = 236f + i * 40f;
-                AImg(c, page, rows[i][0], 'L', 0, y + 4, 30, 30);
+                if (i == 0) AppIconEl(c, page, "wallet", RectA('L', 0, y + 4, 30, 30));
+                else AImg(c, page, rows[i][0], 'L', 0, y + 4, 30, 30);
                 ATxt(c, page, rows[i][1], 15, FontBold, TextAnchor.UpperLeft, ink, 'L', 42, y + 3, 300, 18);
                 ATxt(c, page, rows[i][2], 12, FontRegular, TextAnchor.UpperLeft, grey, 'L', 42, y + 21, 300, 16);
                 ATxt(c, page, rows[i][3], 15, FontBold, TextAnchor.MiddleRight, ink, 'R', 0, y, 300, 38);
