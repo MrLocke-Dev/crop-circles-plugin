@@ -2348,10 +2348,10 @@ namespace Oxide.Plugins
             else if (app == "chat") DrawChatApp(c, player);
             else
             {
-                // Toke Browser (a Tor Browser parody): toolbar (back, forward, reload, home, address), the bookmarks bar
-                // with Dealer.net, then the page: the Toke home page, a search, or the Dealer.net website
+                // Toke Browser (a Tor Browser parody): toolbar (back, forward, reload, home, address), then the page:
+                // the Toke home page, a search, or the Dealer.net website
                 var tv = TokeOf(player);
-                APanel(c, page, "#201B29", 'S', 0, 0, 0, 66);
+                APanel(c, page, "#201B29", 'S', 0, 0, 0, 40);
                 TTint(c, "tube_prev.png", tv.Back.Count > 0 ? TText : TLine, 'L', 14, 14, 12, 12);
                 TTint(c, "tube_next.png", tv.Fwd.Count > 0 ? TText : TLine, 'L', 40, 14, 12, 12);
                 TTint(c, "tube_reload.png", TText, 'L', 64, 12, 16, 16);
@@ -2364,22 +2364,18 @@ namespace Oxide.Plugins
                 AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : "app_toke.png", 'L', 132, 12, 16, 16);
                 TT(c, tv.Page == "dealer" ? "dealernet.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
                 TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
-                // bookmarks bar: Dealer.net is a favourite
-                AImg(c, page, DealerFavicon(), 'L', 12, 45, 16, 16);
-                TT(c, "Dealer.net", 11, true, TextAnchor.MiddleLeft, TText, 'L', 32, 40, 80, 26);
-                TokeBtn(c, "go dealer", 'L', 6, 40, 92, 26);
-                APanel(c, page, TLine, 'S', 0, 66, 0, 1);
+                APanel(c, page, TLine, 'S', 0, 40, 0, 1);
                 if (tv.Page == "dealer")
                 {
                     // the Dealer.net website (the sell bar stays at the bottom; the strain list scrolls if it's long)
-                    c.Add(new CuiElement { Parent = page, Name = LaptopContentUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 67, 0, 369) } });
+                    c.Add(new CuiElement { Parent = page, Name = LaptopContentUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 41, 0, 395) } });
                     page = LaptopContentUi;
                     DrawDealerSite(c, player);
                 }
                 else
                 {
                     var area = CuiHelper.GetGuid();
-                    c.Add(new CuiElement { Parent = page, Name = area, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 67, 0, 369) } });
+                    c.Add(new CuiElement { Parent = page, Name = area, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 41, 0, 395) } });
                     page = area;
                     if (tv.Page == "search") DrawTokeSearch(c, tv); else DrawTokeHome(c);
                 }
@@ -2409,8 +2405,7 @@ namespace Oxide.Plugins
         }
 
         // ---------------- Toke Browser ----------------
-        // A Tor Browser parody. Opens on its home page (logo, search, favourites); Dealer.net is a favourite and a
-        // bookmark. Back / forward / home move between the pages; search always finds Dealer.net.
+        // A Tor Browser parody. Opens on its home page (logo, search, favourites); Dealer.net is a favourite. Back / forward / home move between the pages; search always finds Dealer.net.
         private class TokeView { public string Page = "home", Query = ""; public List<string> Back = new List<string>(), Fwd = new List<string>(); }
         private readonly Dictionary<ulong, TokeView> tokeView = new Dictionary<ulong, TokeView>();
         private TokeView TokeOf(BasePlayer p) { TokeView v; if (!tokeView.TryGetValue(p.userID, out v)) tokeView[p.userID] = v = new TokeView(); return v; }
