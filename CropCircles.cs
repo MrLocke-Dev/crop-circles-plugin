@@ -716,7 +716,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2167,29 +2167,40 @@ namespace Oxide.Plugins
             CuiHelper.DestroyUi(player, LaptopUi);
             laptopDesk[player.userID] = desk;
 
-            // The whole screen becomes a computer monitor, like Rust's own Computer Station screen (pc_screen.png is
-            // stretched to fill it, and covers Rust's screen underneath). The screen glass sits at these anchors.
-            const string Glass0 = "0.05234", Glass1 = "0.94766", GlassTop = "0.95417", BarBottom = "0.90417";
+            // The whole screen becomes a computer monitor like Rust's own Computer Station screen (pc_screen.png is
+            // stretched to fill it, covering Rust's screen), showing a desktop with a taskbar and the DealerNet app open.
+            const string Glass0 = "0.05234", Glass1 = "0.94766", GlassTop = "0.95417", GlassBottom = "0.04167";
             var c = new CuiElementContainer();
             c.Add(new CuiElement
             {
                 Parent = "Overlay", Name = LaptopUi,
                 Components = { Raw("pc_screen.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = HiddenOffset, OffsetMax = HiddenOffset }, new CuiNeedsCursorComponent() }
             });
-            // title bar along the top of the glass
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass0} {BarBottom}", AnchorMax = $"{Glass0} {GlassTop}", OffsetMin = "0 0", OffsetMax = "400 0" } }, LaptopUi, LaptopFrameUi);
-            Img(c, LaptopFrameUi, "logo.png", 14, 7, 22, 22, 36);
-            Txt(c, LaptopFrameUi, "DealerNet", 13, FontBold, TextAnchor.MiddleLeft, ColText, 44, 0, 300, 36, 36);
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass1} {BarBottom}", AnchorMax = $"{Glass1} {GlassTop}", OffsetMin = "-44 0", OffsetMax = "0 0" } }, LaptopUi, LaptopFrameUi + ".Close");
-            Img(c, LaptopFrameUi + ".Close", "close.png", 8, 4, 28, 28, 36);
-            Btn(c, LaptopFrameUi + ".Close", "cropcircles.pc.close", 8, 4, 28, 28, 36);
+            var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
 
-            // the page itself, in the middle of the glass below the title bar
-            c.Add(new CuiPanel
-            {
-                Image = { Color = "0 0 0 0" },
-                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-ContentW / 2)} {F(-ContentH / 2 - 20)}", OffsetMax = $"{F(ContentW / 2)} {F(ContentH / 2 - 20)}" }
-            }, LaptopUi, LaptopContentUi);
+            // desktop icons, top left
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass0} {GlassTop}", AnchorMax = $"{Glass0} {GlassTop}", OffsetMin = "14 -172", OffsetMax = "94 -14" } }, LaptopUi, LaptopUi + ".Icons");
+            Img(c, LaptopUi + ".Icons", "logo.png", 20, 0, 40, 40, 158);
+            Txt(c, LaptopUi + ".Icons", "Crop Circles", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 44, 80, 30, 158);
+            Img(c, LaptopUi + ".Icons", budIcon, 20, 84, 40, 40, 158);
+            Txt(c, LaptopUi + ".Icons", "DealerNet", 11, FontBold, TextAnchor.UpperCenter, ColText, 0, 128, 80, 30, 158);
+
+            // taskbar: start button and the open app in the middle, clock on the right
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = "-46 0", OffsetMax = "46 36" } }, LaptopUi, LaptopUi + ".Taskbar");
+            Img(c, LaptopUi + ".Taskbar", "logo.png", 12, 6, 24, 24, 36);
+            Img(c, LaptopUi + ".Taskbar", budIcon, 56, 5, 26, 26, 36);
+            c.Add(new CuiPanel { Image = { Color = "0.608 0.890 0.227 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "62 2", OffsetMax = "76 4" } }, LaptopUi + ".Taskbar");
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass1} {GlassBottom}", AnchorMax = $"{Glass1} {GlassBottom}", OffsetMin = "-120 0", OffsetMax = "-14 36" } }, LaptopUi, LaptopUi + ".Clock");
+            var now = DateTime.Now;
+            Txt(c, LaptopUi + ".Clock", $"{now:HH:mm}\n<size=10><color=#A99FB8>{now:dd/MM/yyyy}</color></size>", 12, FontBold, TextAnchor.MiddleRight, ColText, 0, 0, 106, 36, 36);
+
+            // the DealerNet app window, in the middle of the desktop
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-406 -231.5", OffsetMax = "406 264.5" } }, LaptopUi, LaptopFrameUi);
+            Img(c, LaptopFrameUi, "pc_window.png", 0, 0, 812, 496, 496);
+            Img(c, LaptopFrameUi, budIcon, 12, 7, 18, 18, 496);
+            Txt(c, LaptopFrameUi, "DealerNet", 12, FontBold, TextAnchor.MiddleLeft, ColText, 38, 0, 300, 32, 496);
+            Btn(c, LaptopFrameUi, "cropcircles.pc.close", 766, 0, 46, 32, 496);
+            Container(c, LaptopFrameUi, LaptopContentUi, 14, 46, ContentW, ContentH, 496);
             var was = page;
             page = LaptopContentUi;
             Heading(c, "Dealer PC");
