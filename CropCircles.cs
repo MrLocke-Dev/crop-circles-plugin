@@ -217,6 +217,7 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: item they are made from (an item players can't get otherwise)")] public string BudItem = "bleach";
             [JsonProperty("Buds: name ({name} = strain name)")] public string BudsNameFormat = "{name} Buds";
             [JsonProperty("Buds: keep the cloth a harvest normally gives")] public bool BudsKeepCloth = true;
+            [JsonProperty("Buds: cloth per gram of buds harvested (2 = double the buds; 0 = Rust's normal cloth)")] public float ClothPerBudGram = 2f;
             [JsonProperty("Buds: fewer grams from an unhealthy plant")] public bool BudsScaleByHealth = true;
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
             [JsonProperty("Buds: inventory icon for Home Grown buds")] public string HomeGrownBudIcon = "buds_home_grown.png";
@@ -1013,6 +1014,11 @@ namespace Oxide.Plugins
             if (strain == null) strain = HomeGrown();
             var health = config.BudsScaleByHealth ? Mathf.Clamp01(plant.healthFraction) : 1f;
             var grams = Mathf.Max(1, Mathf.RoundToInt(BudYield(strain) * health));
+            if (config.BudsKeepCloth && config.ClothPerBudGram > 0f)
+            {
+                item.amount = Mathf.Max(1, Mathf.RoundToInt(grams * config.ClothPerBudGram)); // e.g. 150 g of buds -> 300 cloth
+                item.MarkDirty();
+            }
             var stack = Mathf.Max(1, config.BudStackSize);
             while (grams > 0)
             {
