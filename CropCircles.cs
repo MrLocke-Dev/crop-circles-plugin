@@ -733,7 +733,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "coin_card.png", "balance_wide.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2231,9 +2231,10 @@ namespace Oxide.Plugins
 
         // The apps on the desktop, in icon order.
         private static readonly string[] PcApps = { "wallet", "chat", "tube", "maps", "dealer" };
-        private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : "Dealer.net";
-        private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png"
-            : config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
+        // "dealer" is Toke Browser (a Tor Browser parody), which opens the Dealer.net website.
+        private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : "Toke Browser";
+        private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png" : "app_toke.png";
+        private string DealerFavicon() => config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
         // An app's icon (ScrapCoin's gold scrap is in its picture).
         private void AppIconEl(CuiElementContainer c, string parent, string id, CuiRectTransformComponent rect) =>
             c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { Raw(AppIcon(id), "1 1 1 1"), rect } });
@@ -2263,7 +2264,7 @@ namespace Oxide.Plugins
         private const string PcTaskbarUi = "CropCircles.Laptop.Taskbar";
         private static string PcSlot(string id) => LaptopFrameUi + "." + id;          // the window's place on screen (keeps its stacking)
         private static string PcFrame(string id) => LaptopFrameUi + "." + id + ".W";  // the window itself (redrawn on its own)
-        private static string PcContent(string id) => id == "dealer" ? LaptopContentUi : LaptopContentUi + "." + id;
+        private static string PcContent(string id) => LaptopContentUi + "." + id;   // (the Dealer.net page itself is LaptopContentUi, inside Toke Browser)
 
         // Draws the whole desktop's windows and the taskbar from the player's app states.
         private void DrawPcApp(BasePlayer player)
@@ -2330,6 +2331,25 @@ namespace Oxide.Plugins
             else if (app == "chat") DrawChatApp(c, player);
             else
             {
+                // Toke Browser: a tab, back / forward / reload and the address bar, then the Dealer.net website
+                APanel(c, page, "#14111A", 'S', 0, 0, 0, 30);
+                APanel(c, page, TChip, 'L', 4, 2, 190, 28);
+                AImg(c, page, DealerFavicon(), 'L', 12, 8, 16, 16);
+                TT(c, "Dealer.net", 12, true, TextAnchor.MiddleLeft, TText, 'L', 34, 2, 150, 28);
+                APanel(c, page, "#201B29", 'S', 0, 30, 0, 40);
+                TTint(c, "tube_prev.png", TLine, 'L', 14, 44, 12, 12);
+                TTint(c, "tube_next.png", TLine, 'L', 40, 44, 12, 12);
+                TTint(c, "tube_reload.png", TText, 'L', 64, 42, 16, 16);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.app reload dealer", Color = "0 0 0 0" }, RectA('L', 58, 36, 28, 28) } });
+                TPill(c, TLine, 'L', 92, 35, 600, 30);
+                TPill(c, "#14111A", 'L', 93, 36, 598, 28);
+                AImg(c, page, "app_toke.png", 'L', 106, 42, 16, 16);
+                TT(c, "dealernet.onion", 12, false, TextAnchor.MiddleLeft, TText, 'L', 128, 36, 400, 28);
+                TTint(c, "tube_more.png", TText, 'R', 14, 43, 14, 14);
+                APanel(c, page, TLine, 'S', 0, 69, 0, 1);
+                // the Dealer.net page fills the rest (the sell bar stays at the bottom; the strain list scrolls if it's long)
+                c.Add(new CuiElement { Parent = page, Name = LaptopContentUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 70, 0, 366) } });
+                page = LaptopContentUi;
                 ATxt(c, page, "Dealer PC", 26, FontMarker, TextAnchor.MiddleLeft, ColText, 'L', 0, 0, 500, 40);
                 ATxt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
                 AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
@@ -2632,7 +2652,7 @@ namespace Oxide.Plugins
             new TubeVideo { Cover = "tube_3.png", Title = "Light and heat hacks", Len = "11:03", Topic = "Light", ViewsK = 548, Ago = "3 days ago", LikesK = 21, Desc = "Plants want plenty of light and a warm spot. Grow indoors under ceiling lights and keep a heater close in the snow." },
             new TubeVideo { Cover = "tube_4.png", Title = "Genes explained: G Y H W X", Len = "14:27", Topic = "Genes", ViewsK = 685, Ago = "4 days ago", LikesK = 25, Desc = "G grows faster, Y yields more and H handles the cold. W drinks more water and X does nothing, so breed them out." },
             new TubeVideo { Cover = "tube_5.png", Title = "Why {top} clones are worth it", Len = "9:58", Topic = "Clones", ViewsK = 822, Ago = "5 days ago", LikesK = 33, Desc = "Skip the seed lottery. Buy clones at the clone shop and plant the strain you want straight away." },
-            new TubeVideo { Cover = "tube_6.png", Title = "How to sell like a pro (Dealer PC)", Len = "7:31", Topic = "Selling", ViewsK = 959, Ago = "6 days ago", LikesK = 40, Desc = "Sit at a dealer PC and open Dealer.net. Sell one deal at a time for the best price, or all at once for less." },
+            new TubeVideo { Cover = "tube_6.png", Title = "How to sell like a pro (Dealer PC)", Len = "7:31", Topic = "Selling", ViewsK = 959, Ago = "6 days ago", LikesK = 40, Desc = "Sit at a dealer PC and open Dealer.net in Toke Browser. Sell one deal at a time for the best price, or all at once for less." },
             new TubeVideo { Cover = "tube_7.png", Title = "Large vs small planters: which wins?", Len = "10:12", Topic = "Planters", ViewsK = 196, Ago = "1 week ago", LikesK = 9, Desc = "A large planter grows 9 plants in one box and a small one grows 3. Go large if you have the space." },
             new TubeVideo { Cover = "tube_8.png", Title = "Sprinklers vs water jugs", Len = "5:48", Topic = "Watering", ViewsK = 233, Ago = "2 weeks ago", LikesK = 11, Desc = "A sprinkler fed by a water pump keeps a whole room watered. Jugs work too, but you have to keep coming back." },
             new TubeVideo { Cover = "tube_9.png", Title = "One ceiling light, nine plants", Len = "12:40", Topic = "Light", ViewsK = 307, Ago = "3 weeks ago", LikesK = 14, Desc = "Hang a ceiling light over a large planter and all 9 plants get light, day or night." },
@@ -3408,6 +3428,7 @@ namespace Oxide.Plugins
                 case "open": case "focus": SetApp(player, id, PcApp.Open); break;
                 case "close": SetApp(player, id, PcApp.Closed); break;
                 case "min": SetApp(player, id, PcApp.Minimised); break;
+                case "reload": break;   // just draws it again
                 case "taskbar":   // bring it up, or minimise it if it's already in front
                     SetApp(player, id, state == PcApp.Open && CurrentApp(player) == id ? PcApp.Minimised : PcApp.Open);
                     break;
@@ -3440,15 +3461,30 @@ namespace Oxide.Plugins
         // Your buds by strain: grams, what they'd pay sold 1 g at a time, and in the biggest deals that fit.
         private void DrawLaptopStock(CuiElementContainer c, BasePlayer player)
         {
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -376", OffsetMax = "0 -50" } }, LaptopContentUi, LaptopStockUi);
+            var held = BudItems(player).GroupBy(it => BudStrain(it).Key)
+                .Select(g => new { Strain = BudStrain(g.First()), Grams = g.Sum(it => it.amount) })
+                .OrderByDescending(r => r.Grams).ToList();
+            // the list scrolls between the page's header and the sell bar
+            c.Add(new CuiElement
+            {
+                Parent = LaptopContentUi, Name = LaptopStockUi,
+                Components =
+                {
+                    new CuiImageComponent { Color = "0 0 0 0" },
+                    new CuiScrollViewComponent
+                    {
+                        Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-(26 + Mathf.Max(1, held.Count) * 43f))}", OffsetMax = "0 0" },
+                        VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
+                    },
+                    new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 60", OffsetMax = "0 -50" }
+                }
+            });
             var P = LaptopStockUi;
             ATxt(c, P, "STRAIN", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', 56, 0, 200, 20);
             ATxt(c, P, "ON YOU", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 374, 0, 110, 20);
             ATxt(c, P, "SOLD 1 G AT A TIME", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 194, 0, 160, 20);
             ATxt(c, P, "IN THE BIGGEST DEALS", 10, FontBold, TextAnchor.MiddleRight, ColMuted, 'R', 16, 0, 168, 20);
-            var held = BudItems(player).GroupBy(it => BudStrain(it).Key)
-                .Select(g => new { Strain = BudStrain(g.First()), Grams = g.Sum(it => it.amount) })
-                .OrderByDescending(r => r.Grams).ToList();
             if (held.Count == 0)
             {
                 AImg(c, P, "stock_row.png", 'S', 0, 26, 0, 38);
@@ -3456,7 +3492,7 @@ namespace Oxide.Plugins
                 return;
             }
             var bag = config.BudDeals.Where(d => d != null && d.Grams >= 1f).OrderBy(d => d.Grams).FirstOrDefault();
-            for (var i = 0; i < held.Count && i < 7; i++)
+            for (var i = 0; i < held.Count; i++)
             {
                 var r = held[i];
                 var y = 26f + i * 43f;

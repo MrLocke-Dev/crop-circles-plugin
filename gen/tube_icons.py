@@ -50,6 +50,9 @@ def share(c):
 def save(c):
     for y in (14, 28): c.move_to(8, y); c.line_to(44, y); c.stroke()
     c.move_to(8, 42); c.line_to(30, 42); c.stroke(); c.move_to(46, 34); c.line_to(46, 58); c.move_to(34, 46); c.line_to(58, 46); c.stroke()
+def reload(c):
+    c.arc(32, 34, 20, math.radians(-60), math.radians(250)); c.stroke()
+    c.move_to(40, 6); c.line_to(48, 18); c.line_to(34, 22); c.close_path(); c.fill()
 def dot(c): c.arc(32, 32, 32, 0, 2 * math.pi); c.fill()
 def alert(c):
     c.arc(32, 32, 26, 0, 2 * math.pi); c.fill(); c.set_source_rgba(0, 0, 0, 0); c.set_operator(cairo.OPERATOR_CLEAR)
@@ -57,5 +60,5 @@ def alert(c):
 
 for n, f in [('home', home), ('shorts', shorts), ('you', you), ('subs', subs), ('later', clock), ('history', history), ('like', thumb), ('dislike', thumb_down),
              ('mic', mic), ('bell', bell), ('plus', plus), ('more', more), ('next', chev), ('prev', chev_l), ('up', chev_u), ('down', chev_d), ('play', play),
-             ('share', share), ('save', save), ('dot', dot), ('alert', alert)]:
+             ('share', share), ('save', save), ('reload', reload), ('dot', dot), ('alert', alert)]:
     icon(f'tube_{n}.png', f)
