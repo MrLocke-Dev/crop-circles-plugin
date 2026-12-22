@@ -184,7 +184,7 @@ Sitting at a **Twitch Rivals desk** (a Computer Station skin) turns your whole s
 
 The desktop also has four parody apps, laid out like the apps they mock but in the plugin's own dark purple and green theme (one app runs at a time; double-click to open; Dealer.net is at the bottom of the list):
 - **ScrapCoin** (bitcoin-style wallet): a coin you buy and sell with scrap. Its price drifts up and down over the wipe (moves every 5 min around 100 scrap), and once a day, at a random time, it spikes for 1 hour (x1.8 to x3) before drifting back. Shows price, today's change, an 8-hour chart, a PUMPING badge during a spike, what you own and your cash, and Buy 10/100/1000/max and Sell 10/100/1000/all (2% fee each way). Holdings and price history are saved in `data/CropCircles_ScrapCoin.json` and reset on a new wipe. All the numbers are `ScrapCoin: …` config settings.
-- **GrowTube** (video site): search bar and a grid of grow-tip "videos" with thumbnails, lengths and view counts.
+- **GrowTube** (laid out like YouTube): top bar with menu, logo, search and your avatar, a slim side menu, topic chips, and six grow-tip videos with their own cover art (`images/tube_1.png` to `tube_6.png`, made by `gen/thumbs.py`), length, channel and views.
 - **Weedle Maps** (maps): results card with every dealer PC (grid square, direction, distance) and a map with a pin for each and a dot for you.
 - **Pisscord** (chat): a real chat for everyone sat at a dealer PC. One #dealers channel, last 50 messages (until restart), 90 characters max, one message every 2 s, no rich text.
 

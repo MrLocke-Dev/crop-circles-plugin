@@ -731,7 +731,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "win_buttons.png", "win_max.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "win_buttons.png", "win_max.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2314,7 +2314,7 @@ namespace Oxide.Plugins
                 if (app != "dealer")
                 {
                     if (app == "wallet") DrawWalletApp(c, player);
-                    else if (app == "tube") DrawTubeApp(c);
+                    else if (app == "tube") DrawTubeApp(c, player);
                     else if (app == "maps") DrawMapsApp(c, player);
                     else DrawChatApp(c, player);
                     page = was;
@@ -2524,37 +2524,61 @@ namespace Oxide.Plugins
             while (amount > 0) { var n = Math.Min(stack, amount); Refund(player, n); amount -= n; }
         }
 
-        // GrowTube: a video site. Search bar, then a grid of "videos" (grow tips) with thumbnails.
-        private void DrawTubeApp(CuiElementContainer c)
+        // GrowTube: laid out like YouTube. Top bar (menu, logo, search, you), a slim side menu, topic chips,
+        // and a grid of grow-tip videos with cover art, length, channel and views.
+        private void DrawTubeApp(CuiElementContainer c, BasePlayer player)
         {
-            string white = Hex("#F3EFFA"), grey = Hex("#A99FB8");
-            AImg(c, page, "app_tube.png", 'L', 0, 4, 30, 30);
-            ATxt(c, page, "GrowTube", 26, FontMarker, TextAnchor.MiddleLeft, white, 'L', 36, 0, 260, 38);
-            APanel(c, page, "#35303D", 'R', 170, 4, 362, 30);
-            APanel(c, page, "#14111A", 'R', 226, 5, 305, 28);
-            ATxt(c, page, "Search", 13, FontRegular, TextAnchor.MiddleLeft, Hex("#A99FB8"), 'R', 226, 5, 290, 28);
-            APanel(c, page, "#2A2433", 'R', 171, 5, 54, 28);
-            ATxt(c, page, "GO", 11, FontBold, TextAnchor.MiddleCenter, white, 'R', 171, 5, 54, 28);
+            string text = ColText, muted = ColMuted;
+            // top bar
+            for (var i = 0; i < 3; i++) APanel(c, page, "#F3EFFA", 'L', 2, 13 + i * 6, 18, 2);
+            AImg(c, page, "app_tube.png", 'L', 30, 6, 28, 28);
+            ATxt(c, page, "GrowTube", 24, FontMarker, TextAnchor.MiddleLeft, text, 'L', 64, 0, 200, 40);
+            APanel(c, page, "#35303D", 'C', 10, 3, 344, 34);
+            APanel(c, page, "#14111A", 'C', 10, 4, 342, 32);
+            ATxt(c, page, "Search", 13, FontRegular, TextAnchor.MiddleLeft, muted, 'C', 18, 4, 310, 32);
+            APanel(c, page, "#2A2433", 'C', 208, 3, 52, 34);
+            AImg(c, page, "app_search.png", 'C', 208, 11, 18, 18);
+            AvatarA(c, page, player.userID, player.displayName, 'R', 0, 5, 30);
+            // side menu
+            var side = new[] { new[] { "icon_home.png", "Home" }, new[] { "icon_grow.png", "Shorts" }, new[] { "icon_shop.png", "Subs" }, new[] { "icon_rules.png", "Library" } };
+            for (var i = 0; i < side.Length; i++)
+            {
+                var y = 52f + i * 56f;
+                if (i == 0) APanel(c, page, "#2A2433", 'L', 0, y, 56, 50);
+                AImg(c, page, side[i][0], 'L', 17, y + 6, 22, 22);
+                ATxt(c, page, side[i][1], 9, FontBold, TextAnchor.UpperCenter, i == 0 ? text : muted, 'L', 0, y + 32, 56, 14);
+            }
+            // topic chips
+            var chips = new[] { "All", "Planters", "Watering", "Light", "Genes", "Clones", "Selling" };
+            var cx = 68f;
+            for (var i = 0; i < chips.Length; i++)
+            {
+                var w = 18f + TextWidth(chips[i], 12, true);
+                APanel(c, page, i == 0 ? "#F3EFFA" : "#2A2433", 'L', cx, 50, w, 26);
+                ATxt(c, page, chips[i], 12, FontBold, TextAnchor.MiddleCenter, i == 0 ? ColOnGreen : text, 'L', cx, 50, w, 26);
+                cx += w + 8;
+            }
+            // the videos
             var top = config.Strains.Where(st => st != null).OrderByDescending(st => BudYield(st)).FirstOrDefault();
             var vids = new List<string[]>
             {
-                new[] { "strain_og_kush.png", "Planter boxes 101 (big yields)", "8:42" },
-                new[] { "strain_blue_dream.png", "NEVER let your plants dry out", "6:15" },
-                new[] { "strain_purple_haze.png", "Light and heat hacks for indoor grows", "11:03" },
-                new[] { "strain_white_widow.png", "Genes explained: G Y H W X", "14:27" },
-                new[] { "strain_sour_diesel.png", top == null ? "Clones: skip the breeding" : $"Why {top.Name} clones are worth it", "9:58" },
-                new[] { "strain_northern_lights.png", "How to sell like a pro (Dealer PC)", "7:31" },
+                new[] { "tube_1.png", "Planter boxes 101 (big yields)", "8:42" },
+                new[] { "tube_2.png", "NEVER let your plants dry out", "6:15" },
+                new[] { "tube_3.png", "Light and heat hacks", "11:03" },
+                new[] { "tube_4.png", "Genes explained: G Y H W X", "14:27" },
+                new[] { "tube_5.png", top == null ? "Clones: skip the breeding" : $"Why {top.Name} clones are worth it", "9:58" },
+                new[] { "tube_6.png", "How to sell like a pro (Dealer PC)", "7:31" },
             };
             for (var i = 0; i < vids.Count; i++)
             {
-                var x = (i % 3) * 264f; var y = 50f + (i / 3) * 192f;
-                APanel(c, page, "#201B29", 'L', x, y, 256, 118);
-                AImg(c, page, vids[i][0], 'L', x + 78, y + 9, 100, 100);
-                APanel(c, page, "#0E0B12", 'L', x + 214, y + 98, 38, 16);
-                ATxt(c, page, vids[i][2], 10, FontBold, TextAnchor.MiddleCenter, white, 'L', x + 214, y + 98, 38, 16);
-                ATxt(c, page, vids[i][1], 14, FontBold, TextAnchor.UpperLeft, white, 'L', x, y + 124, 256, 20);
-                ATxt(c, page, "CropCircles TV", 12, FontRegular, TextAnchor.UpperLeft, grey, 'L', x, y + 145, 256, 16);
-                ATxt(c, page, $"{(i + 2) * 137}K views · {i + 1} day{(i == 0 ? "" : "s")} ago", 12, FontRegular, TextAnchor.UpperLeft, grey, 'L', x, y + 161, 256, 16);
+                var x = 68f + (i % 3) * 248f; var y = 86f + (i / 3) * 176f;
+                AImg(c, page, vids[i][0], 'L', x, y, 220, 124);
+                APanel(c, page, "#0E0B12", 'L', x + 178, y + 104, 38, 16);
+                ATxt(c, page, vids[i][2], 10, FontBold, TextAnchor.MiddleCenter, text, 'L', x + 178, y + 104, 38, 16);
+                AImg(c, page, "logo.png", 'L', x, y + 130, 24, 24);
+                ATxt(c, page, vids[i][1], 13, FontBold, TextAnchor.UpperLeft, text, 'L', x + 32, y + 128, 188, 18);
+                ATxt(c, page, "CropCircles TV", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', x + 32, y + 146, 188, 14);
+                ATxt(c, page, $"{(i + 2) * 137}K views · {i + 1} day{(i == 0 ? "" : "s")} ago", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', x + 32, y + 160, 188, 14);
             }
         }
 
