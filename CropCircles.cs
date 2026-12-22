@@ -2291,7 +2291,7 @@ namespace Oxide.Plugins
             CuiHelper.AddUi(player, c);
         }
 
-        // Desktop icon: one click selects it (outline), a second click within half a second opens the app.
+        // Desktop icon: one click selects it (outline), a second click within 0.8 s opens the app.
         private readonly Dictionary<ulong, float> iconClick = new Dictionary<ulong, float>();
         private const string PcSelUi = "CropCircles.Laptop.Sel";
 
@@ -2302,8 +2302,8 @@ namespace Oxide.Plugins
             if (player == null || !LaptopOpen(player)) return;
             float last;
             var now = Time.realtimeSinceStartup;
-            CuiHelper.DestroyUi(player, PcSelUi);
-            if (iconClick.TryGetValue(player.userID, out last) && now - last <= 0.5f)
+            for (var i = 0; i < 4; i++) CuiHelper.DestroyUi(player, PcSelUi + i);
+            if (iconClick.TryGetValue(player.userID, out last) && now - last <= 0.8f)
             {
                 iconClick.Remove(player.userID);
                 PcApp st;
@@ -2315,13 +2315,12 @@ namespace Oxide.Plugins
                 return;
             }
             iconClick[player.userID] = now;
+            // the outline is four thin lines straight on the icon area (a panel over the icon would swallow the second click)
             var c = new CuiElementContainer();
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "0 12", OffsetMax = "80 78" } }, LaptopUi + ".Icons", PcSelUi);
             var col = "0.47 0.43 0.55 1";
-            c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = "0 -1", OffsetMax = "0 0" } }, PcSelUi);
-            c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 0", OffsetMin = "0 0", OffsetMax = "0 1" } }, PcSelUi);
-            c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 1", OffsetMin = "0 0", OffsetMax = "1 0" } }, PcSelUi);
-            c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "1 0", AnchorMax = "1 1", OffsetMin = "-1 0", OffsetMax = "0 0" } }, PcSelUi);
+            var lines = new[] { new[] { "0 78", "80 79" }, new[] { "0 12", "80 13" }, new[] { "0 12", "1 79" }, new[] { "79 12", "80 79" } };
+            for (var i = 0; i < 4; i++)
+                c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = lines[i][0], OffsetMax = lines[i][1] } }, LaptopUi + ".Icons", PcSelUi + i);
             CuiHelper.AddUi(player, c);
         }
 
