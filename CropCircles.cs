@@ -218,11 +218,11 @@ namespace Oxide.Plugins
             [JsonProperty("Buds: item they are made from (an item players can't get otherwise)")] public string BudItem = "bleach";
             [JsonProperty("Buds: name ({name} = strain name)")] public string BudsNameFormat = "{name} Buds";
             [JsonProperty("Buds: keep the cloth a harvest normally gives")] public bool BudsKeepCloth = true;
-            [JsonProperty("Dealer laptop: Twitch Rivals desks open the dealer laptop")] public bool LaptopEnabled = true;
-            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Dealer laptop: desk prefab names containing any of these")] public List<string> LaptopPrefabs = new List<string> { "twitchrivals" };
-            [JsonProperty("Dealer laptop: any player's desk works (false = only desks placed by admins)")] public bool LaptopAnyDesk = false;
-            [JsonProperty("Dealer laptop: buds can only be sold at a dealer laptop")] public bool SellOnlyAtLaptop = true;
-            [JsonProperty("Dealer laptop: how far from the desk you can be while selling (metres)")] public float LaptopRange = 4f;
+            [JsonProperty("Dealer PC: Twitch Rivals desks open the dealer PC")] public bool LaptopEnabled = true;
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Dealer PC: desk prefab names containing any of these")] public List<string> LaptopPrefabs = new List<string> { "twitchrivals" };
+            [JsonProperty("Dealer PC: any player's desk works (false = only desks placed by admins)")] public bool LaptopAnyDesk = false;
+            [JsonProperty("Dealer PC: buds can only be sold at a dealer PC")] public bool SellOnlyAtLaptop = true;
+            [JsonProperty("Dealer PC: how far from the desk you can be while selling (metres)")] public float LaptopRange = 4f;
             [JsonProperty("Buds: cloth per gram of buds harvested (0.5 = half the buds; 0 = Rust's normal cloth)")] public float ClothPerBudGram = 0.5f;
             [JsonProperty("Buds: fewer grams from an unhealthy plant")] public bool BudsScaleByHealth = true;
             [JsonProperty("Buds: stack size (1 bud = 1 g; 28 = an ounce)")] public int BudStackSize = 28;
@@ -716,7 +716,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "laptop.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -1069,7 +1069,7 @@ namespace Oxide.Plugins
             {
                 var away = LaptopOpen(player);
                 CloseLaptop(player);
-                player.ChatMessage(away ? "Sit at the dealer laptop to sell." : "Buds can only be sold at a <color=#9BE33A>dealer laptop</color>.");
+                player.ChatMessage(away ? "Sit at the dealer PC to sell." : "Buds can only be sold at a <color=#9BE33A>dealer PC</color>.");
                 return;
             }
             float last;
@@ -2107,21 +2107,20 @@ namespace Oxide.Plugins
             Txt(c, page, "SELL BUDS", 11, FontBold, TextAnchor.UpperLeft, ColMuted, 70, 392, 280, 16, ContentH);
             if (config.LaptopEnabled && config.SellOnlyAtLaptop)
             {
-                Txt(c, page, "Take your buds to a <color=#9BE33A>dealer laptop</color> to sell them", 14, FontBold, TextAnchor.MiddleLeft, ColText, 70, 408, 690, 22, ContentH);
+                Txt(c, page, "Take your buds to a <color=#9BE33A>dealer PC</color> to sell them", 14, FontBold, TextAnchor.MiddleLeft, ColText, 70, 408, 690, 22, ContentH);
                 return;
             }
             DrawSellLine(c, player, page);
             DrawSellButtons(c, player, page);
         }
 
-        // ---------------- Dealer laptop ----------------
+        // ---------------- Dealer PC ----------------
         // Using a Twitch Rivals desk (a Computer Station) opens this instead of Rust's camera screen: your buds by
-        // strain, what they're worth, and the sell buttons. With "only at a dealer laptop" on, it's the one place to sell.
+        // strain, what they're worth, and the sell buttons. With "only at a dealer PC" on, it's the one place to sell.
         private const string LaptopUi = "CropCircles.Laptop";
         private const string LaptopFrameUi = "CropCircles.Laptop.Frame";
         private const string LaptopContentUi = "CropCircles.Laptop.Content";
         private const string LaptopStockUi = "CropCircles.Laptop.Stock";
-        private const float LaptopW = 1000f, LaptopH = 600f;
         private readonly Dictionary<ulong, BaseEntity> laptopDesk = new Dictionary<ulong, BaseEntity>();
 
         private bool LaptopOpen(BasePlayer player) => player != null && laptopDesk.ContainsKey(player.userID);
@@ -2137,7 +2136,7 @@ namespace Oxide.Plugins
             return permission.UserHasPermission(owner, PermAdmin) || ServerUsers.Is(ent.OwnerID, ServerUsers.UserGroup.Owner) || ServerUsers.Is(ent.OwnerID, ServerUsers.UserGroup.Moderator);
         }
 
-        // Sitting at the desk opens the dealer laptop; getting up closes it.
+        // Sitting at the desk opens the dealer PC; getting up closes it.
         private void OnEntityMounted(BaseMountable entity, BasePlayer player)
         {
             if (player == null || entity == null) return;
@@ -2157,7 +2156,7 @@ namespace Oxide.Plugins
         {
             BaseEntity desk;
             if (!laptopDesk.TryGetValue(player.userID, out desk)) return false;
-            if (desk == null || desk.IsDestroyed) return desk == null && player.IsAdmin; // admin preview (/cclaptop) has no desk
+            if (desk == null || desk.IsDestroyed) return desk == null && player.IsAdmin; // admin preview (/ccpc) has no desk
             return player.GetMounted() == desk || Vector3.Distance(player.transform.position, desk.transform.position) <= config.LaptopRange;
         }
 
@@ -2168,29 +2167,32 @@ namespace Oxide.Plugins
             CuiHelper.DestroyUi(player, LaptopUi);
             laptopDesk[player.userID] = desk;
 
+            // The whole screen becomes a computer monitor, like Rust's own Computer Station screen (pc_screen.png is
+            // stretched to fill it, and covers Rust's screen underneath). The screen glass sits at these anchors.
+            const string Glass0 = "0.05234", Glass1 = "0.94766", GlassTop = "0.95417", BarBottom = "0.90417";
             var c = new CuiElementContainer();
-            c.Add(new CuiPanel
+            c.Add(new CuiElement
             {
-                Image = { Color = "0 0 0 0.35", Material = "assets/content/ui/uibackgroundblur.mat" },
-                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = HiddenOffset, OffsetMax = HiddenOffset },
-                CursorEnabled = true
-            }, "Overlay", LaptopUi);
+                Parent = "Overlay", Name = LaptopUi,
+                Components = { Raw("pc_screen.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = HiddenOffset, OffsetMax = HiddenOffset }, new CuiNeedsCursorComponent() }
+            });
+            // title bar along the top of the glass
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass0} {BarBottom}", AnchorMax = $"{Glass0} {GlassTop}", OffsetMin = "0 0", OffsetMax = "400 0" } }, LaptopUi, LaptopFrameUi);
+            Img(c, LaptopFrameUi, "logo.png", 14, 7, 22, 22, 36);
+            Txt(c, LaptopFrameUi, "DealerNet", 13, FontBold, TextAnchor.MiddleLeft, ColText, 44, 0, 300, 36, 36);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass1} {BarBottom}", AnchorMax = $"{Glass1} {GlassTop}", OffsetMin = "-44 0", OffsetMax = "0 0" } }, LaptopUi, LaptopFrameUi + ".Close");
+            Img(c, LaptopFrameUi + ".Close", "close.png", 8, 4, 28, 28, 36);
+            Btn(c, LaptopFrameUi + ".Close", "cropcircles.pc.close", 8, 4, 28, 28, 36);
+
+            // the page itself, in the middle of the glass below the title bar
             c.Add(new CuiPanel
             {
                 Image = { Color = "0 0 0 0" },
-                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-LaptopW / 2)} {F(-LaptopH / 2)}", OffsetMax = $"{F(LaptopW / 2)} {F(LaptopH / 2)}" }
-            }, LaptopUi, LaptopFrameUi);
-            Img(c, LaptopFrameUi, "laptop.png", 0, 0, LaptopW, LaptopH, LaptopH);
-            // title bar of the screen
-            Img(c, LaptopFrameUi, "logo.png", 72, 25, 22, 22, LaptopH);
-            Txt(c, LaptopFrameUi, "DealerNet", 13, FontBold, TextAnchor.MiddleLeft, ColText, 102, 20, 300, 32, LaptopH);
-            Img(c, LaptopFrameUi, "close.png", 906, 22, 28, 28, LaptopH);
-            Btn(c, LaptopFrameUi, "cropcircles.laptop.close", 906, 22, 28, 28, LaptopH);
-
-            Container(c, LaptopFrameUi, LaptopContentUi, 108, 72, ContentW, ContentH, LaptopH);
+                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-ContentW / 2)} {F(-ContentH / 2 - 20)}", OffsetMax = $"{F(ContentW / 2)} {F(ContentH / 2 - 20)}" }
+            }, LaptopUi, LaptopContentUi);
             var was = page;
             page = LaptopContentUi;
-            Heading(c, "Dealer laptop");
+            Heading(c, "Dealer PC");
             Txt(c, page, "Sell one deal at a time for the best price, or everything at once", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 180, 6, 390, 32, ContentH);
             Img(c, page, "balance.png", 584, 6, 200, 32, ContentH);
             Txt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 598, 6, 80, 32, ContentH);
@@ -2258,7 +2260,7 @@ namespace Oxide.Plugins
             CuiHelper.DestroyUi(player, LaptopUi);
         }
 
-        [ConsoleCommand("cropcircles.laptop.close")]
+        [ConsoleCommand("cropcircles.pc.close")]
         private void CmdLaptopClose(ConsoleSystem.Arg arg)
         {
             var player = arg.Player();
@@ -2270,8 +2272,8 @@ namespace Oxide.Plugins
             if (seat != null && player.GetMounted() == seat) seat.DismountPlayer(player);
         }
 
-        // /cclaptop (admin): open the dealer laptop without a desk, to see it.
-        [ChatCommand("cclaptop")]
+        // /ccpc (admin): open the dealer PC without a desk, to see it.
+        [ChatCommand("ccpc")]
         private void ChatLaptop(BasePlayer player, string command, string[] args)
         {
             if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
