@@ -2527,7 +2527,7 @@ namespace Oxide.Plugins
         }
 
         // ---------------- GrowTube ----------------
-        // Laid out like YouTube and everything clicks: the menu, chips, pages, search, Shorts, likes, subscribe,
+        // Laid out like YouTube and everything clicks: chips, pages, search, Shorts, likes, subscribe,
         // Watch later, history and notifications. Videos never play: the player shows YouTube's error, and the
         // description holds the tip. Likes, subscribers, views, history and Watch later are saved.
         private class TubeVideo { public string Cover, Title, Len, Topic, Ago, Desc; public int ViewsK, LikesK; }
@@ -2562,7 +2562,7 @@ namespace Oxide.Plugins
         private void SaveTube() { if (tube != null) Interface.Oxide.DataFileSystem.WriteObject(Name + "_GrowTube", tube); }
 
         // What each player is looking at (not saved).
-        private class TubeView { public string Page = "home", Query = "", Note, Pid = ""; public int Chip, Num, Vid, Short; public bool Rail, Bell, BellSeen, Drawer, Help; }
+        private class TubeView { public string Page = "home", Query = "", Note, Pid = ""; public int Chip, Num, Vid, Short; public bool Bell, BellSeen, Help; }
         private readonly Dictionary<ulong, TubeView> tubeView = new Dictionary<ulong, TubeView>();
         private TubeView TubeOf(BasePlayer p) { TubeView v; if (!tubeView.TryGetValue(p.userID, out v)) tubeView[p.userID] = v = new TubeView(); return v; }
         private readonly System.Random tubeRng = new System.Random();
@@ -2664,15 +2664,14 @@ namespace Oxide.Plugins
             if (tube == null) tube = new TubeData();
             var v = TubeOf(player);
             var watch = v.Page == "watch";
-            var x0 = watch ? 0f : v.Rail ? 72f : 160f;
+            var x0 = watch ? 0f : 160f;
             if (watch) TubeWatch(c, player, v);
             else if (v.Page == "shorts") TubeShortsPage(c, player, v, x0);
             else if (v.Page == "you") TubeYou(c, player, v, x0);
             else if (v.Page == "subs" && !TubeSubbed(player)) TubeSubsEmpty(c, x0);
             else if (v.Page == "home" || v.Page == "subs") TubeGrid(c, player, v, x0);
             else TubeListPage(c, player, v, x0);
-            if (!watch) TubeSide(c, player, v, v.Rail);
-            else if (v.Drawer) { APanel(c, page, "#18141E", 'L', 0, 40, 152, 396); TubeSide(c, player, v, false); }
+            if (!watch) TubeSide(c, player, v);
             TubeTop(c, player, v);
             if (v.Bell) TubeBell(c, player);
             if (!string.IsNullOrEmpty(v.Note))
@@ -2685,12 +2684,10 @@ namespace Oxide.Plugins
 
         private void TubeTop(CuiElementContainer c, BasePlayer player, TubeView v)
         {
-            for (var i = 0; i < 3; i++) APanel(c, page, TText, 'L', 2, 13 + i * 6, 18, 2);
-            TBtn(c, "menu", 'L', 0, 4, 26, 32);
-            AImg(c, page, "app_tube.png", 'L', 30, 6, 28, 28);
-            ATxt(c, page, "GrowTube", 24, FontMarker, TextAnchor.MiddleLeft, Hex(TText), 'L', 64, 0, 150, 40);
-            TT(c, "GB", 8, false, TextAnchor.UpperLeft, TMuted, 'L', 214, 6, 20, 12);
-            TBtn(c, "home", 'L', 28, 4, 150, 32);
+            AImg(c, page, "app_tube.png", 'L', 2, 6, 28, 28);
+            ATxt(c, page, "GrowTube", 24, FontMarker, TextAnchor.MiddleLeft, Hex(TText), 'L', 36, 0, 150, 40);
+            TT(c, "GB", 8, false, TextAnchor.UpperLeft, TMuted, 'L', 186, 6, 20, 12);
+            TBtn(c, "home", 'L', 0, 4, 180, 32);
             // search: a rounded box with a magnifier, the button on its right, and the mic
             TPill(c, TLine, 'C', -6, 3, 288, 34);
             TPill(c, "#14111A", 'C', -21.5f, 4, 255, 32);
@@ -2728,21 +2725,9 @@ namespace Oxide.Plugins
             TBtn(c, "you", 'R', 0, 5, 30, 30);
         }
 
-        private void TubeSide(CuiElementContainer c, BasePlayer player, TubeView v, bool rail)
+        private void TubeSide(CuiElementContainer c, BasePlayer player, TubeView v)
         {
             var main = new[] { new[] { "home", "Home", "tube_home.png" }, new[] { "shorts", "Shorts", "tube_shorts.png" }, new[] { "you", "You", "tube_you.png" }, new[] { "subs", "Subscriptions", "tube_subs.png" } };
-            if (rail)
-            {
-                for (var i = 0; i < main.Length; i++)
-                {
-                    var y = 48f + i * 62f; var on = v.Page == main[i][0];
-                    if (on) APanel(c, page, TChip, 'L', 4, y, 64, 56);
-                    TTint(c, main[i][2], TText, 'L', 25, y + 8, 22, 22);
-                    TT(c, main[i][1], 9, on, TextAnchor.UpperCenter, TText, 'L', 0, y + 34, 72, 14);
-                    TBtn(c, main[i][0], 'L', 4, y, 64, 56);
-                }
-                return;
-            }
             for (var i = 0; i < main.Length; i++)
             {
                 var y = 48f + i * 38f; var on = v.Page == main[i][0];
@@ -3027,7 +3012,6 @@ namespace Oxide.Plugins
             string note = null;
             switch (act)
             {
-                case "menu": if (v.Page == "watch") v.Drawer = !v.Drawer; else v.Rail = !v.Rail; break;
                 case "home": case "shorts": case "you": case "subs": case "history": case "later": case "liked":
                     v.Page = act; v.Num = 0;
                     if (act == "home") v.Chip = 0;
@@ -3077,7 +3061,6 @@ namespace Oxide.Plugins
                 default: return;
             }
             if (act != "bell") v.Bell = false;
-            if (act != "menu") v.Drawer = false;
             if (note != null)
             {
                 v.Note = note;
