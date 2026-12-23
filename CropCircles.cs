@@ -246,6 +246,10 @@ namespace Oxide.Plugins
             [JsonProperty("Armory: buy orders pay this much of the item's price (0.5 = half)")] public float ArPay = 0.5f;
             [JsonProperty("Robbinhood: the scam converter website is on (it gives your SC to random players)")] public bool RobbinEnabled = true;
             [JsonProperty("Robbinhood: advertised rate (x the real ScrapCoin sell price)")] public float RobbinRate = 2f;
+            [JsonProperty("Rent-A-Hitman: the contracts website is on (pay SC to put a bounty on a player)")] public bool HitmanEnabled = true;
+            [JsonProperty("Rent-A-Hitman: smallest reward (SC)")] public int HitmanMinReward = 10;
+            [JsonProperty("Rent-A-Hitman: hours a contract lasts (then the SC goes back)")] public float HitmanHours = 24f;
+            [JsonProperty("Rent-A-Hitman: tell the target someone took a contract out on them")] public bool HitmanWarnTarget = true;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Armory: what's for sale (paid in the shop's currency)")]
             public List<GunOffer> GunOffers = new List<GunOffer>
             {
@@ -571,6 +575,7 @@ namespace Oxide.Plugins
             PowerAllDesks();                                   // dealer PC desks need no power
             srTimer = timer.Every(60f, ArTopUp);   // Armory's buy orders come and go
             deskPowerTimer = timer.Every(10f, PowerAllDesks);
+            hitTimer = timer.Every(60f, ExpireContracts);     // Rent-A-Hitman contracts run out
             CoinStart();
             foreach (var e in BaseNetworkable.serverEntities)
             {
@@ -646,6 +651,7 @@ namespace Oxide.Plugins
         private void OnPlayerDeath(BasePlayer player, HitInfo info)
         {
             if (player == null) return;
+            CollectContracts(player, info);
             CuiHelper.DestroyUi(player, RootUi);
             CuiHelper.DestroyUi(player, TestUi);
             openTab.Remove(player.userID);
@@ -781,7 +787,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2429,8 +2435,8 @@ namespace Oxide.Plugins
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.app reload dealer", Color = "0 0 0 0" }, RectA('L', 58, 6, 28, 28) } });
                 TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
                 AImg(c, page, "addr_bar.png", 'L', 118, 5, 570, 30);
-                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : "app_toke.png", 'L', 132, 12, 16, 16);
-                TT(c, tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
+                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : tv.Page == "hitman" ? "site_hitman.png" : "app_toke.png", 'L', 132, 12, 16, 16);
+                TT(c, tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "hitman" ? "rentahitman.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
                 TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
                 if (tv.Page == "dealer")
                 {
@@ -2447,6 +2453,7 @@ namespace Oxide.Plugins
                     if (tv.Page == "search") DrawTokeSearch(c, tv);
                     else if (tv.Page == "guns" && config.GunsEnabled) DrawGunSite(c, player);
                     else if (tv.Page == "robbin" && config.RobbinEnabled) DrawRobbinSite(c, player);
+                    else if (tv.Page == "hitman" && config.HitmanEnabled) DrawHitmanSite(c, player);
                     else DrawTokeHome(c);
                 }
             }
@@ -2497,25 +2504,24 @@ namespace Oxide.Plugins
             TT(c, "Search", 12, true, TextAnchor.MiddleCenter, "#12200A", 'C', 160, 160, 84, 28);
             TokeBtn(c, "search", 'C', 160, 160, 84, 28);
             TT(c, "Search with DuckDuckDank", 10, false, TextAnchor.MiddleCenter, TMuted, 'C', 0, 194, 420, 16);
-            TT(c, "Favourites", 13, true, TextAnchor.MiddleLeft, TText, 'C', 0, 226, 420, 20);
-            AImg(c, page, "fav_box.png", 'C', -150, 252, 120, 84);
-            AImg(c, page, DealerFavicon(), 'C', -150, 264, 32, 32);
-            TT(c, "silkroad.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', -150, 304, 120, 18);
-            TokeBtn(c, "go dealer", 'C', -150, 252, 120, 84);
-            if (!config.GunsEnabled) return;
-            AImg(c, page, "fav_box.png", 'C', -18, 252, 120, 84);
-            AImg(c, page, "site_armory.png", 'C', -18, 264, 32, 32);
-            TT(c, "armory.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', -18, 304, 120, 18);
-            TokeBtn(c, "go guns", 'C', -18, 252, 120, 84);
-            if (!config.RobbinEnabled) return;
-            AImg(c, page, "fav_box.png", 'C', 114, 252, 120, 84);
-            AImg(c, page, "site_robbin.png", 'C', 114, 264, 32, 32);
-            TT(c, "robbinhood.onion", 12, true, TextAnchor.MiddleCenter, TText, 'C', 114, 304, 120, 18);
-            TokeBtn(c, "go robbin", 'C', 114, 252, 120, 84);
+            var favs = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion" } };
+            if (config.GunsEnabled) favs.Add(new[] { "guns", "site_armory.png", "armory.onion" });
+            if (config.RobbinEnabled) favs.Add(new[] { "robbin", "site_robbin.png", "robbinhood.onion" });
+            if (config.HitmanEnabled) favs.Add(new[] { "hitman", "site_hitman.png", "rentahitman.onion" });
+            TT(c, "Favourites", 13, true, TextAnchor.MiddleLeft, TText, 'C', 0, 226, Mathf.Max(420f, favs.Count * 132f - 12f), 20);   // lined up with the row
+            for (var i = 0; i < favs.Count; i++)
+            {
+                var x = -66f * (favs.Count - 1) + i * 132f;   // centred row, 132 apart
+                AImg(c, page, "fav_box.png", 'C', x, 252, 120, 84);
+                AImg(c, page, favs[i][1], 'C', x, 264, 32, 32);
+                TT(c, favs[i][2], 12, true, TextAnchor.MiddleCenter, TText, 'C', x, 304, 120, 18);
+                TokeBtn(c, "go " + favs[i][0], 'C', x, 252, 120, 84);
+            }
         }
 
         // Search results: both sites, the one that fits what you typed first (gun words put Armory on top).
         private static readonly string[] CoinWords = { "coin", "crypto", "convert", "robin", "robbin", "sc", "bitcoin", "trade", "cash" };
+        private static readonly string[] HitWords = { "hit", "bounty", "contract", "kill", "assassin", "murder", "rent" };
         private static readonly string[] GunWords = { "gun", "weapon", "rifle", "pistol", "ak", "smg", "shotgun", "ammo", "bullet", "mp5", "lr", "bolt", "thompson", "revolver" };
         private void DrawTokeSearch(CuiElementContainer c, TokeView v)
         {
@@ -2533,6 +2539,11 @@ namespace Oxide.Plugins
                 var rate = config.RobbinRate.ToString("0.#", CultureInfo.InvariantCulture);
                 var robbin = new[] { "robbin", "site_robbin.png", "robbinhood.onion", "Robbinhood: convert ScrapCoin to scrap", $"Commission-free crypto. We pay {rate}x for your SC." };
                 if (CoinWords.Any(w => q.Contains(w))) sites.Insert(0, robbin); else sites.Add(robbin);
+            }
+            if (config.HitmanEnabled)
+            {
+                var hit = new[] { "hitman", "site_hitman.png", "rentahitman.onion", "Rent-A-Hitman: contracts on players", "Put a price on someone's head. Paid in ScrapCoin." };
+                if (HitWords.Any(w => q.Contains(w))) sites.Insert(0, hit); else sites.Add(hit);
             }
             for (var i = 0; i < sites.Count; i++)
             {
@@ -2707,6 +2718,197 @@ namespace Oxide.Plugins
             if (robbinNote.TryGetValue(player.userID, out note)) ATxt(c, page, note, 12, FontRegular, TextAnchor.UpperCenter, Hex(TText), 'L', bx + 20, 338, 260, 50);
         }
 
+        // ---------------- Rent-A-Hitman (a site in Toke Browser) ----------------
+        // Pay SC to put a contract on a player who's online. Whoever kills them collects every contract on them (not
+        // the person who paid, and not their teammates). A contract lasts HitmanHours; then the SC goes back.
+        private readonly Dictionary<ulong, ulong> hitTarget = new Dictionary<ulong, ulong>();
+        private readonly Dictionary<ulong, string> hitAmt = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, string> hitNote = new Dictionary<ulong, string>();
+        private readonly Dictionary<ulong, float> hitLast = new Dictionary<ulong, float>();
+        private Timer hitTimer;
+
+        private List<BasePlayer> HitTargets(BasePlayer player) =>
+            BasePlayer.activePlayerList.Where(p => p != null && p != player && !p.IsNpc && p.IsConnected).OrderBy(p => p.displayName, StringComparer.OrdinalIgnoreCase).ToList();
+
+        private BasePlayer HitTargetOf(BasePlayer player)
+        {
+            var list = HitTargets(player);
+            if (list.Count == 0) return null;
+            ulong id;
+            if (hitTarget.TryGetValue(player.userID, out id)) { var t = list.FirstOrDefault(p => p.userID == id); if (t != null) return t; }
+            hitTarget[player.userID] = list[0].userID;
+            return list[0];
+        }
+
+        private static string HitLeft(DateTime until)
+        {
+            var left = until - DateTime.UtcNow;
+            if (left.TotalHours >= 1) return $"{(int)left.TotalHours}h left";
+            return $"{Math.Max(1, (int)Math.Ceiling(left.TotalMinutes))}m left";
+        }
+
+        private void DrawHitmanSite(CuiElementContainer c, BasePlayer player)
+        {
+            MarketHead(c, "site_hitman.png", "Rent-A-Hitman", "discreet professionals");
+            ScBalanceBox(c, player);
+            // open contracts: one line per target, everything on them added up
+            TT(c, "Open contracts", 15, true, TextAnchor.MiddleLeft, TText, 'L', 0, 58, 470, 24);
+            TT(c, "Kill the target and the reward is yours, paid in SC.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 0, 82, 470, 18);
+            var open = coin.Contracts.GroupBy(k => k.Target)
+                .Select(g => new { Name = g.Last().TargetName, Reward = g.Sum(k => k.Reward), Until = g.Max(k => k.Until), Mine = g.Any(k => k.Poster == player.userID), You = g.Key == player.userID })
+                .OrderByDescending(x => x.Reward).ToList();
+            if (open.Count == 0) TT(c, "No open contracts right now.", 13, false, TextAnchor.MiddleLeft, TMuted, 'L', 0, 112, 470, 30);
+            for (var i = 0; i < open.Count && i < 6; i++)
+            {
+                var o = open[i]; var y = 108f + i * 40f;
+                APanel(c, page, TChip, 'L', 0, y, 470, 34);
+                TT(c, o.You ? o.Name + " (you)" : o.Name, 13, true, TextAnchor.MiddleLeft, o.You ? "#FF8A8A" : TText, 'L', 14, y, 220, 34);
+                TT(c, o.Mine ? "yours · " + HitLeft(o.Until) : HitLeft(o.Until), 11, false, TextAnchor.MiddleRight, TMuted, 'L', 230, y, 120, 34);
+                TT(c, $"{o.Reward} SC", 14, true, TextAnchor.MiddleRight, TGreen, 'L', 356, y, 100, 34);
+            }
+            if (open.Count > 6) TT(c, $"+ {open.Count - 6} more", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 0, 348, 470, 18);
+            TT(c, $"Contracts last {config.HitmanHours:0.#} hours. Unclaimed rewards go back to whoever paid. We never ask why.", 10, false, TextAnchor.MiddleLeft, TMuted, 'L', 0, 372, 470, 16);
+            // place a contract
+            const float bx = 484f;
+            AImg(c, page, "coin_card.png", 'L', bx, 50, 300, 345);
+            TT(c, "Place a contract", 15, true, TextAnchor.MiddleLeft, TText, 'L', bx + 20, 58, 260, 32);
+            APanel(c, page, TLine, 'L', bx + 1, 96, 298, 1);
+            var target = HitTargetOf(player);
+            TT(c, "Target", 13, false, TextAnchor.MiddleLeft, TText, 'L', bx + 20, 104, 130, 30);
+            APanel(c, page, TLine, 'L', bx + 20, 134, 260, 30);
+            APanel(c, page, "#14111A", 'L', bx + 21, 135, 258, 28);
+            TT(c, target == null ? "Nobody else online" : target.displayName, 13, true, TextAnchor.MiddleCenter, target == null ? TMuted : TText, 'L', bx + 50, 134, 200, 30);
+            foreach (var side in new[] { "prev", "next" })
+            {
+                var x = side == "prev" ? bx + 22 : bx + 250;
+                TT(c, side == "prev" ? "<" : ">", 16, true, TextAnchor.MiddleCenter, TGreen, 'L', x, 134, 28, 30);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.hit target " + side, Color = "0 0 0 0" }, RectA('L', x, 134, 28, 30) } });
+            }
+            var mine = CoinsOf(player);
+            string amt; if (!hitAmt.TryGetValue(player.userID, out amt)) amt = "100";
+            long n = amt == "all" ? mine : long.Parse(amt);
+            TT(c, "Reward", 13, false, TextAnchor.MiddleLeft, TText, 'L', bx + 20, 172, 130, 30);
+            APanel(c, page, TLine, 'L', bx + 150, 172, 130, 30);
+            APanel(c, page, "#14111A", 'L', bx + 151, 173, 128, 28);
+            TT(c, amt == "all" ? $"All ({mine}) SC" : $"{n} SC", 13, true, TextAnchor.MiddleRight, TText, 'L', bx + 156, 172, 116, 30);
+            var amts = new[] { "10", "100", "1000", "all" };
+            for (var k = 0; k < 4; k++)
+            {
+                var x = bx + 20 + k * 67f; var on = amt == amts[k];
+                TPill(c, on ? TText : TChip, 'L', x, 210, 59, 26);
+                TT(c, amts[k] == "all" ? "All" : amts[k], 12, true, TextAnchor.MiddleCenter, on ? TDark : TText, 'L', x, 210, 59, 26);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.hit amount " + amts[k], Color = "0 0 0 0" }, RectA('L', x, 210, 59, 26) } });
+            }
+            APanel(c, page, TLine, 'L', bx + 20, 246, 260, 1);
+            TT(c, "Lasts", 13, false, TextAnchor.MiddleLeft, TText, 'L', bx + 20, 252, 130, 30);
+            TT(c, $"{config.HitmanHours:0.#} hours", 13, true, TextAnchor.MiddleRight, TText, 'L', bx + 140, 252, 140, 30);
+            TPill(c, TGreen, 'L', bx + 20, 292, 260, 38);
+            TT(c, "Hire a hitman", 15, true, TextAnchor.MiddleCenter, "#12200A", 'L', bx + 20, 292, 260, 38);
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.hit hire", Color = "0 0 0 0" }, RectA('L', bx + 20, 292, 260, 38) } });
+            string note;
+            if (hitNote.TryGetValue(player.userID, out note)) ATxt(c, page, note, 12, FontRegular, TextAnchor.UpperCenter, Hex(TText), 'L', bx + 20, 338, 260, 50);
+        }
+
+        private void HitSay(BasePlayer player, string note)
+        {
+            hitNote[player.userID] = note;
+            RedrawHitman(player);
+            timer.Once(8f, () => { string cur; if (player != null && hitNote.TryGetValue(player.userID, out cur) && cur == note) { hitNote.Remove(player.userID); RedrawHitman(player); } });
+        }
+
+        private void RedrawHitman(BasePlayer p) { if (p != null && p.IsConnected && AppOpen(p, "dealer") && TokeOf(p).Page == "hitman") DrawPcWindow(p, "dealer"); }
+        private void RedrawAllHitman() { foreach (var p in BasePlayer.activePlayerList) RedrawHitman(p); }
+
+        [ConsoleCommand("cropcircles.hit")]
+        private void CmdHit(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !config.HitmanEnabled || !AppOpen(player, "dealer") || TokeOf(player).Page != "hitman") return;
+            var id = player.userID;
+            switch (arg.GetString(0))
+            {
+                case "target":
+                {
+                    var list = HitTargets(player);
+                    if (list.Count == 0) return;
+                    var cur = HitTargetOf(player);
+                    var i = cur == null ? 0 : list.IndexOf(cur);
+                    i = (i + (arg.GetString(1) == "prev" ? list.Count - 1 : 1)) % list.Count;
+                    hitTarget[id] = list[i].userID;
+                    DrawPcWindow(player, "dealer");
+                    return;
+                }
+                case "amount":
+                {
+                    var a = arg.GetString(1);
+                    if (a == "10" || a == "100" || a == "1000" || a == "all") hitAmt[id] = a;
+                    DrawPcWindow(player, "dealer");
+                    return;
+                }
+                case "hire":
+                {
+                    float last;
+                    if (hitLast.TryGetValue(id, out last) && Time.realtimeSinceStartup - last < 2f) return;
+                    hitLast[id] = Time.realtimeSinceStartup;
+                    var target = HitTargetOf(player);
+                    if (target == null) { HitSay(player, "<color=#FF8A8A>Nobody else is online.</color>"); return; }
+                    string amt; if (!hitAmt.TryGetValue(id, out amt)) amt = "100";
+                    var mine = CoinsOf(player);
+                    long n = amt == "all" ? mine : long.Parse(amt);
+                    if (n < config.HitmanMinReward) { HitSay(player, $"<color=#FF8A8A>The smallest contract is {config.HitmanMinReward} SC.</color>"); return; }
+                    if (mine < n || !TakeCoins(player, n)) { HitSay(player, $"<color=#FF8A8A>Not enough SC.</color> You own {mine} SC."); return; }
+                    coin.Contracts.Add(new HitContract { Target = target.userID, TargetName = target.displayName, Poster = id, Reward = n, Until = DateTime.UtcNow.AddHours(config.HitmanHours) });
+                    SaveCoin();
+                    LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) put a {n} SC contract on {target.displayName} ({target.UserIDString})", this);
+                    if (config.HitmanWarnTarget && target.IsConnected)
+                        target.ChatMessage($"<color=#FF8A8A>Someone has taken out a contract on you</color> ({coin.Contracts.Where(k => k.Target == target.userID).Sum(k => k.Reward)} SC). Watch your back.");
+                    HitSay(player, $"<color=#9BE33A>Contract placed</color> on {target.displayName} for {n} SC. Our people are on it.");
+                    RedrawAllHitman();
+                    return;
+                }
+            }
+        }
+
+        // A kill pays every contract on the target, except the killer's own and if they're on the target's team.
+        private void CollectContracts(BasePlayer victim, HitInfo info)
+        {
+            if (!config.HitmanEnabled || coin == null || coin.Contracts.Count == 0) return;
+            var killer = info?.InitiatorPlayer;
+            if (killer == null || killer == victim || killer.IsNpc) return;
+            if (killer.currentTeam != 0 && killer.currentTeam == victim.currentTeam) return;
+            var won = coin.Contracts.Where(k => k.Target == victim.userID && k.Poster != killer.userID).ToList();
+            if (won.Count == 0) return;
+            var total = won.Sum(k => k.Reward);
+            foreach (var k in won) coin.Contracts.Remove(k);
+            GiveCoins(killer, total);
+            killer.ChatMessage($"<color=#9BE33A>Contract complete.</color> {total} SC for taking out {victim.displayName}.");
+            foreach (var poster in won.Select(k => k.Poster).Distinct())
+            {
+                var pp = BasePlayer.FindByID(poster);
+                if (pp != null && pp.IsConnected) pp.ChatMessage($"Your contract on {victim.displayName} has been completed.");
+            }
+            LogToFile("purchases", $"{DateTime.UtcNow:u} {killer.displayName} ({killer.UserIDString}) collected {total} SC in contracts on {victim.displayName} ({victim.UserIDString})", this);
+            RedrawAllHitman();
+        }
+
+        // Every minute: contracts past their time give the SC back to whoever paid.
+        private void ExpireContracts()
+        {
+            if (coin == null) return;
+            var done = coin.Contracts.Where(k => k.Until <= DateTime.UtcNow).ToList();
+            if (done.Count == 0) return;
+            foreach (var k in done)
+            {
+                coin.Contracts.Remove(k);
+                long had; coin.Holdings.TryGetValue(k.Poster, out had);
+                coin.Holdings[k.Poster] = had + k.Reward;
+                var pp = BasePlayer.FindByID(k.Poster);
+                if (pp != null && pp.IsConnected) pp.ChatMessage($"Your contract on {k.TargetName} ran out. {k.Reward} SC is back in your wallet.");
+            }
+            SaveCoin();
+            RedrawAllHitman();
+        }
+
         [ConsoleCommand("cropcircles.robbin")]
         private void CmdRobbin(ConsoleSystem.Arg arg)
         {
@@ -2845,7 +3047,7 @@ namespace Oxide.Plugins
             var v = TokeOf(player);
             switch (arg.GetString(0))
             {
-                case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer" && !(to == "guns" && config.GunsEnabled) && !(to == "robbin" && config.RobbinEnabled)) return; TokeGo(v, to); break; }
+                case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer" && !(to == "guns" && config.GunsEnabled) && !(to == "robbin" && config.RobbinEnabled) && !(to == "hitman" && config.HitmanEnabled)) return; TokeGo(v, to); break; }
                 case "back": if (v.Back.Count == 0) return; v.Fwd.Add(v.Page); v.Page = v.Back[v.Back.Count - 1]; v.Back.RemoveAt(v.Back.Count - 1); break;
                 case "fwd": if (v.Fwd.Count == 0) return; v.Back.Add(v.Page); v.Page = v.Fwd[v.Fwd.Count - 1]; v.Fwd.RemoveAt(v.Fwd.Count - 1); break;
                 case "find":   // typed in the home page's search box
@@ -2891,7 +3093,9 @@ namespace Oxide.Plugins
             public DateTime NextSpike;
             public DateTime SpikeEnd;
             public double SpikeMult = 1;
+            public List<HitContract> Contracts = new List<HitContract>();   // Rent-A-Hitman
         }
+        private class HitContract { public ulong Target; public string TargetName; public ulong Poster; public long Reward; public DateTime Until; }
         private CoinData coin;
         private Timer coinTimer;
         private readonly Dictionary<ulong, string> coinNote = new Dictionary<ulong, string>();
