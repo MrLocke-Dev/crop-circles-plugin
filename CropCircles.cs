@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Oxide.Core;
 using Oxide.Core.Plugins;
@@ -2439,7 +2440,18 @@ namespace Oxide.Plugins
                 AImg(c, page, scamHere ? "addr_bar_scam.png" : "addr_bar.png", 'L', 118, 5, 570, 30);
                 if (scamHere) TT(c, "Potential scam", 12, true, TextAnchor.MiddleRight, "#FF5A5A", 'L', 540, 6, 136, 28);
                 AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : tv.Page == "hitman" ? "site_hitman.png" : "app_toke.png", 'L', 132, 12, 16, 16);
-                TT(c, tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "hitman" ? "timetokill.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
+                // the address bar can be typed in: an address goes there, anything else is searched
+                var addr = tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "hitman" ? "timetokill.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke";
+                c.Add(new CuiElement
+                {
+                    Parent = page, Name = CuiHelper.GetGuid(),
+                    Components =
+                    {
+                        new CuiInputFieldComponent { Command = "cropcircles.pc.toke addr", FontSize = 12, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(TText), CharsLimit = 60, Text = addr },
+                        new CuiNeedsKeyboardComponent(),
+                        RectA('L', 154, 6, scamHere ? 384 : 520, 28)
+                    }
+                });
                 if (tv.Menu) TPill(c, TChip, 'R', 6, 6, 30, 28);
                 TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
                 TokeBtn(c, "menu", 'R', 6, 6, 30, 28);
@@ -2497,22 +2509,7 @@ namespace Oxide.Plugins
             AImg(c, page, "app_toke.png", 'C', 0, 20, 64, 64);
             ATxt(c, page, "Toke. Privately.", 26, FontMarker, TextAnchor.MiddleCenter, Hex(TText), 'C', 0, 88, 500, 36);
             TT(c, "You're connected to the Toke network.", 12, false, TextAnchor.MiddleCenter, TMuted, 'C', 0, 124, 500, 18);
-            TPill(c, TLine, 'C', 0, 156, 420, 36);
-            TPill(c, "#14111A", 'C', 0, 157, 418, 34);
-            TTint(c, "app_search.png", TMuted, 'C', -188, 166, 16, 16);
-            c.Add(new CuiElement
-            {
-                Parent = page, Name = CuiHelper.GetGuid(),
-                Components =
-                {
-                    new CuiInputFieldComponent { Command = "cropcircles.pc.toke find", FontSize = 13, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(TText), CharsLimit = 40 },
-                    new CuiNeedsKeyboardComponent(),
-                    RectA('C', -34, 157, 280, 34)
-                }
-            });
-            TPill(c, TGreen, 'C', 160, 160, 84, 28);
-            TT(c, "Search", 12, true, TextAnchor.MiddleCenter, "#12200A", 'C', 160, 160, 84, 28);
-            TokeBtn(c, "search", 'C', 160, 160, 84, 28);
+            TokeSearchBox(c, 'C', 0, 156, 420, "");
             TT(c, "Search with DuckDuckDank", 10, false, TextAnchor.MiddleCenter, TMuted, 'C', 0, 194, 420, 16);
             var favs = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion" } };
             if (config.GunsEnabled) favs.Add(new[] { "guns", "site_armory.png", "armory.onion" });
@@ -2529,35 +2526,68 @@ namespace Oxide.Plugins
             }
         }
 
-        // Search results: both sites, the one that fits what you typed first (gun words put Armory on top).
-        private static readonly string[] CoinWords = { "coin", "crypto", "convert", "robin", "robbin", "sc", "bitcoin", "trade", "cash" };
-        private static readonly string[] HitWords = { "hit", "bounty", "contract", "kill", "assassin", "murder", "time" };
-        private static readonly string[] GunWords = { "gun", "weapon", "rifle", "pistol", "ak", "smg", "shotgun", "ammo", "bullet", "mp5", "lr", "bolt", "thompson", "revolver" };
+        // DuckDuckDank: the Toke sites that match what you typed, best match first. Each word of the search counts when
+        // it starts one of a site's keywords (or the other way round, for words of 3+ letters).
+        private static readonly Dictionary<string, string[]> SiteWords = new Dictionary<string, string[]>
+        {
+            { "dealer", new[] { "silk", "road", "silkroad", "weed", "bud", "buds", "clone", "clones", "seed", "seeds", "strain", "kush", "grow", "sell", "drug", "drugs", "market", "dealer" } },
+            { "guns", new[] { "armory", "armoury", "gun", "guns", "weapon", "weapons", "rifle", "pistol", "ak", "smg", "shotgun", "ammo", "bullet", "mp5", "lr", "bolt", "thompson", "revolver" } },
+            { "robbin", new[] { "robbinhood", "robinhood", "robin", "robbin", "coin", "coins", "crypto", "convert", "sc", "scrapcoin", "bitcoin", "trade", "cash", "money", "scrap" } },
+            { "hitman", new[] { "time", "kill", "timetokill", "hit", "hitman", "bounty", "contract", "contracts", "assassin", "murder" } },
+        };
+        private List<string[]> TokeSites()
+        {
+            var rate = config.RobbinRate.ToString("0.#", CultureInfo.InvariantCulture);
+            var all = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion", "Silk Road: clones and buyers", "Buy clone packs and sell your buds to buyers." } };
+            if (config.GunsEnabled) all.Add(new[] { "guns", "site_armory.png", "armory.onion", "Armory: guns and ammo", "Pay in ScrapCoin. It goes straight to your inventory." });
+            if (config.RobbinEnabled) all.Add(new[] { "robbin", "site_robbin.png", "robbinhood.onion", "Robbinhood: convert ScrapCoin to scrap", $"Commission-free crypto. We pay {rate}x for your SC." });
+            if (config.HitmanEnabled) all.Add(new[] { "hitman", "site_hitman.png", "timetokill.onion", "Time To Kill: contracts on players", "Put a price on someone's head. Paid in ScrapCoin." });
+            return all;
+        }
+        private List<string[]> TokeFind(string query)
+        {
+            var words = Regex.Split((query ?? "").ToLowerInvariant(), "[^a-z0-9]+").Where(w => w.Length >= 2).ToList();
+            return TokeSites()
+                .Select((site, i) => new { site, i, score = words.Count(w => SiteWords[site[0]].Any(k => k.StartsWith(w) || (w.Length >= 3 && w.StartsWith(k)))) })
+                .Where(x => x.score > 0).OrderByDescending(x => x.score).ThenBy(x => x.i).Select(x => x.site).ToList();
+        }
+
+        // a search box (DuckDuckDank): Enter or the button searches what's typed
+        private void TokeSearchBox(CuiElementContainer c, char side, float x, float y, float w, string text)
+        {
+            TPill(c, TLine, side, x, y, w, 36);
+            TPill(c, "#14111A", side, x, y + 1, w - 2, 34);
+            TTint(c, "app_search.png", TMuted, side, x - w / 2 + 22, y + 10, 16, 16);
+            c.Add(new CuiElement
+            {
+                Parent = page, Name = CuiHelper.GetGuid(),
+                Components =
+                {
+                    new CuiInputFieldComponent { Command = "cropcircles.pc.toke find", FontSize = 13, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(TText), CharsLimit = 40, Text = text ?? "" },
+                    new CuiNeedsKeyboardComponent(),
+                    RectA(side, x - 34, y + 1, w - 140, 34)
+                }
+            });
+            TPill(c, TGreen, side, x + w / 2 - 50, y + 4, 84, 28);
+            TT(c, "Search", 12, true, TextAnchor.MiddleCenter, "#12200A", side, x + w / 2 - 50, y + 4, 84, 28);
+            TokeBtn(c, "search", side, x + w / 2 - 50, y + 4, 84, 28);
+        }
+
         private void DrawTokeSearch(CuiElementContainer c, TokeView v, bool markScams)
         {
-            TT(c, $"Results for \"{v.Query}\"", 16, true, TextAnchor.MiddleLeft, TText, 'L', 24, 14, 600, 24);
-            TT(c, "DuckDuckDank", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 38, 300, 16);
-            var q = v.Query.ToLowerInvariant();
-            var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion", "Silk Road: clones and buyers", "Buy clone packs and sell your buds to buyers." } };
-            if (config.GunsEnabled)
+            TokeSearchBox(c, 'C', -60, 10, 420, v.Query);
+            var sites = TokeFind(v.Query);
+            TT(c, $"Results for \"{v.Query}\"", 16, true, TextAnchor.MiddleLeft, TText, 'L', 24, 52, 600, 24);
+            TT(c, sites.Count == 1 ? "DuckDuckDank · 1 result" : $"DuckDuckDank · {sites.Count} results", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 74, 300, 16);
+            if (sites.Count == 0)
             {
-                var guns = new[] { "guns", "site_armory.png", "armory.onion", "Armory: guns and ammo", "Pay in ScrapCoin. It goes straight to your inventory." };
-                if (GunWords.Any(w => q.Contains(w))) sites.Insert(0, guns); else sites.Add(guns);
-            }
-            if (config.RobbinEnabled)
-            {
-                var rate = config.RobbinRate.ToString("0.#", CultureInfo.InvariantCulture);
-                var robbin = new[] { "robbin", "site_robbin.png", "robbinhood.onion", "Robbinhood: convert ScrapCoin to scrap", $"Commission-free crypto. We pay {rate}x for your SC." };
-                if (CoinWords.Any(w => q.Contains(w))) sites.Insert(0, robbin); else sites.Add(robbin);
-            }
-            if (config.HitmanEnabled)
-            {
-                var hit = new[] { "hitman", "site_hitman.png", "timetokill.onion", "Time To Kill: contracts on players", "Put a price on someone's head. Paid in ScrapCoin." };
-                if (HitWords.Any(w => q.Contains(w))) sites.Insert(0, hit); else sites.Add(hit);
+                TT(c, "Nothing on the Toke network matches that.", 13, false, TextAnchor.MiddleLeft, TText, 'L', 24, 104, 600, 20);
+                TT(c, "Try weed, clones, guns, coin or contract.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 126, 600, 18);
+                return;
             }
             for (var i = 0; i < sites.Count; i++)
             {
-                var y = 66f + i * 80f; var r = sites[i];
+                var y = 98f + i * 74f; var r = sites[i];
                 if (markScams && IsScamSite(r[0]))
                 {
                     AImg(c, page, "scam_result.png", 'L', 12, y - 2, 636, 74);
@@ -2633,6 +2663,9 @@ namespace Oxide.Plugins
             // and the orders you can't fill
             var bal = CoinsOf(player); var cur = "SC";   // Toke sites only take ScrapCoin
             var cards = new List<KeyValuePair<float, Action<float, float>>>();
+            var buys = new List<KeyValuePair<string, Action<CuiElementContainer>>>();   // BUY buttons, so the countdown can redraw just them
+            srSellBtns[player.userID] = buys;
+            if (AnyOrderWait(player) > 0 && !sellTickTimers.ContainsKey(player.userID)) NextTick(() => { if (player != null && !sellTickTimers.ContainsKey(player.userID)) StartSellCountdown(player); });
             Action<float, float, ItemDefinition, string, string, string, string, string, bool> card = (x, y, def, title, sub, price, btn, cmd, ok) =>
             {
                 AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
@@ -2641,9 +2674,27 @@ namespace Oxide.Plugins
                 TT(c, sub, 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
                 APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
                 TT(c, price, 14, true, TextAnchor.MiddleLeft, ok ? TGreen : TMuted, 'L', x + 12, y + 74, 96, 28);
-                AImg(c, page, ok ? "buy.png" : "buy_off.png", 'L', x + 110, y + 74, 72, 28);
-                TT(c, btn, 13, true, TextAnchor.MiddleCenter, ok ? "#12200A" : TMuted, 'L', x + 110, y + 74, 72, 28);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = cmd, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
+                if (btn != "BUY")
+                {
+                    AImg(c, page, ok ? "buy.png" : "buy_off.png", 'L', x + 110, y + 74, 72, 28);
+                    TT(c, btn, 13, true, TextAnchor.MiddleCenter, ok ? "#12200A" : TMuted, 'L', x + 110, y + 74, 72, 28);
+                    c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = cmd, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
+                    return;
+                }
+                // BUY: greyed with the seconds left after you buy that listing (its own 10 s timer)
+                var grid = page; var name = SrSellBtnUi + ".g" + buys.Count; var okey = "gun:" + cmd.Split(' ').Last();
+                Action<CuiElementContainer> draw = cc =>
+                {
+                    var wait = OrderWait(player, okey); var now = ok && wait <= 0;
+                    cc.Add(new CuiElement { Parent = grid, Name = name, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
+                    var was2 = page; page = name;
+                    AImg(cc, page, now ? "buy.png" : "buy_off.png", 'L', 0, 0, 72, 28);
+                    TT(cc, wait > 0 ? $"WAIT {wait}s" : "BUY", wait > 0 ? 11 : 13, true, TextAnchor.MiddleCenter, now ? "#12200A" : TMuted, 'L', 0, 0, 72, 28);
+                    cc.Add(new CuiElement { Parent = name, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = cmd, Color = "0 0 0 0" }, RectA('L', 0, 0, 72, 28) } });
+                    page = was2;
+                };
+                buys.Add(new KeyValuePair<string, Action<CuiElementContainer>>(name, draw));
+                draw(c);
             };
             if (cat != "wanted")
                 for (var i = 0; i < offers.Count; i++)
@@ -3034,7 +3085,9 @@ namespace Oxide.Plugins
             var o = offers[i];
             var def = ItemManager.FindItemDefinition(o.Item);
             string note;
-            if (def == null) note = $"<color=#FF8A8A>{o.Name} isn't available.</color>";
+            var lw = OrderWait(player, "gun:" + i);   // each listing has its own wait after you buy from it
+            if (lw > 0) note = $"<color=#FF8A8A>That seller's busy.</color> Buy again in {lw}s.";
+            else if (def == null) note = $"<color=#FF8A8A>{o.Name} isn't available.</color>";
             else if (CoinsOf(player) < ToSCBuy(o.Price)) note = $"<color=#FF8A8A>Not enough SC.</color> {o.Name} costs {ToSCBuy(o.Price)} SC.";
             else if (!TakeCoins(player, ToSCBuy(o.Price))) note = "<color=#FF8A8A>Payment failed.</color> Nothing was charged.";
             else
@@ -3042,9 +3095,11 @@ namespace Oxide.Plugins
                 var item = ItemManager.Create(def, Mathf.Max(1, o.Amount));
                 if (!player.inventory.GiveItem(item)) item.Drop(player.GetDropPosition(), player.GetDropVelocity());   // full: it drops at your feet
                 note = $"<color=#9BE33A>Bought {o.Name}</color> for {ToSCBuy(o.Price)} SC.";
+                SetOrderWait(player, "gun:" + i);
             }
             gunNote[player.userID] = note;
             DrawPcWindow(player, "dealer");
+            StartSellCountdown(player);
             timer.Once(6f, () => { string cur; if (gunNote.TryGetValue(player.userID, out cur) && cur == note) { gunNote.Remove(player.userID); if (player != null && AppOpen(player, "dealer") && TokeOf(player).Page == "guns") DrawPcWindow(player, "dealer"); } });
         }
 
@@ -3097,6 +3152,20 @@ namespace Oxide.Plugins
                 }
                 case "search": if (v.Query.Length == 0) return; TokeGo(v, "search"); break;
                 case "menu": v.Menu = !v.Menu; break;
+                case "addr":   // typed in the address bar
+                {
+                    var typed = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args.Skip(1)), 60).Trim();
+                    var low = typed.ToLowerInvariant().Replace("http://", "").Replace("https://", "").TrimEnd('/');
+                    if (low.Length == 0) return;
+                    var site = TokeSites().FirstOrDefault(x => low == x[2] || low == x[2].Replace(".onion", ""));
+                    if (site != null) { TokeGo(v, site[0]); break; }
+                    if (low == "about:toke" || low == "home") { TokeGo(v, "home"); break; }
+                    var qi = low.IndexOf("?q=", StringComparison.Ordinal);
+                    v.Query = Clean(qi >= 0 ? low.Substring(qi + 3) : typed, 40);
+                    if (v.Query.Length == 0) return;
+                    TokeGo(v, "search");
+                    break;
+                }
                 case "newid":   // like Tor's New Identity: back to a fresh home page, nothing remembered
                     v.Page = "home"; v.Query = ""; v.Back.Clear(); v.Fwd.Clear(); v.Menu = false; break;
                 case "scams":
@@ -4630,7 +4699,8 @@ namespace Oxide.Plugins
             if (player != null && player.IsConnected && LaptopOpen(player))
             {
                 List<KeyValuePair<string, Action<CuiElementContainer>>> sells;
-                if (!AppShown(player) || !srSellBtns.TryGetValue(player.userID, out sells)) return;
+                var tp = AppOpen(player, "dealer") ? TokeOf(player).Page : null;   // Silk Road's or Armory's buttons
+                if ((tp != "dealer" && tp != "guns") || !srSellBtns.TryGetValue(player.userID, out sells)) return;
                 var cc = new CuiElementContainer();
                 foreach (var b in sells) { CuiHelper.DestroyUi(player, b.Key); b.Value(cc); }
                 CuiHelper.AddUi(player, cc);
