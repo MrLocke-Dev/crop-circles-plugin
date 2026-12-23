@@ -4020,24 +4020,17 @@ namespace Oxide.Plugins
                 TT(c, sub, 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
                 APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
                 TT(c, price, 14, true, TextAnchor.MiddleLeft, ok ? TGreen : TMuted, 'L', x + 12, y + 74, 96, 28);
-                if (btn != "SELL")
-                {
-                    AImg(c, page, ok ? "buy.png" : "buy_off.png", 'L', x + 110, y + 74, 72, 28);
-                    TT(c, btn, 13, true, TextAnchor.MiddleCenter, ok ? "#12200A" : TText, 'L', x + 110, y + 74, 72, 28);
-                    c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = cmd, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
-                    return;
-                }
-                // SELL: greyed with the seconds left while the dealer's busy after a sale
+                // the button: greyed with the seconds left after you use that listing (its own timer)
                 var grid = page; var name = SrSellBtnUi + "." + sells.Count;
-                var parts = cmd.Split(' ');   // cropcircles.sr fill <strain> <grams>, or fill all
-                var okey = parts.Length >= 4 ? parts[2] + ":" + parts[3] : "all";
+                var parts = cmd.Split(' ');   // cropcircles.sr fill <strain> <grams>, fill all, or clone <strain>
+                var okey = parts[1] == "clone" ? "clone:" + parts[2] : parts.Length >= 4 ? parts[2] + ":" + parts[3] : "all";
                 Action<CuiElementContainer> draw = cc =>
                 {
                     var wait = OrderWait(player, okey); var now = ok && wait <= 0;
                     cc.Add(new CuiElement { Parent = grid, Name = name, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
                     var was2 = page; page = name;
                     AImg(cc, page, now ? "buy.png" : "buy_off.png", 'L', 0, 0, 72, 28);
-                    TT(cc, wait > 0 ? $"WAIT {wait}s" : "SELL", wait > 0 ? 11 : 13, true, TextAnchor.MiddleCenter, now ? "#12200A" : TMuted, 'L', 0, 0, 72, 28);
+                    TT(cc, wait > 0 ? $"WAIT {wait}s" : btn, wait > 0 ? 11 : 13, true, TextAnchor.MiddleCenter, now ? "#12200A" : TMuted, 'L', 0, 0, 72, 28);
                     cc.Add(new CuiElement { Parent = name, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = cmd, Color = "0 0 0 0" }, RectA('L', 0, 0, 72, 28) } });
                     page = was2;
                 };
@@ -4138,6 +4131,9 @@ namespace Oxide.Plugins
             float last;
             if (buyCooldown.TryGetValue(player.userID, out last) && Time.realtimeSinceStartup - last < config.BuyCooldown) return;
             buyCooldown[player.userID] = Time.realtimeSinceStartup;
+            // each listing has its own wait after you buy from it, like the buy orders
+            var lw = OrderWait(player, "clone:" + strain.Key);
+            if (lw > 0) { SellNote(player, $"<color=#FF8A8A>That seller's busy</color> · buy again in {lw}s"); return; }
             var price = PackPrice(strain);
             var def = ItemManager.FindItemDefinition("clone.hemp");
             var stacks = def != null && def.stackable > 0 ? (config.PackSize + def.stackable - 1) / def.stackable : 1;
@@ -4147,10 +4143,11 @@ namespace Oxide.Plugins
             else if (!GiveClones(player, strain, config.PackSize)) { Refund(player, price); SellNote(player, "<color=#FF8A8A>Couldn't give the clones</color> · refunded"); }
             else
             {
+                SetOrderWait(player, "clone:" + strain.Key);
                 SellNote(player, $"Bought <color=#9BE33A>{config.PackSize}x {strain.Name} Clone</color> from {SrVendor(strain)} for {price} {CurrencyName()}");
                 LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) bought {config.PackSize}x {strain.Name} for {price} {CurrencyName()}", this);
             }
-            NextTick(() => DrawPcWindow(player, "dealer"));
+            NextTick(() => { DrawPcWindow(player, "dealer"); StartSellCountdown(player); });
         }
 
         // The market sites' shared parts: the "Shop by category" box on the left, and the scrolling grid of
