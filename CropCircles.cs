@@ -2439,10 +2439,7 @@ namespace Oxide.Plugins
         {
             MarketHead(c, "site_silkroad.png", "Silk Road", "anonymous marketplace");
             ATxt(c, page, "Buy clone packs and sell your buds to buyers", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
-            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
-            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
-            c.Add(new CuiElement { Parent = page, Name = BalanceUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcBalanceRect() } });
-            Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
+            ScBalanceBox(c, player);
             DrawLaptopStock(c, player);
             string note; sellNotes.TryGetValue(player.userID, out note);
             PcToast(c, page, note);
@@ -2506,7 +2503,7 @@ namespace Oxide.Plugins
             var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion", "Silk Road: clones and buyers", "Buy clone packs and sell your buds to buyers." } };
             if (config.GunsEnabled)
             {
-                var guns = new[] { "guns", "site_armory.png", "armory.onion", "Armory: guns and ammo", "Pay in scrap. It goes straight to your inventory." };
+                var guns = new[] { "guns", "site_armory.png", "armory.onion", "Armory: guns and ammo", "Pay in ScrapCoin. It goes straight to your inventory." };
                 if (GunWords.Any(w => q.Contains(w))) sites.Insert(0, guns); else sites.Add(guns);
             }
             if (config.RobbinEnabled)
@@ -2561,10 +2558,8 @@ namespace Oxide.Plugins
         private void DrawGunSite(CuiElementContainer c, BasePlayer player)
         {
             MarketHead(c, "site_armory.png", "Armory", "weapons marketplace");
-            ATxt(c, page, "Pay in scrap. It goes straight to your inventory.", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
-            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
-            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
-            ATxt(c, page, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, 92, 32);
+            ATxt(c, page, "Pay in ScrapCoin. It goes straight to your inventory.", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
+            ScBalanceBox(c, player);
             var offers = GunList();
             string cat; if (!gunCat.TryGetValue(player.userID, out cat)) cat = "";
             var kinds = offers.Select(o => o.Kind ?? "").Where(k => k.Length > 0).Distinct().ToList();
@@ -2588,7 +2583,7 @@ namespace Oxide.Plugins
             // the listings, like Silk Road: what you can do first, buying above selling (guns you can afford, dearest
             // first, then the orders you can fill, best paid first); at the bottom, greyed out, what you can't afford
             // and the orders you can't fill
-            var bal = GetBalance(player); var cur = CurrencyName();
+            var bal = CoinsOf(player); var cur = "SC";   // Toke sites only take ScrapCoin
             var cards = new List<KeyValuePair<float, Action<float, float>>>();
             Action<float, float, ItemDefinition, string, string, string, string, string, bool> card = (x, y, def, title, sub, price, btn, cmd, ok) =>
             {
@@ -2606,17 +2601,18 @@ namespace Oxide.Plugins
                 for (var i = 0; i < offers.Count; i++)
                 {
                     var o = offers[i]; if (cat != "" && o.Kind != cat) continue;
-                    var ok = bal >= o.Price; var idx = i; var def = ItemManager.FindItemDefinition(o.Item);
-                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 1e5f - o.Price : 3e6f + o.Price, (x, y) =>
-                        card(x, y, def, o.Name ?? o.Item, $"sold by {ArVendor(o)}", $"{o.Price} {cur}", "BUY", "cropcircles.guns buy " + idx, ok)));
+                    var sc = ToSCBuy(o.Price); var ok = bal >= sc; var idx = i; var def = ItemManager.FindItemDefinition(o.Item);
+                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 1e5f - sc : 3e6f + sc, (x, y) =>
+                        card(x, y, def, o.Name ?? o.Item, $"sold by {ArVendor(o)}", $"{sc} {cur}", "BUY", "cropcircles.guns buy " + idx, ok)));
                 }
             if (cat == "" || cat == "wanted")
                 foreach (var o in arOrders)
                 {
                     var def = ItemManager.FindItemDefinition(o.Item); var oo = o;
                     var ok = def != null && player.inventory.GetAmount(def.itemid) >= o.Amount;
-                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 2e6f + 1e5f - o.Price : 4e6f + o.Price, (x, y) =>
-                        card(x, y, def, $"WANTED: {oo.Name}", $"by {oo.Buyer}", $"{oo.Price} {cur}", "SELL", "cropcircles.guns fill " + oo.Id, ok)));
+                    var sc = ToSCBuy(o.Price);
+                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 2e6f + 1e5f - sc : 4e6f + sc, (x, y) =>
+                        card(x, y, def, $"WANTED: {oo.Name}", $"by {oo.Buyer}", $"{sc} {cur}", "SELL", "cropcircles.guns fill " + oo.Id, ok)));
                 }
             var sorted = cards.OrderBy(k => k.Key).ToList();
             page = MarketGrid(c, Mathf.Max(1, sorted.Count));
@@ -2638,9 +2634,7 @@ namespace Oxide.Plugins
         {
             var cur = CurrencyName();
             MarketHead(c, "site_robbin.png", "Robbinhood", "commission-free crypto");
-            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
-            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
-            ATxt(c, page, $"{GetBalance(player)} {cur}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, 92, 32);
+            ScBalanceBox(c, player);
             // the pitch
             var x2 = config.RobbinRate.ToString("0.#", CultureInfo.InvariantCulture);
             TT(c, $"Get {x2}x for your ScrapCoin.", 28, true, TextAnchor.MiddleLeft, TText, 'L', 0, 64, 470, 40);
@@ -2759,9 +2753,9 @@ namespace Oxide.Plugins
             {
                 player.inventory.Take(null, def.itemid, o.Amount);
                 arOrders.Remove(o);
-                Refund(player, o.Price);
-                note = $"<color=#9BE33A>Sold {o.Name}</color> to {o.Buyer} for {o.Price} {CurrencyName()}.";
-                LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) filled {o.Buyer}'s Armory order: {o.Amount}x {o.Item} for {o.Price} {CurrencyName()}", this);
+                GiveCoins(player, ToSCBuy(o.Price));
+                note = $"<color=#9BE33A>Sold {o.Name}</color> to {o.Buyer} for {ToSCBuy(o.Price)} SC.";
+                LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) filled {o.Buyer}'s Armory order: {o.Amount}x {o.Item} for {ToSCBuy(o.Price)} SC", this);
             }
             gunNote[player.userID] = note;
             DrawPcWindow(player, "dealer");
@@ -2802,13 +2796,13 @@ namespace Oxide.Plugins
             var def = ItemManager.FindItemDefinition(o.Item);
             string note;
             if (def == null) note = $"<color=#FF8A8A>{o.Name} isn't available.</color>";
-            else if (GetBalance(player) < o.Price) note = $"<color=#FF8A8A>Not enough {CurrencyName()}.</color> {o.Name} costs {o.Price}.";
-            else if (!TakeBalance(player, o.Price)) note = "<color=#FF8A8A>Payment failed.</color> Nothing was charged.";
+            else if (CoinsOf(player) < ToSCBuy(o.Price)) note = $"<color=#FF8A8A>Not enough SC.</color> {o.Name} costs {ToSCBuy(o.Price)} SC.";
+            else if (!TakeCoins(player, ToSCBuy(o.Price))) note = "<color=#FF8A8A>Payment failed.</color> Nothing was charged.";
             else
             {
                 var item = ItemManager.Create(def, Mathf.Max(1, o.Amount));
                 if (!player.inventory.GiveItem(item)) item.Drop(player.GetDropPosition(), player.GetDropVelocity());   // full: it drops at your feet
-                note = $"<color=#9BE33A>Bought {o.Name}</color> for {o.Price} {CurrencyName()}.";
+                note = $"<color=#9BE33A>Bought {o.Name}</color> for {ToSCBuy(o.Price)} SC.";
             }
             gunNote[player.userID] = note;
             DrawPcWindow(player, "dealer");
@@ -2928,6 +2922,35 @@ namespace Oxide.Plugins
         private int CoinBuyPrice => Mathf.CeilToInt((float)(coin.Price * (1 + config.CoinFee)));
         private int CoinSellPrice => Mathf.Max(0, Mathf.FloorToInt((float)(coin.Price * (1 - config.CoinFee))));
         private long CoinsOf(BasePlayer player) { long n; return coin.Holdings.TryGetValue(player.userID, out n) ? n : 0; }
+
+        // The Toke Browser sites only take ScrapCoin. Their prices are set in scrap and shown in SC at the coin's live
+        // price, so a listing keeps its worth as SC moves (fewer SC while it's spiking). A sale under 1 SC isn't listed.
+        private int ToSC(int scrap) => coin == null || coin.Price <= 0 ? 0 : Mathf.RoundToInt((float)(scrap / coin.Price));
+        private int ToSCBuy(int scrap) => Mathf.Max(1, ToSC(scrap));   // anything for sale costs at least 1 SC
+        private bool TakeCoins(BasePlayer player, long n)
+        {
+            var mine = CoinsOf(player);
+            if (n <= 0 || mine < n) return false;
+            coin.Holdings[player.userID] = mine - n;
+            SaveCoin();
+            RedrawWallet(player);
+            return true;
+        }
+        private void RedrawWallet(BasePlayer player) { if (AppOpen(player, "wallet")) NextTick(() => { if (player != null && player.IsConnected && AppOpen(player, "wallet")) DrawPcWindow(player, "wallet"); }); }
+        private void GiveCoins(BasePlayer player, long n)
+        {
+            if (n <= 0) return;
+            coin.Holdings[player.userID] = CoinsOf(player) + n;
+            SaveCoin();
+            RedrawWallet(player);
+        }
+        // the SC balance box at the top right of a Toke site
+        private void ScBalanceBox(CuiElementContainer c, BasePlayer player)
+        {
+            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
+            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
+            ATxt(c, page, $"{CoinsOf(player)} SC", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, 92, 32);
+        }
 
         // ScrapCoin: laid out like a crypto page (Robinhood). Left: the name, the price and its change, a line chart
         // with LIVE / 1D / 1W, and what ScrapCoin is. Right: a Buy / Sell card with the amount, the estimate and the button.
@@ -3990,7 +4013,11 @@ namespace Oxide.Plugins
             var list = new List<SrOrder>();
             foreach (var x in all)
                 for (var d = 0; d < deals.Count; d++)
-                    list.Add(new SrOrder { Buyer = SrBuyers[(x.i * deals.Count + d) % SrBuyers.Length], Strain = x.st, Deal = deals[d], Price = DealPrice(deals[d], x.st) });
+                {
+                    var sc = ToSC(DealPrice(deals[d], x.st));   // what it pays, in SC
+                    if (sc < 1) continue;                       // worth under 1 SC (a Bag): not listed
+                    list.Add(new SrOrder { Buyer = SrBuyers[(x.i * deals.Count + d) % SrBuyers.Length], Strain = x.st, Deal = deals[d], Price = sc });
+                }
             return list;
         }
         private string SrVendor(Strain st) => SrVendors[Mathf.Max(0, config.Strains.IndexOf(st)) % SrVendors.Length];   // each strain has its own vendor
@@ -4001,7 +4028,7 @@ namespace Oxide.Plugins
         // the orders you can't fill yet.
         private void DrawSrCards(CuiElementContainer c, BasePlayer player, string tab)
         {
-            var cur = CurrencyName(); var bal = GetBalance(player);
+            var cur = "SC"; var bal = CoinsOf(player);   // Toke sites only take ScrapCoin
             var held = BudItems(player).GroupBy(it => BudStrain(it).Key).ToDictionary(g => g.Key, g => g.Sum(it => it.amount));
             var cards = new List<KeyValuePair<float, Action<float, float>>>();   // (sort rank, draw at x, y)
             var sells = new List<KeyValuePair<string, Action<CuiElementContainer>>>();
@@ -4038,9 +4065,10 @@ namespace Oxide.Plugins
             if (tab != "clones")
             {
                 int g, total; CountBuds(player, out g, out total);
-                var gAll = g;
+                var allSc = ToSC(total);
+                var gAll = allSc >= 1 ? g : 0;   // worth under 1 SC: nothing to sell yet
                 cards.Add(new KeyValuePair<float, Action<float, float>>(g > 0 ? 2e6f : 4e6f - 1f, (x, y) => card(x, y, "buds_og_kush.png", "WANTED: everything you've got",
-                    $"all strains, {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off", $"{total} {cur}", "SELL", "cropcircles.sr fill all", gAll > 0)));
+                    $"all strains, {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off", $"{allSc} {cur}", "SELL", "cropcircles.sr fill all", gAll > 0)));
                 foreach (var o in SrOrdersFor(player))
                 {
                     var st = o.Strain; int have; held.TryGetValue(st.Key, out have);
@@ -4055,7 +4083,7 @@ namespace Oxide.Plugins
             {
                 foreach (var st in config.Strains.Where(st => st != null))
                 {
-                    var price = PackPrice(st); var ok = bal >= price; var s2 = st;
+                    var price = ToSCBuy(PackPrice(st)); var ok = bal >= price; var s2 = st;
                     cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 1e5f - price : 3e6f + price, (x, y) => card(x, y, s2.Image, $"{config.PackSize}x {s2.Name} Clone",
                         $"sold by {SrVendor(s2)}", $"{price} {cur}", "BUY", "cropcircles.sr clone " + s2.Key, ok)));
                 }
@@ -4084,13 +4112,15 @@ namespace Oxide.Plugins
                 var all = BudItems(player);
                 if (all.Count == 0) { SellNote(player, "<color=#FF8A8A>No buds to sell</color> · harvest first"); return; }
                 int g0, total0; CountBuds(player, out g0, out total0);
+                total0 = ToSC(total0);   // paid in SC
+                if (total0 < 1) { SellNote(player, "<color=#FF8A8A>Not worth 1 SC yet</color> · grow some more"); return; }
                 var sold0 = all.Sum(it => it.amount);
                 foreach (var it in all) { it.RemoveFromContainer(); it.Remove(); }
                 SetOrderWait(player, "all");
-                if (total0 > 0) Refund(player, total0);
-                SellNote(player, $"Sold <color=#9BE33A>{sold0} g</color> for {total0} {CurrencyName()}");
-                LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) sold {sold0} g of buds for {total0} {CurrencyName()}", this);
-                NextTick(() => { RedrawBalance(player); DrawPcWindow(player, "dealer"); StartSellCountdown(player); });
+                GiveCoins(player, total0);
+                SellNote(player, $"Sold <color=#9BE33A>{sold0} g</color> for {total0} SC");
+                LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) sold {sold0} g of buds on Silk Road for {total0} SC", this);
+                NextTick(() => { DrawPcWindow(player, "dealer"); StartSellCountdown(player); });
                 return;
             }
             // fill <strain key> <grams>: sell that deal of that strain
@@ -4101,6 +4131,8 @@ namespace Oxide.Plugins
             var okey = st.Key + ":" + want;
             var wait = OrderWait(player, okey);
             if (wait > 0) { SellNote(player, $"<color=#FF8A8A>That buyer's busy</color> · sell again in {wait}s"); return; }
+            var price = ToSC(DealPrice(deal, st));   // paid in SC
+            if (price < 1) { SellNote(player, "<color=#FF8A8A>That buyer's gone</color> · the order's worth under 1 SC now"); return; }
             var items = BudItems(player).Where(it => BudStrain(it).Key == st.Key).ToList();
             if (items.Sum(it => it.amount) < want) { SellNote(player, $"<color=#FF8A8A>Need {want} g of {st.Name}</color>"); return; }
             var left = want;
@@ -4112,11 +4144,10 @@ namespace Oxide.Plugins
                 if (take >= it.amount) { it.RemoveFromContainer(); it.Remove(); }
                 else { it.amount -= take; it.MarkDirty(); }
             }
-            var price = DealPrice(deal, st);
             SetOrderWait(player, okey);
-            Refund(player, price);
-            SellNote(player, $"Sold <color=#9BE33A>{want} g of {st.Name}</color> for {price} {CurrencyName()}");
-            LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) sold {want} g of {st.Name} for {price} {CurrencyName()}", this);
+            GiveCoins(player, price);
+            SellNote(player, $"Sold <color=#9BE33A>{want} g of {st.Name}</color> for {price} SC");
+            LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) sold {want} g of {st.Name} on Silk Road for {price} SC", this);
             NextTick(() => { DrawPcWindow(player, "dealer"); StartSellCountdown(player); });
         }
 
@@ -4130,18 +4161,18 @@ namespace Oxide.Plugins
             // each listing has its own wait after you buy from it, like the buy orders
             var lw = OrderWait(player, "clone:" + strain.Key);
             if (lw > 0) { SellNote(player, $"<color=#FF8A8A>That seller's busy</color> · buy again in {lw}s"); return; }
-            var price = PackPrice(strain);
+            var price = ToSCBuy(PackPrice(strain));   // in SC
             var def = ItemManager.FindItemDefinition("clone.hemp");
             var stacks = def != null && def.stackable > 0 ? (config.PackSize + def.stackable - 1) / def.stackable : 1;
-            if (GetBalance(player) < price) SellNote(player, $"<color=#FF8A8A>Not enough {CurrencyName()}</color> for {strain.Name} ({price})");
+            if (CoinsOf(player) < price) SellNote(player, $"<color=#FF8A8A>Not enough SC</color> for {strain.Name} ({price} SC)");
             else if (FreeSlots(player) < stacks) SellNote(player, $"<color=#FF8A8A>No room</color> · needs {stacks} free slots · nothing charged");
-            else if (!TakeBalance(player, price)) SellNote(player, "<color=#FF8A8A>Payment failed</color> · nothing charged");
-            else if (!GiveClones(player, strain, config.PackSize)) { Refund(player, price); SellNote(player, "<color=#FF8A8A>Couldn't give the clones</color> · refunded"); }
+            else if (!TakeCoins(player, price)) SellNote(player, "<color=#FF8A8A>Payment failed</color> · nothing charged");
+            else if (!GiveClones(player, strain, config.PackSize)) { GiveCoins(player, price); SellNote(player, "<color=#FF8A8A>Couldn't give the clones</color> · refunded"); }
             else
             {
                 SetOrderWait(player, "clone:" + strain.Key);
-                SellNote(player, $"Bought <color=#9BE33A>{config.PackSize}x {strain.Name} Clone</color> from {SrVendor(strain)} for {price} {CurrencyName()}");
-                LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) bought {config.PackSize}x {strain.Name} for {price} {CurrencyName()}", this);
+                SellNote(player, $"Bought <color=#9BE33A>{config.PackSize}x {strain.Name} Clone</color> from {SrVendor(strain)} for {price} SC");
+                LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) bought {config.PackSize}x {strain.Name} on Silk Road for {price} SC", this);
             }
             NextTick(() => { DrawPcWindow(player, "dealer"); StartSellCountdown(player); });
         }
@@ -4438,7 +4469,7 @@ namespace Oxide.Plugins
 
         private void RedrawBalance(BasePlayer player)
         {
-            if (!SellScreen(player)) return;
+            if (!SellScreen(player) || LaptopOpen(player)) return;   // the Toke sites show your SC instead
             CuiHelper.DestroyUi(player, BalanceUi);
             var c = new CuiElementContainer();
             if (LaptopOpen(player)) c.Add(new CuiElement { Parent = SellParent(player), Name = BalanceUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcBalanceRect() } });
