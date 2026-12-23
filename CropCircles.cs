@@ -2667,7 +2667,7 @@ namespace Oxide.Plugins
         {
             var cur = CurrencyName();
             MarketHead(c, "site_robbin.png", "Robbinhood", "commission-free crypto");
-            ScBalanceBox(c, player);
+            ScBalanceBox(c, player, true);
             // the pitch
             var x2 = config.RobbinRate.ToString("0.#", CultureInfo.InvariantCulture);
             TT(c, $"Get {x2}x for your ScrapCoin.", 28, true, TextAnchor.MiddleLeft, TText, 'L', 0, 64, 470, 40);
@@ -2750,7 +2750,7 @@ namespace Oxide.Plugins
         private void DrawHitmanSite(CuiElementContainer c, BasePlayer player)
         {
             MarketHead(c, "site_hitman.png", "Time To Kill", "discreet professionals");
-            ScBalanceBox(c, player);
+            ScBalanceBox(c, player, true);
             // open contracts: one line per target, everything on them added up
             TT(c, "Open contracts", 15, true, TextAnchor.MiddleLeft, TText, 'L', 0, 58, 470, 24);
             TT(c, "Kill the target and the reward is yours, paid in SC.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 0, 82, 470, 18);
@@ -3170,12 +3170,13 @@ namespace Oxide.Plugins
             SaveCoin();
             RedrawWallet(player);
         }
-        // the SC balance box at the top right of a Toke site
-        private void ScBalanceBox(CuiElementContainer c, BasePlayer player)
+        // the SC balance box at the top right of a Toke site (wide: as wide as the 300-wide card under it)
+        private void ScBalanceBox(CuiElementContainer c, BasePlayer player, bool wide = false)
         {
-            AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
-            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
-            ATxt(c, page, $"{CoinsOf(player)} SC", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, 92, 32);
+            var w = wide ? 300f : 200f;
+            AImg(c, page, wide ? "balance_wide.png" : "balance.png", 'R', 0, 6, w, 32);
+            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', w - 94, 6, 80, 32);
+            ATxt(c, page, $"{CoinsOf(player)} SC", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'R', 12, 6, w - 108, 32);
         }
 
         // ScrapCoin: laid out like a crypto page (Robinhood). Left: the name, the price and its change, a line chart
