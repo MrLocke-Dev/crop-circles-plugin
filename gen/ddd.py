@@ -1,5 +1,5 @@
 # DuckDuckDank (Toke's search engine): its logo (our own duck: a yellow duck's head with a leaf sprouting on top, on a
-# green badge) and the knowledge panel box (300x296, same rounded box as the theme's cards, at 2x).
+# green badge) and the red-edged box for results marked as potential scams.
 import cairocffi as cairo, math, os
 D = os.path.join(os.path.dirname(__file__), '..', 'images')
 def rgb(h): return [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -23,7 +23,7 @@ for a in (-50, -25, 0, 25, 50):
 s.write_to_png(os.path.join(D, 'ddd_logo.png'))
 def rr(c, x, y, w, h, r):
     c.new_sub_path(); c.arc(x + w - r, y + r, r, -1.5708, 0); c.arc(x + w - r, y + h - r, r, 0, 1.5708); c.arc(x + r, y + h - r, r, 1.5708, 3.1416); c.arc(x + r, y + r, r, 3.1416, 4.7124); c.close_path()
-for name, (W, H, R, fill, edge, ew) in {'ddd_panel.png': (600, 592, 28, '#201B29', '#35303D', 2), 'scam_result.png': (912, 156, 20, '#201B29', '#D7262B', 4)}.items():
+for name, (W, H, R, fill, edge, ew) in {'scam_result.png': (912, 156, 20, '#201B29', '#D7262B', 4)}.items():
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
     rr(c, 0, 0, W, H, R); c.set_source_rgb(*rgb(edge)); c.fill()
     rr(c, ew, ew, W - 2 * ew, H - 2 * ew, R - ew); c.set_source_rgb(*rgb(fill)); c.fill()
