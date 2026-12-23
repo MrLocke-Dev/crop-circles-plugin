@@ -793,6 +793,9 @@ namespace Oxide.Plugins
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
+            foreach (var k in new[] { "home", "vendor", "login", "listing" }) for (var n = 0; n < 3; n++) files.Add($"photo_{k}_{n}.png");   // DuckDuckDank's photos
+            files.Add("photo_logo.png"); files.Add("hit_row.png");
+            for (var n = 0; n < 6; n++) files.Add($"vid_{n}.png");   // and video thumbnails
             if (!string.IsNullOrEmpty(config.HomeGrownImage)) files.Add(config.HomeGrownImage);
             return files;
         }
@@ -2734,6 +2737,7 @@ namespace Oxide.Plugins
         };
         // Made-up results about the seized sites (photos, videos and news), from these templates.
         private static readonly string[] FakePhoto = { "{0} homepage", "{0} vendor page", "{0} logo", "{0} login screen", "{0} listing" };
+        private static readonly string[] PhotoKinds = { "home", "vendor", "logo", "login", "listing" };   // photo_<kind>_<0-2>.png
         private static readonly string[] FakeVideo = { "Is {0} legit? (honest review)", "{0} walkthrough for beginners", "{0} got seized?!", "Exit scam story: {0}", "{0} vs Silk Road: which is better?", "I tried {0} for a whole wipe" };
         private static readonly string[] FakeNews = { "FIB seizes {0}", "{0} admins arrested in dawn raid", "{0} goes offline, users panic", "Is {0} coming back?", "{0} vendors move to Silk Road", "Inside the fall of {0}" };
         private static readonly string[] NewsSites = { "Toke Times", "The Daily Puff", "Wipe Watch", "The Onion Herald" };
@@ -2789,8 +2793,15 @@ namespace Oxide.Plugins
                     var x = 68f + (k % 4) * 170f; var y = 8f + (k / 4) * 124f; var i = mix[k].Value;
                     if (!mix[k].Key)
                     {
-                        APanel(c, page, TChip, 'L', x, y, 160, 90);
-                        AImg(c, page, $"seized_{i}.png", 'L', x + 56, y + 21, 48, 48);
+                        // a screenshot for the caption (homepage, vendor page, login, listing; "logo" is the big icon),
+                        // with the site's icon in its corner
+                        var kind = (i + k) % FakePhoto.Length;
+                        if (kind == 2) { AImg(c, page, "photo_logo.png", 'L', x, y, 160, 90); AImg(c, page, $"seized_{i}.png", 'L', x + 56, y + 21, 48, 48); }
+                        else
+                        {
+                            AImg(c, page, $"photo_{PhotoKinds[kind]}_{i % 3}.png", 'L', x, y, 160, 90);
+                            AImg(c, page, $"seized_{i}.png", 'L', x + 6, y + 6, 16, 16);
+                        }
                         TT(c, string.Format(FakePhoto[(i + k) % FakePhoto.Length], SeizedSites[i][0]), 11, false, TextAnchor.UpperLeft, TText, 'L', x, y + 94, 160, 28);
                         TokeBtn(c, "go seized:" + i, 'L', x, y, 160, 120);
                     }
@@ -2830,8 +2841,10 @@ namespace Oxide.Plugins
                     else
                     {
                         var len = $"{3 + (i * 7 + k) % 17}:{(i * 13 + k * 7) % 60:00}";
-                        APanel(c, page, TChip, 'L', 68, y, 128, 72);
-                        AImg(c, page, $"seized_{i}.png", 'L', 112, y + 16, 40, 40);
+                        var vk = (i + k) % FakeVideo.Length;   // the thumbnail for that kind of video, the site's icon on it
+                        AImg(c, page, $"vid_{vk}.png", 'L', 68, y, 128, 72);
+                        if (vk == 4) AImg(c, page, $"seized_{i}.png", 'L', 80, y + 18, 34, 34);   // "vs Silk Road": the site on the left
+                        else AImg(c, page, $"seized_{i}.png", 'L', 172, y + 6, 18, 18);
                         TT(c, len, 10, true, TextAnchor.MiddleRight, TText, 'L', 68, y + 54, 122, 16);
                         TT(c, string.Format(FakeVideo[(i + k) % FakeVideo.Length], SeizedSites[i][0]), 15, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', 208, y + 2, 560, 22);
                         TT(c, $"{SeizedSites[i][0]} · {(i * 37 + k * 11) % 900 + 12}K views · {(i + k) % 6 + 1} days ago", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 208, y + 26, 560, 16);
@@ -2923,9 +2936,7 @@ namespace Oxide.Plugins
                 TokeBtn(c, "tab " + id, 'L', tx, 54, w, 26);
                 tx += w + 8f;
             }
-            TPill(c, TGreen, 'R', 196, 60, 12, 12);
-            TT(c, "Private", 12, true, TextAnchor.MiddleLeft, TGreen, 'R', 132, 54, 60, 24);
-            TT(c, "Safe search: off", 12, true, TextAnchor.MiddleRight, TMuted, 'R', 12, 54, 116, 24);
+            TT(c, markScams ? "Safe search: on" : "Safe search: off", 12, true, TextAnchor.MiddleRight, markScams ? TGreen : TMuted, 'R', 12, 54, 116, 24);   // on while Mark potential scams is
             APanel(c, page, TLine, 'S', 0, 81, 0, 1);
             if (v.Tab != "all") { DrawTokeTab(c, v); return; }
             var sites = TokeFind(v.Query);
@@ -2950,7 +2961,7 @@ namespace Oxide.Plugins
                     new CuiScrollViewComponent
                     {
                         Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
-                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(303f, top0 + sites.Count * 96f))}", OffsetMax = "0 0" },
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(303f, top0 + sites.Count * 112f))}", OffsetMax = "0 0" },
                         VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
                     },
                     RectA('L', 0, 88, 784, 307)
@@ -2964,7 +2975,7 @@ namespace Oxide.Plugins
             }
             for (var i = 0; i < sites.Count; i++)
             {
-                var y = top0 + i * 96f; var r = sites[i]; var x = 68f;   // in line with the search bar
+                var y = top0 + i * 112f; var r = sites[i]; var x = 68f;   // in line with the search bar, with room between results
                 if (markScams && IsScamSite(r[0]))
                 {
                     AImg(c, page, "scam_result.png", 'L', x - 8, y - 4, 456, 98);
@@ -2974,7 +2985,6 @@ namespace Oxide.Plugins
                 AImg(c, page, r[1], 'L', x + 6, y + 7, 16, 16);
                 TT(c, r[3].Split(':')[0], 12, true, TextAnchor.MiddleLeft, TText, 'L', x + 36, y, 260, 16);
                 TT(c, ("http://" + r[2]).Length > 46 ? ("http://" + r[2]).Substring(0, 44) + "…" : "http://" + r[2], 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 36, y + 15, 360, 16);
-                TT(c, "···", 14, true, TextAnchor.MiddleCenter, TMuted, 'L', x + 410, y + 2, 24, 24);
                 TT(c, Cap(r[3].Contains(":") ? r[3].Substring(r[3].IndexOf(':') + 2) : r[3]), 17, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', x, y + 32, 430, 22);
                 TT(c, r[4], 12, false, TextAnchor.MiddleLeft, TText, 'L', x, y + 54, 430, 18);
                 TokeBtn(c, "go " + r[0], 'L', x, y, 440, 72);
@@ -3219,7 +3229,7 @@ namespace Oxide.Plugins
             for (var i = 0; i < open.Count && i < 6; i++)
             {
                 var o = open[i]; var y = 108f + i * 40f;
-                APanel(c, page, TChip, 'L', 0, y, 470, 34);
+                AImg(c, page, "hit_row.png", 'L', 0, y, 470, 34);   // rounded
                 TT(c, o.You ? o.Name + " (you)" : o.Name, 13, true, TextAnchor.MiddleLeft, o.You ? "#FF8A8A" : TText, 'L', 14, y, 220, 34);
                 TT(c, o.Mine ? "yours · " + HitLeft(o.Until) : HitLeft(o.Until), 11, false, TextAnchor.MiddleRight, TMuted, 'L', 230, y, 120, 34);
                 TT(c, $"{o.Reward} SC", 14, true, TextAnchor.MiddleRight, TGreen, 'L', 356, y, 100, 34);
