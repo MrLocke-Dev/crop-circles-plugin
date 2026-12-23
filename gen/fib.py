@@ -53,10 +53,10 @@ c.new_path(); c.rectangle(70, 112, 116, 92); c.fill()
 c.set_source_rgb(*rgb('#2A2433')); c.new_path(); c.arc(128, 148, 14, 0, 6.3); c.fill(); c.rectangle(122, 150, 12, 30); c.fill()
 s.write_to_png(os.path.join(D, 'site_seized.png'))
 
-# the seizure page's card: the theme's rounded box (solid #201B29 with a #35303D edge), 704x330 at 2x
+# the seizure page's card: the theme's rounded box (solid #201B29 with a #35303D edge), the size of a site page (784x395) at 2x
 def rr(c, x, y, w, h, r):
     c.new_sub_path(); c.arc(x + w - r, y + r, r, -1.5708, 0); c.arc(x + w - r, y + h - r, r, 0, 1.5708); c.arc(x + r, y + h - r, r, 1.5708, 3.1416); c.arc(x + r, y + r, r, 3.1416, 4.7124); c.close_path()
-W, H = 1408, 660
+W, H = 1568, 790
 s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
 rr(c, 0, 0, W, H, 28); c.set_source_rgb(*rgb('#35303D')); c.fill()
 rr(c, 2, 2, W - 4, H - 4, 26); c.set_source_rgb(*rgb('#201B29')); c.fill()

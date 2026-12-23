@@ -2698,15 +2698,15 @@ namespace Oxide.Plugins
         private void DrawSeized(CuiElementContainer c, int i)
         {
             // in the browser theme: a rounded dark card, the sites' marker font, red for the bad news
-            AImg(c, page, "fib_card.png", 'L', 40, 24, 704, 330);
-            AImg(c, page, "fib_seal.png", 'L', 72, 60, 170, 170);
-            ATxt(c, page, "This hidden service", 28, FontMarker, TextAnchor.MiddleLeft, Hex(TText), 'L', 270, 56, 450, 36);
-            ATxt(c, page, "has been seized", 28, FontMarker, TextAnchor.MiddleLeft, Hex("#FF5A5A"), 'L', 270, 92, 450, 36);
-            ATxt(c, page, $"The Federal Investigation Bureau (FIB) has seized {SeizedSites[i][0]} as part of a coordinated law enforcement action against markets on the Toke network.", 14, FontRegular, TextAnchor.UpperLeft, Hex(TText), 'L', 270, 140, 450, 60);
-            ATxt(c, page, "Operation Sticky Fingers. Every order, wallet and message on this server is now in our hands.", 12, FontRegular, TextAnchor.UpperLeft, Hex(TMuted), 'L', 270, 204, 450, 36);
-            APanel(c, page, TLine, 'L', 41, 262, 702, 1);
-            TT(c, "Crop Circles Server Police  ·  Toke Network Task Force  ·  FIB Cyber Division", 12, true, TextAnchor.MiddleCenter, TGreen, 'L', 40, 276, 704, 24);
-            TT(c, SeizedSites[i][1], 11, false, TextAnchor.MiddleCenter, TMuted, 'L', 40, 306, 704, 18);
+            AImg(c, page, "fib_card.png", 'L', 0, 0, 784, 395);   // the same size as the other sites' pages
+            AImg(c, page, "fib_seal.png", 'L', 44, 64, 200, 200);
+            ATxt(c, page, "This hidden service", 30, FontMarker, TextAnchor.MiddleLeft, Hex(TText), 'L', 280, 60, 480, 38);
+            ATxt(c, page, "has been seized", 30, FontMarker, TextAnchor.MiddleLeft, Hex("#FF5A5A"), 'L', 280, 98, 480, 38);
+            ATxt(c, page, $"The Federal Investigation Bureau (FIB) has seized {SeizedSites[i][0]} as part of a coordinated law enforcement action against markets on the Toke network.", 14, FontRegular, TextAnchor.UpperLeft, Hex(TText), 'L', 280, 150, 470, 60);
+            ATxt(c, page, "Operation Sticky Fingers. Every order, wallet and message on this server is now in our hands.", 12, FontRegular, TextAnchor.UpperLeft, Hex(TMuted), 'L', 280, 216, 470, 36);
+            APanel(c, page, TLine, 'L', 1, 300, 782, 1);
+            TT(c, "Crop Circles Server Police  ·  Toke Network Task Force  ·  FIB Cyber Division", 12, true, TextAnchor.MiddleCenter, TGreen, 'L', 0, 318, 784, 24);
+            TT(c, SeizedSites[i][1], 11, false, TextAnchor.MiddleCenter, TMuted, 'L', 0, 348, 784, 18);
         }
 
         // Images, Videos and News on DuckDuckDank: a mix picked from the search words (the same search always shows the
