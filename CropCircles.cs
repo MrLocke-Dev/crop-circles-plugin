@@ -787,7 +787,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2426,6 +2426,8 @@ namespace Oxide.Plugins
                 // Toke Browser (a Tor Browser parody): toolbar (back, forward, reload, home, address), then the page:
                 // the Toke home page, a search, or the Dealer.net website
                 var tv = TokeOf(player);
+                var tokeRoot = page;
+                var scamHere = MarkScams(player) && IsScamSite(tv.Page);
                 AImg(c, page, "toke_bar.png", 'L', 0, 0, 784, 40);   // the toolbar: a rounded theme box
                 TTint(c, "tube_prev.png", tv.Back.Count > 0 ? TText : TLine, 'L', 14, 14, 12, 12);
                 TTint(c, "tube_next.png", tv.Fwd.Count > 0 ? TText : TLine, 'L', 40, 14, 12, 12);
@@ -2434,10 +2436,13 @@ namespace Oxide.Plugins
                 TokeBtn(c, "back", 'L', 6, 6, 28, 28); TokeBtn(c, "fwd", 'L', 32, 6, 28, 28);
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.app reload dealer", Color = "0 0 0 0" }, RectA('L', 58, 6, 28, 28) } });
                 TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
-                AImg(c, page, "addr_bar.png", 'L', 118, 5, 570, 30);
+                AImg(c, page, scamHere ? "addr_bar_scam.png" : "addr_bar.png", 'L', 118, 5, 570, 30);
+                if (scamHere) TT(c, "Potential scam", 12, true, TextAnchor.MiddleRight, "#FF5A5A", 'L', 540, 6, 136, 28);
                 AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : tv.Page == "hitman" ? "site_hitman.png" : "app_toke.png", 'L', 132, 12, 16, 16);
                 TT(c, tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "hitman" ? "timetokill.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
+                if (tv.Menu) TPill(c, TChip, 'R', 6, 6, 30, 28);
                 TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
+                TokeBtn(c, "menu", 'R', 6, 6, 30, 28);
                 if (tv.Page == "dealer")
                 {
                     // the Dealer.net website (the sell bar stays at the bottom; the strain list scrolls if it's long)
@@ -2450,12 +2455,13 @@ namespace Oxide.Plugins
                     var area = CuiHelper.GetGuid();
                     c.Add(new CuiElement { Parent = page, Name = area, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 41, 0, 395) } });
                     page = area;
-                    if (tv.Page == "search") DrawTokeSearch(c, tv);
+                    if (tv.Page == "search") DrawTokeSearch(c, tv, MarkScams(player));
                     else if (tv.Page == "guns" && config.GunsEnabled) DrawGunSite(c, player);
                     else if (tv.Page == "robbin" && config.RobbinEnabled) DrawRobbinSite(c, player);
                     else if (tv.Page == "hitman" && config.HitmanEnabled) DrawHitmanSite(c, player);
-                    else DrawTokeHome(c);
+                    else DrawTokeHome(c, player);
                 }
+                if (tv.Menu) { page = tokeRoot; DrawTokeMenu(c, player); }
             }
             page = was;
             // a window behind the front one: the first click on it just brings it to the front
@@ -2476,13 +2482,17 @@ namespace Oxide.Plugins
 
         // ---------------- Toke Browser ----------------
         // A Tor Browser parody. Opens on its home page (logo, search, favourites); Dealer.net is a favourite. Back / forward / home move between the pages; search always finds Dealer.net.
-        private class TokeView { public string Page = "home", Query = ""; public List<string> Back = new List<string>(), Fwd = new List<string>(); }
+        private class TokeView { public string Page = "home", Query = ""; public List<string> Back = new List<string>(), Fwd = new List<string>(); public bool Menu; }
+        // Toke's settings (the ⋮ menu): "Mark potential scams" puts a red outline on scam sites (Robbinhood).
+        private readonly HashSet<ulong> tokeMarkScams = new HashSet<ulong>();
+        private bool MarkScams(BasePlayer p) => tokeMarkScams.Contains(p.userID);
+        private static bool IsScamSite(string page) => page == "robbin";
         private readonly Dictionary<ulong, TokeView> tokeView = new Dictionary<ulong, TokeView>();
         private TokeView TokeOf(BasePlayer p) { TokeView v; if (!tokeView.TryGetValue(p.userID, out v)) tokeView[p.userID] = v = new TokeView(); return v; }
         private void TokeBtn(CuiElementContainer c, string cmd, char side, float x, float y, float w, float h) =>
             c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.toke " + cmd, Color = "0 0 0 0" }, RectA(side, x, y, w, h) } });
 
-        private void DrawTokeHome(CuiElementContainer c)
+        private void DrawTokeHome(CuiElementContainer c, BasePlayer player)
         {
             AImg(c, page, "app_toke.png", 'C', 0, 20, 64, 64);
             ATxt(c, page, "Toke. Privately.", 26, FontMarker, TextAnchor.MiddleCenter, Hex(TText), 'C', 0, 88, 500, 36);
@@ -2512,7 +2522,7 @@ namespace Oxide.Plugins
             for (var i = 0; i < favs.Count; i++)
             {
                 var x = -66f * (favs.Count - 1) + i * 132f;   // centred row, 132 apart
-                AImg(c, page, "fav_box.png", 'C', x, 252, 120, 84);
+                AImg(c, page, MarkScams(player) && IsScamSite(favs[i][0]) ? "fav_box_scam.png" : "fav_box.png", 'C', x, 252, 120, 84);
                 AImg(c, page, favs[i][1], 'C', x, 264, 32, 32);
                 TT(c, favs[i][2], 12, true, TextAnchor.MiddleCenter, TText, 'C', x, 304, 120, 18);
                 TokeBtn(c, "go " + favs[i][0], 'C', x, 252, 120, 84);
@@ -2523,7 +2533,7 @@ namespace Oxide.Plugins
         private static readonly string[] CoinWords = { "coin", "crypto", "convert", "robin", "robbin", "sc", "bitcoin", "trade", "cash" };
         private static readonly string[] HitWords = { "hit", "bounty", "contract", "kill", "assassin", "murder", "time" };
         private static readonly string[] GunWords = { "gun", "weapon", "rifle", "pistol", "ak", "smg", "shotgun", "ammo", "bullet", "mp5", "lr", "bolt", "thompson", "revolver" };
-        private void DrawTokeSearch(CuiElementContainer c, TokeView v)
+        private void DrawTokeSearch(CuiElementContainer c, TokeView v, bool markScams)
         {
             TT(c, $"Results for \"{v.Query}\"", 16, true, TextAnchor.MiddleLeft, TText, 'L', 24, 14, 600, 24);
             TT(c, "DuckDuckDank", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 38, 300, 16);
@@ -2548,6 +2558,11 @@ namespace Oxide.Plugins
             for (var i = 0; i < sites.Count; i++)
             {
                 var y = 66f + i * 80f; var r = sites[i];
+                if (markScams && IsScamSite(r[0]))
+                {
+                    AImg(c, page, "scam_result.png", 'L', 12, y - 2, 636, 74);
+                    TT(c, "Potential scam", 11, true, TextAnchor.MiddleRight, "#FF5A5A", 'L', 480, y + 4, 156, 20);
+                }
                 AImg(c, page, r[1], 'L', 24, y + 6, 16, 16);
                 TT(c, r[2], 11, false, TextAnchor.MiddleLeft, TGreen, 'L', 46, y + 4, 400, 20);
                 TT(c, r[3], 16, true, TextAnchor.MiddleLeft, "#B9A4FF", 'L', 24, y + 24, 600, 24);
@@ -3033,8 +3048,31 @@ namespace Oxide.Plugins
             timer.Once(6f, () => { string cur; if (gunNote.TryGetValue(player.userID, out cur) && cur == note) { gunNote.Remove(player.userID); if (player != null && AppOpen(player, "dealer") && TokeOf(player).Page == "guns") DrawPcWindow(player, "dealer"); } });
         }
 
+        // The ⋮ menu: New identity, Home, and the Mark potential scams setting. A click anywhere else closes it.
+        private void DrawTokeMenu(CuiElementContainer c, BasePlayer player)
+        {
+            TokeBtn(c, "menu", 'S', 0, 40, 0, 396);                       // click outside: close
+            const float w = 230f, h = 150f;
+            AImg(c, page, "toke_menu.png", 'R', 6, 38, w, h);
+            Action<string, string, float> item = (label, cmd, y) =>
+            {
+                TT(c, label, 13, false, TextAnchor.MiddleLeft, TText, 'R', 6 + w - 16 - 200, 38 + y, 200, 30);
+                TokeBtn(c, cmd, 'R', 8, 38 + y, w - 4, 30);
+            };
+            item("New identity", "newid", 8);
+            TT(c, "resets Toke: home page, history cleared", 10, false, TextAnchor.MiddleLeft, TMuted, 'R', 6 + w - 16 - 200, 38 + 32, 200, 12);
+            item("Home", "go home", 48);
+            APanel(c, page, TLine, 'R', 7, 38 + 84, w - 2, 1);
+            var on = MarkScams(player);
+            item("Mark potential scams", "scams", 92);
+            TPill(c, on ? TGreen : TLine, 'R', 22, 38 + 99, 32, 16);                             // the switch
+            TPill(c, TText, 'R', on ? 24 : 38, 38 + 101, 12, 12);
+            TT(c, "red outline on sites known for scams", 10, false, TextAnchor.MiddleLeft, TMuted, 'R', 6 + w - 16 - 200, 38 + 118, 200, 12);
+        }
+
         private void TokeGo(TokeView v, string to)
         {
+            v.Menu = false;
             if (v.Page == to) return;
             v.Back.Add(v.Page); v.Fwd.Clear(); v.Page = to;
         }
@@ -3048,8 +3086,8 @@ namespace Oxide.Plugins
             switch (arg.GetString(0))
             {
                 case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer" && !(to == "guns" && config.GunsEnabled) && !(to == "robbin" && config.RobbinEnabled) && !(to == "hitman" && config.HitmanEnabled)) return; TokeGo(v, to); break; }
-                case "back": if (v.Back.Count == 0) return; v.Fwd.Add(v.Page); v.Page = v.Back[v.Back.Count - 1]; v.Back.RemoveAt(v.Back.Count - 1); break;
-                case "fwd": if (v.Fwd.Count == 0) return; v.Back.Add(v.Page); v.Page = v.Fwd[v.Fwd.Count - 1]; v.Fwd.RemoveAt(v.Fwd.Count - 1); break;
+                case "back": if (v.Back.Count == 0) return; v.Menu = false; v.Fwd.Add(v.Page); v.Page = v.Back[v.Back.Count - 1]; v.Back.RemoveAt(v.Back.Count - 1); break;
+                case "fwd": if (v.Fwd.Count == 0) return; v.Menu = false; v.Back.Add(v.Page); v.Page = v.Fwd[v.Fwd.Count - 1]; v.Fwd.RemoveAt(v.Fwd.Count - 1); break;
                 case "find":   // typed in the home page's search box
                 {
                     var q = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args.Skip(1)), 40);
@@ -3058,6 +3096,12 @@ namespace Oxide.Plugins
                     break;
                 }
                 case "search": if (v.Query.Length == 0) return; TokeGo(v, "search"); break;
+                case "menu": v.Menu = !v.Menu; break;
+                case "newid":   // like Tor's New Identity: back to a fresh home page, nothing remembered
+                    v.Page = "home"; v.Query = ""; v.Back.Clear(); v.Fwd.Clear(); v.Menu = false; break;
+                case "scams":
+                    if (!tokeMarkScams.Remove(player.userID)) tokeMarkScams.Add(player.userID);
+                    break;
                 default: return;
             }
             DrawPcWindow(player, "dealer");

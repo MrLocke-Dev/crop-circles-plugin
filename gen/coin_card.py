@@ -24,3 +24,13 @@ for name, (W, H, R, fill) in {'fav_box.png': (240, 168, 20, 0x201B29), 'toke_bar
     rr(0, 0, W, H, R); c.set_source_rgb(0x35 / 255, 0x30 / 255, 0x3D / 255); c.fill()
     rr(2, 2, W - 4, H - 4, R - 2); c.set_source_rgb(((fill >> 16) & 255) / 255, ((fill >> 8) & 255) / 255, (fill & 255) / 255); c.fill()
     s.write_to_png(os.path.join(D, name))
+# Toke's menu (the ⋮ dropdown, 230x150) and the "Mark potential scams" outlines: the favourite tile, the address bar
+# and a search result (636x74) with a red edge. Same rounded box, at 2x.
+for name, (W, H, R, fill, edge, ew) in {'toke_menu.png': (460, 300, 20, 0x201B29, 0x35303D, 2),
+                                        'fav_box_scam.png': (240, 168, 20, 0x201B29, 0xD7262B, 4),
+                                        'addr_bar_scam.png': (1140, 60, 30, 0x14111A, 0xD7262B, 4),
+                                        'scam_result.png': (1272, 148, 20, 0x201B29, 0xD7262B, 4)}.items():
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
+    rr(0, 0, W, H, R); c.set_source_rgb(((edge >> 16) & 255) / 255, ((edge >> 8) & 255) / 255, (edge & 255) / 255); c.fill()
+    rr(ew, ew, W - 2 * ew, H - 2 * ew, R - ew); c.set_source_rgb(((fill >> 16) & 255) / 255, ((fill >> 8) & 255) / 255, (fill & 255) / 255); c.fill()
+    s.write_to_png(os.path.join(D, name))
