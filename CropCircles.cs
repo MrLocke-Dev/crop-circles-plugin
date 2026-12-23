@@ -2200,8 +2200,17 @@ namespace Oxide.Plugins
         private void PowerDesk(BaseEntity desk)
         {
             if (!config.LaptopNoPower || desk == null || desk.IsDestroyed || !IsLaptopDesk(desk)) return;
+            // An electrical desk works out its power from its input, so a flag alone gets reset: feed it power as if
+            // it were wired up (what Rust does when a wire brings power in).
+            var io = desk as IOEntity;
+            if (io != null)
+            {
+                if (io.IsPowered()) return;
+                io.UpdateFromInput(Mathf.Max(1, io.ConsumptionAmount()), 0);
+                return;
+            }
             if (desk.HasFlag(BaseEntity.Flags.Reserved8)) return;
-            desk.flags |= BaseEntity.Flags.Reserved8;   // (set directly: newer Rust builds have no SetFlag here)
+            desk.flags |= BaseEntity.Flags.Reserved8;
             desk.SendNetworkUpdate();
         }
         private void PowerAllDesks() { foreach (var d in BaseNetworkable.serverEntities.OfType<ComputerStation>().ToList()) PowerDesk(d); }
@@ -2246,6 +2255,7 @@ namespace Oxide.Plugins
             openTab.Remove(player.userID);
             CuiHelper.DestroyUi(player, LaptopUi);
             laptopDesk[player.userID] = desk;
+            PowerDesk(desk);   // switched on as you sit down
             pcApps.Remove(player.userID);
             pcZ.Remove(player.userID);
             tokeView.Remove(player.userID);
