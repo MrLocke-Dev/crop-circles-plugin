@@ -2438,7 +2438,7 @@ namespace Oxide.Plugins
         private void DrawDealerSite(CuiElementContainer c, BasePlayer player)
         {
             MarketHead(c, "site_silkroad.png", "Silk Road", "anonymous marketplace");
-            ATxt(c, page, "Buy clone packs, and sell your buds to buyers' Wanted orders", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
+            ATxt(c, page, "Buy clone packs and sell your buds to buyers", 13, FontRegular, TextAnchor.MiddleRight, ColMuted, 'R', 214, 6, 390, 32);
             AImg(c, page, "balance.png", 'R', 0, 6, 200, 32);
             ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'R', 106, 6, 80, 32);
             c.Add(new CuiElement { Parent = page, Name = BalanceUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcBalanceRect() } });
@@ -2503,7 +2503,7 @@ namespace Oxide.Plugins
             TT(c, $"Results for \"{v.Query}\"", 16, true, TextAnchor.MiddleLeft, TText, 'L', 24, 14, 600, 24);
             TT(c, "DuckDuckDank", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 24, 38, 300, 16);
             var q = v.Query.ToLowerInvariant();
-            var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion", "Silk Road: clones and buyers", "Buy clone packs, and sell your buds to buyers' Wanted orders." } };
+            var sites = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion", "Silk Road: clones and buyers", "Buy clone packs and sell your buds to buyers." } };
             if (config.GunsEnabled)
             {
                 var guns = new[] { "guns", "site_armory.png", "armory.onion", "Armory: guns and ammo", "Pay in scrap. It goes straight to your inventory." };
@@ -2526,8 +2526,8 @@ namespace Oxide.Plugins
             }
         }
 
-        // Armory (a site in Toke Browser): guns and ammo for scrap, straight into your inventory. Laid out like
-        // Dealer.net: header with your balance, the list (scrolls), and a bar at the bottom for messages.
+        // Armory (a site in Toke Browser): guns and ammo for scrap, straight into your inventory, and buyers' Wanted
+        // orders for guns you carry. Laid out like Silk Road: header with your balance, categories, the listings.
         private const string GunListUi = "CropCircles.Laptop.Guns";
         private readonly Dictionary<ulong, string> gunNote = new Dictionary<ulong, string>();
         private readonly Dictionary<ulong, float> gunLast = new Dictionary<ulong, float>();
@@ -2575,60 +2575,54 @@ namespace Oxide.Plugins
             var was = page; page = area;
             MarketSide(c, "Shop by category");
             ArTopUp();
-            var cats = new List<string> { "wanted", "" }; cats.AddRange(kinds);
+            var cats = new List<string> { "", "wanted" }; cats.AddRange(kinds);   // All (the default), Wanted, then the types
             for (var i = 0; i < cats.Count && i < 11; i++)
             {
                 var y = 32f + i * 22f; var on = cats[i] == cat;
-                var n = cats[i] == "wanted" ? arOrders.Count : cats[i] == "" ? offers.Count : offers.Count(o => o.Kind == cats[i]);
+                var n = cats[i] == "wanted" ? arOrders.Count : cats[i] == "" ? offers.Count + arOrders.Count : offers.Count(o => o.Kind == cats[i]);
                 if (on) APanel(c, page, TGreen, 'L', 8, y + 4, 3, 12);
                 TT(c, cats[i] == "wanted" ? "Wanted (buy orders)" : cats[i] == "" ? "All" : cats[i], 12, on, TextAnchor.MiddleLeft, on ? TGreen : TText, 'L', 18, y, 120, 20);
                 TT(c, n.ToString(), 12, false, TextAnchor.MiddleRight, TMuted, 'L', 120, y, 38, 20);
                 c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.guns cat " + i, Color = "0 0 0 0" }, RectA('L', 6, y, 158, 22) } });
             }
-            if (cat == "wanted")
+            // the listings, like Silk Road: what you can do first, buying above selling (guns you can afford, dearest
+            // first, then the orders you can fill, best paid first); at the bottom, greyed out, what you can't afford
+            // and the orders you can't fill
+            var bal = GetBalance(player); var cur = CurrencyName();
+            var cards = new List<KeyValuePair<float, Action<float, float>>>();
+            Action<float, float, ItemDefinition, string, string, string, string, string, bool> card = (x, y, def, title, sub, price, btn, cmd, ok) =>
             {
-                // buy orders: sell what they want from your inventory
-                var orders = arOrders.OrderBy(o => o.Price).ToList();
-                page = MarketGrid(c, Mathf.Max(1, orders.Count));
-                if (orders.Count == 0) TT(c, "No buyers right now. Check back soon.", 14, false, TextAnchor.MiddleCenter, TMuted, 'L', 0, 0, 594, 112);
-                for (var k = 0; k < orders.Count; k++)
-                {
-                    var o = orders[k]; var x = (k % 3) * 205f; var y = (k / 3) * 120f;
-                    AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
-                    var def = ItemManager.FindItemDefinition(o.Item);
-                    if (def != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, RectA('L', x + 12, y + 10, 40, 40) } });
-                    TT(c, $"WANTED: {o.Name}", 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
-                    TT(c, $"by {o.Buyer}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
-                    APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
-                    TT(c, $"{o.Price} {CurrencyName()}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', x + 12, y + 74, 96, 28);
-                    AImg(c, page, "buy.png", 'L', x + 110, y + 74, 72, 28);
-                    TT(c, "SELL", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', x + 110, y + 74, 72, 28);
-                    c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.guns fill " + o.Id, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
-                }
-                page = was;
-            }
-            else
-            {
-            // the listings
-            var shown = Enumerable.Range(0, offers.Count).Where(i => cat == "" || offers[i].Kind == cat).ToList();
-            page = MarketGrid(c, Mathf.Max(1, shown.Count));
-            if (shown.Count == 0) TT(c, "Nothing for sale right now.", 14, false, TextAnchor.MiddleCenter, TMuted, 'L', 0, 0, 594, 112);
-            for (var k = 0; k < shown.Count; k++)
-            {
-                var o = offers[shown[k]]; var x = (k % 3) * 205f; var y = (k / 3) * 120f;
                 AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
-                var def = ItemManager.FindItemDefinition(o.Item);
                 if (def != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, RectA('L', x + 12, y + 10, 40, 40) } });
-                TT(c, o.Name ?? o.Item, 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
-                TT(c, $"{o.Kind} · sold by {ArVendor(o)}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
+                TT(c, title, 13, true, TextAnchor.UpperLeft, TText, 'L', x + 60, y + 10, 126, 34);
+                TT(c, sub, 11, false, TextAnchor.MiddleLeft, TMuted, 'L', x + 60, y + 44, 126, 16);
                 APanel(c, page, TLine, 'L', x + 12, y + 66, 170, 1);
-                TT(c, $"{o.Price} {CurrencyName()}", 14, true, TextAnchor.MiddleLeft, TGreen, 'L', x + 12, y + 74, 90, 28);
-                AImg(c, page, "buy.png", 'L', x + 110, y + 74, 72, 28);
-                TT(c, "BUY", 13, true, TextAnchor.MiddleCenter, "#12200A", 'L', x + 110, y + 74, 72, 28);
-                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.guns buy " + shown[k], Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
-            }
+                TT(c, price, 14, true, TextAnchor.MiddleLeft, ok ? TGreen : TMuted, 'L', x + 12, y + 74, 96, 28);
+                AImg(c, page, ok ? "buy.png" : "buy_off.png", 'L', x + 110, y + 74, 72, 28);
+                TT(c, btn, 13, true, TextAnchor.MiddleCenter, ok ? "#12200A" : TMuted, 'L', x + 110, y + 74, 72, 28);
+                c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = cmd, Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
+            };
+            if (cat != "wanted")
+                for (var i = 0; i < offers.Count; i++)
+                {
+                    var o = offers[i]; if (cat != "" && o.Kind != cat) continue;
+                    var ok = bal >= o.Price; var idx = i; var def = ItemManager.FindItemDefinition(o.Item);
+                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 1e5f - o.Price : 3e6f + o.Price, (x, y) =>
+                        card(x, y, def, o.Name ?? o.Item, $"sold by {ArVendor(o)}", $"{o.Price} {cur}", "BUY", "cropcircles.guns buy " + idx, ok)));
+                }
+            if (cat == "" || cat == "wanted")
+                foreach (var o in arOrders)
+                {
+                    var def = ItemManager.FindItemDefinition(o.Item); var oo = o;
+                    var ok = def != null && player.inventory.GetAmount(def.itemid) >= o.Amount;
+                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 2e6f + 1e5f - o.Price : 4e6f + o.Price, (x, y) =>
+                        card(x, y, def, $"WANTED: {oo.Name}", $"by {oo.Buyer}", $"{oo.Price} {cur}", "SELL", "cropcircles.guns fill " + oo.Id, ok)));
+                }
+            var sorted = cards.OrderBy(k => k.Key).ToList();
+            page = MarketGrid(c, Mathf.Max(1, sorted.Count));
+            if (sorted.Count == 0) TT(c, cat == "wanted" ? "No buyers right now. Check back soon." : "Nothing for sale right now.", 14, false, TextAnchor.MiddleCenter, TMuted, 'L', 0, 0, 594, 112);
+            for (var k = 0; k < sorted.Count; k++) sorted[k].Value((k % 3) * 205f, (k / 3) * 120f);
             page = was;
-            }
             string note;
             if (gunNote.TryGetValue(player.userID, out note)) PcToast(c, page, note);
         }
@@ -2789,11 +2783,11 @@ namespace Oxide.Plugins
             var player = arg.Player();
             if (player == null || !config.GunsEnabled || !AppOpen(player, "dealer") || TokeOf(player).Page != "guns") return;
             var offers = GunList();
-            if (arg.GetString(0) == "cat")   // pick a category (0 = All)
+            if (arg.GetString(0) == "cat")   // pick a category (0 = All, 1 = Wanted)
             {
                 var kinds = offers.Select(o => o.Kind ?? "").Where(k => k.Length > 0).Distinct().ToList();
-                var ci = arg.GetInt(1, 1);   // 0 = Wanted, 1 = All, then the types
-                gunCat[player.userID] = ci == 0 ? "wanted" : ci <= 1 || ci > kinds.Count + 1 ? "" : kinds[ci - 2];
+                var ci = arg.GetInt(1, 0);   // 0 = All, 1 = Wanted, then the types
+                gunCat[player.userID] = ci == 1 ? "wanted" : ci <= 0 || ci > kinds.Count + 1 ? "" : kinds[ci - 2];
                 DrawPcWindow(player, "dealer");
                 return;
             }
