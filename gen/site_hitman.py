@@ -1,4 +1,4 @@
-# Rent-A-Hitman's logo: a sniper scope's crosshair in our green over a dark disc, with a red dot on the target.
+# Time To Kill's logo: a sniper scope's crosshair in our green over a dark disc, with a red dot on the target.
 import cairocffi as cairo, os
 D = os.path.join(os.path.dirname(__file__), '..', 'images')
 S = 256

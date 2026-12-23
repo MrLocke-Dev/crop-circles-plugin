@@ -246,10 +246,10 @@ namespace Oxide.Plugins
             [JsonProperty("Armory: buy orders pay this much of the item's price (0.5 = half)")] public float ArPay = 0.5f;
             [JsonProperty("Robbinhood: the scam converter website is on (it gives your SC to random players)")] public bool RobbinEnabled = true;
             [JsonProperty("Robbinhood: advertised rate (x the real ScrapCoin sell price)")] public float RobbinRate = 2f;
-            [JsonProperty("Rent-A-Hitman: the contracts website is on (pay SC to put a bounty on a player)")] public bool HitmanEnabled = true;
-            [JsonProperty("Rent-A-Hitman: smallest reward (SC)")] public int HitmanMinReward = 10;
-            [JsonProperty("Rent-A-Hitman: hours a contract lasts (then the SC goes back)")] public float HitmanHours = 24f;
-            [JsonProperty("Rent-A-Hitman: tell the target someone took a contract out on them")] public bool HitmanWarnTarget = true;
+            [JsonProperty("Time To Kill: the contracts website is on (pay SC to put a bounty on a player)")] public bool HitmanEnabled = true;
+            [JsonProperty("Time To Kill: smallest reward (SC)")] public int HitmanMinReward = 10;
+            [JsonProperty("Time To Kill: hours a contract lasts (then the SC goes back)")] public float HitmanHours = 24f;
+            [JsonProperty("Time To Kill: tell the target someone took a contract out on them")] public bool HitmanWarnTarget = true;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Armory: what's for sale (paid in the shop's currency)")]
             public List<GunOffer> GunOffers = new List<GunOffer>
             {
@@ -575,7 +575,7 @@ namespace Oxide.Plugins
             PowerAllDesks();                                   // dealer PC desks need no power
             srTimer = timer.Every(60f, ArTopUp);   // Armory's buy orders come and go
             deskPowerTimer = timer.Every(10f, PowerAllDesks);
-            hitTimer = timer.Every(60f, ExpireContracts);     // Rent-A-Hitman contracts run out
+            hitTimer = timer.Every(60f, ExpireContracts);     // Time To Kill contracts run out
             CoinStart();
             foreach (var e in BaseNetworkable.serverEntities)
             {
@@ -2436,7 +2436,7 @@ namespace Oxide.Plugins
                 TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
                 AImg(c, page, "addr_bar.png", 'L', 118, 5, 570, 30);
                 AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : tv.Page == "hitman" ? "site_hitman.png" : "app_toke.png", 'L', 132, 12, 16, 16);
-                TT(c, tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "hitman" ? "rentahitman.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
+                TT(c, tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "hitman" ? "timetokill.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : "about:toke", 12, false, TextAnchor.MiddleLeft, TText, 'L', 154, 6, 520, 28);
                 TTint(c, "tube_more.png", TText, 'R', 14, 13, 14, 14);
                 if (tv.Page == "dealer")
                 {
@@ -2507,7 +2507,7 @@ namespace Oxide.Plugins
             var favs = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion" } };
             if (config.GunsEnabled) favs.Add(new[] { "guns", "site_armory.png", "armory.onion" });
             if (config.RobbinEnabled) favs.Add(new[] { "robbin", "site_robbin.png", "robbinhood.onion" });
-            if (config.HitmanEnabled) favs.Add(new[] { "hitman", "site_hitman.png", "rentahitman.onion" });
+            if (config.HitmanEnabled) favs.Add(new[] { "hitman", "site_hitman.png", "timetokill.onion" });
             TT(c, "Favourites", 13, true, TextAnchor.MiddleLeft, TText, 'C', 0, 226, Mathf.Max(420f, favs.Count * 132f - 12f), 20);   // lined up with the row
             for (var i = 0; i < favs.Count; i++)
             {
@@ -2521,7 +2521,7 @@ namespace Oxide.Plugins
 
         // Search results: both sites, the one that fits what you typed first (gun words put Armory on top).
         private static readonly string[] CoinWords = { "coin", "crypto", "convert", "robin", "robbin", "sc", "bitcoin", "trade", "cash" };
-        private static readonly string[] HitWords = { "hit", "bounty", "contract", "kill", "assassin", "murder", "rent" };
+        private static readonly string[] HitWords = { "hit", "bounty", "contract", "kill", "assassin", "murder", "time" };
         private static readonly string[] GunWords = { "gun", "weapon", "rifle", "pistol", "ak", "smg", "shotgun", "ammo", "bullet", "mp5", "lr", "bolt", "thompson", "revolver" };
         private void DrawTokeSearch(CuiElementContainer c, TokeView v)
         {
@@ -2542,7 +2542,7 @@ namespace Oxide.Plugins
             }
             if (config.HitmanEnabled)
             {
-                var hit = new[] { "hitman", "site_hitman.png", "rentahitman.onion", "Rent-A-Hitman: contracts on players", "Put a price on someone's head. Paid in ScrapCoin." };
+                var hit = new[] { "hitman", "site_hitman.png", "timetokill.onion", "Time To Kill: contracts on players", "Put a price on someone's head. Paid in ScrapCoin." };
                 if (HitWords.Any(w => q.Contains(w))) sites.Insert(0, hit); else sites.Add(hit);
             }
             for (var i = 0; i < sites.Count; i++)
@@ -2718,7 +2718,7 @@ namespace Oxide.Plugins
             if (robbinNote.TryGetValue(player.userID, out note)) ATxt(c, page, note, 12, FontRegular, TextAnchor.UpperCenter, Hex(TText), 'L', bx + 20, 338, 260, 50);
         }
 
-        // ---------------- Rent-A-Hitman (a site in Toke Browser) ----------------
+        // ---------------- Time To Kill (a site in Toke Browser) ----------------
         // Pay SC to put a contract on a player who's online. Whoever kills them collects every contract on them (not
         // the person who paid, and not their teammates). A contract lasts HitmanHours; then the SC goes back.
         private readonly Dictionary<ulong, ulong> hitTarget = new Dictionary<ulong, ulong>();
@@ -2749,7 +2749,7 @@ namespace Oxide.Plugins
 
         private void DrawHitmanSite(CuiElementContainer c, BasePlayer player)
         {
-            MarketHead(c, "site_hitman.png", "Rent-A-Hitman", "discreet professionals");
+            MarketHead(c, "site_hitman.png", "Time To Kill", "discreet professionals");
             ScBalanceBox(c, player);
             // open contracts: one line per target, everything on them added up
             TT(c, "Open contracts", 15, true, TextAnchor.MiddleLeft, TText, 'L', 0, 58, 470, 24);
@@ -3093,7 +3093,7 @@ namespace Oxide.Plugins
             public DateTime NextSpike;
             public DateTime SpikeEnd;
             public double SpikeMult = 1;
-            public List<HitContract> Contracts = new List<HitContract>();   // Rent-A-Hitman
+            public List<HitContract> Contracts = new List<HitContract>();   // Time To Kill
         }
         private class HitContract { public ulong Target; public string TargetName; public ulong Poster; public long Reward; public DateTime Until; }
         private CoinData coin;
