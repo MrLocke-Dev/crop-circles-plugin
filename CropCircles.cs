@@ -3998,9 +3998,10 @@ namespace Oxide.Plugins
         }
         private string SrVendor(Strain st) => SrVendors[Mathf.Max(0, config.Strains.IndexOf(st)) % SrVendors.Length];   // each strain has its own vendor
 
-        // The cards for Wanted (buy orders), Clones for sale, or All. Buying always comes above selling: clone packs you
-        // can afford (dearest first), then the ones you can't (greyed out); then "everything you've got", the orders you
-        // can fill now (biggest amount first, down to the smallest), then the ones you can't fill yet (greyed out).
+        // The cards for Wanted (buy orders), Clones for sale, or All. What you can do comes first, buying above selling:
+        // clone packs you can afford (dearest first), then "everything you've got" and the orders you can fill now
+        // (biggest amount first, down to the smallest). At the bottom, greyed out: the clones you can't afford, then
+        // the orders you can't fill yet.
         private void DrawSrCards(CuiElementContainer c, BasePlayer player, string tab)
         {
             var cur = CurrencyName(); var bal = GetBalance(player);
@@ -4040,13 +4041,13 @@ namespace Oxide.Plugins
                 sells.Add(new KeyValuePair<string, Action<CuiElementContainer>>(name, draw));
                 draw(c);
             };
-            // ranks: 0.. = clones you can afford (dearer first), 1e6.. = clones you can't afford,
-            // 2e6 = everything you've got, 2e6+1.. = orders you can fill (more grams first), 4e6.. = orders you can't fill
+            // ranks: 0.. = clones you can afford (dearer first), 2e6 = everything you've got, 2e6+1.. = orders you can
+            // fill (more grams first), 3e6.. = clones you can't afford, 4e6.. = orders you can't fill
             if (tab != "clones")
             {
                 int g, total; CountBuds(player, out g, out total);
                 var gAll = g;
-                cards.Add(new KeyValuePair<float, Action<float, float>>(2e6f, (x, y) => card(x, y, "buds_og_kush.png", "WANTED: everything you've got",
+                cards.Add(new KeyValuePair<float, Action<float, float>>(g > 0 ? 2e6f : 4e6f - 1f, (x, y) => card(x, y, "buds_og_kush.png", "WANTED: everything you've got",
                     $"all strains, {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off", $"{total} {cur}", "SELL", "cropcircles.shop.sellbuds 0", gAll > 0)));
                 foreach (var o in SrOrdersFor(player))
                 {
@@ -4063,7 +4064,7 @@ namespace Oxide.Plugins
                 foreach (var st in config.Strains.Where(st => st != null))
                 {
                     var price = PackPrice(st); var ok = bal >= price; var s2 = st;
-                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 1e5f - price : 1e6f + price, (x, y) => card(x, y, s2.Image, $"{config.PackSize}x {s2.Name} Clone",
+                    cards.Add(new KeyValuePair<float, Action<float, float>>(ok ? 1e5f - price : 3e6f + price, (x, y) => card(x, y, s2.Image, $"{config.PackSize}x {s2.Name} Clone",
                         $"sold by {SrVendor(s2)}", $"{price} {cur}", "BUY", "cropcircles.sr clone " + s2.Key, ok)));
                 }
             }
