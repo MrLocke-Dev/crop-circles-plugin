@@ -159,6 +159,15 @@ namespace Oxide.Plugins
             [JsonProperty("Discord invite")] public string Discord = "discord.gg/[YOUR-INVITE]";
             [JsonProperty("Store URL")] public string Store = "[YOUR-STORE-URL]";
 
+            [JsonProperty("Pisscord: server name")] public string PisscordName = "Crop Circles";
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Pisscord: #welcome posts")] public List<string> PisscordWelcome = new List<string>
+            {
+                "Welcome to Crop Circles! This is Pisscord, where everyone at a Dealer PC hangs out.",
+                "Read #rules first, then come and say hi in #general.",
+                "Sell your buds on silkroad.onion and buy guns on armory.onion in Toke Browser.",
+                "Keep your grow locked down. Raiding grows is fair game."
+            };
+
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Rules (title|description)")] public List<string> Rules = new List<string>
             {
                 "No cheats, scripts or macros|Instant permanent ban — ESP, recoil scripts, exploit tools.",
@@ -788,7 +797,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "pc_server.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -4540,40 +4549,73 @@ namespace Oxide.Plugins
             return new[] { "North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west" }[Mathf.RoundToInt(ang / 45f) % 8];
         }
 
-        // Pisscord: a chat app where everyone at a dealer PC can talk. Server list on the left, the #dealers
-        // channel on the right, a message box at the bottom. Messages live until the server restarts (last 50).
+        // Pisscord: a Discord-style chat app. Everyone at a dealer PC is in the same server (our logo on the left).
+        // Channels: #welcome and #rules (posts from The Plug, read only) and #general (everyone talks). The member
+        // list on the right shows who's online. #general keeps its last 50 messages until the server restarts.
         private class PcChatMsg { public ulong Id; public string Name; public string Text; public DateTime Time; }
         private readonly List<PcChatMsg> pcChat = new List<PcChatMsg>();
         private readonly Dictionary<ulong, float> pcChatLast = new Dictionary<ulong, float>();
+        private readonly Dictionary<ulong, string> pcChan = new Dictionary<ulong, string>();
         private const string PcChatUi = "CropCircles.Laptop.Chat";
         private const string PcChatInputUi = "CropCircles.Laptop.ChatInput";
         private static readonly string[] ChatColours = { "#F23F43", "#F0B232", "#23A559", "#00A8FC", "#EB459E", "#9B84EE", "#FF7A00" };
+        private static readonly string[] ChatChannels = { "welcome", "rules", "general" };
+        private string ChanOf(BasePlayer p) { string ch; return pcChan.TryGetValue(p.userID, out ch) ? ch : "welcome"; }
+        private static string ChanTopic(string ch) => ch == "welcome" ? "Start here." : ch == "rules" ? "Read these before you play." : "Talk shop. Don't snitch.";
 
         private void DrawChatApp(CuiElementContainer c, BasePlayer player)
         {
-            string muted = Hex("#A99FB8"), white = Hex("#F3EFFA");
-            // server sidebar
-            APanel(c, page, "#18141E", 'L', 0, 0, 200, 436);
-            ATxt(c, page, "Dealers Lounge", 18, FontMarker, TextAnchor.MiddleLeft, white, 'L', 14, 0, 180, 40);
-            APanel(c, page, "#35303D", 'L', 0, 40, 200, 1);
-            ATxt(c, page, "TEXT CHANNELS", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 14, 52, 180, 18);
-            APanel(c, page, "#2E2838", 'L', 8, 74, 184, 28);
-            ATxt(c, page, "#  dealers", 14, FontBold, TextAnchor.MiddleLeft, white, 'L', 16, 74, 170, 28);
-            ATxt(c, page, "#  prices", 14, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 16, 104, 170, 28);
-            ATxt(c, page, "#  grow-tips", 14, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 16, 134, 170, 28);
-            APanel(c, page, "#14111A", 'L', 0, 392, 200, 44);
-            AvatarA(c, page, player.userID, player.displayName, 'L', 10, 398, 32);
-            ATxt(c, page, Clean(player.displayName, 20), 13, FontBold, TextAnchor.UpperLeft, white, 'L', 50, 399, 145, 16);
-            ATxt(c, page, "Online", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', 50, 415, 145, 14);
+            string muted = Hex("#A99FB8"), white = Hex("#F3EFFA"), ch = ChanOf(player);
+            // server rail: our server, selected
+            APanel(c, page, "#0E0B12", 'L', 0, 0, 60, 436);
+            APanel(c, page, "#F3EFFA", 'L', 0, 20, 4, 28);
+            AImg(c, page, "pc_server.png", 'L', 10, 12, 44, 44);
+            APanel(c, page, "#35303D", 'L', 18, 66, 28, 2);
+            // channel list
+            APanel(c, page, "#18141E", 'L', 60, 0, 180, 436);
+            ATxt(c, page, Clean(config.PisscordName, 20), 15, FontBold, TextAnchor.MiddleLeft, white, 'L', 74, 0, 160, 44);
+            APanel(c, page, "#0E0B12", 'L', 60, 44, 180, 1);
+            ATxt(c, page, "INFORMATION", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 74, 56, 160, 16);
+            ATxt(c, page, "TEXT CHANNELS", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 74, 142, 160, 16);
+            for (var i = 0; i < ChatChannels.Length; i++)
+            {
+                var id = ChatChannels[i]; var y = i < 2 ? 76f + i * 30f : 162f; var on = id == ch;
+                if (on) APanel(c, page, "#2E2838", 'L', 66, y, 168, 26);
+                ATxt(c, page, "#  " + id, 14, on ? FontBold : FontRegular, TextAnchor.MiddleLeft, on ? white : muted, 'L', 76, y, 150, 26);
+                if (!on) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.chan " + id, Color = "0 0 0 0" }, RectA('L', 66, y, 168, 26) } });
+            }
+            APanel(c, page, "#14111A", 'L', 60, 392, 180, 44);
+            AvatarA(c, page, player.userID, player.displayName, 'L', 68, 398, 32);
+            ATxt(c, page, Clean(player.displayName, 18), 13, FontBold, TextAnchor.UpperLeft, white, 'L', 108, 399, 128, 16);
+            ATxt(c, page, "Online", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', 108, 415, 128, 14);
             // channel header
-            ATxt(c, page, "#  dealers", 15, FontBold, TextAnchor.MiddleLeft, white, 'L', 216, 0, 140, 40);
-            ATxt(c, page, "Talk shop. Don't snitch.", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'S', 330, 0, 16, 40);
-            APanel(c, page, "#35303D", 'S', 200, 40, 0, 1);
+            ATxt(c, page, "#  " + ch, 15, FontBold, TextAnchor.MiddleLeft, white, 'L', 256, 0, 110, 44);
+            ATxt(c, page, ChanTopic(ch), 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 366, 0, 290, 44);
+            APanel(c, page, "#0E0B12", 'L', 240, 44, 572, 1);
             DrawChatMessages(c, player);
-            // message box
-            APanel(c, page, "#2A2433", 'S', 216, 392, 16, 36);
-            ATxt(c, page, "Enter to send", 11, FontRegular, TextAnchor.MiddleRight, muted, 'S', 216, 392, 28, 36);
-            DrawChatInput(c);
+            // message box (only #general takes messages)
+            APanel(c, page, "#2A2433", 'L', 256, 392, 392, 36);
+            if (ch == "general")
+            {
+                ATxt(c, page, "Enter to send", 11, FontRegular, TextAnchor.MiddleRight, muted, 'L', 256, 392, 380, 36);
+                DrawChatInput(c);
+            }
+            else ATxt(c, page, "You do not have permission to send messages in this channel.", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 270, 392, 370, 36);
+            // members
+            APanel(c, page, "#18141E", 'L', 664, 45, 148, 391);
+            ATxt(c, page, "BOTS — 1", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 676, 56, 130, 16);
+            AvatarA(c, page, 0, "The Plug", 'L', 674, 78, 28);
+            ATxt(c, page, $"<color=#9BE33A>The Plug</color>  <size=9><color=#A99FB8>BOT</color></size>", 13, FontBold, TextAnchor.MiddleLeft, white, 'L', 710, 78, 100, 28);
+            var online = BasePlayer.activePlayerList.Where(p => p != null).OrderBy(p => p.displayName).ToList();
+            ATxt(c, page, "ONLINE — " + online.Count, 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 676, 120, 130, 16);
+            var show = online.Count > 8 ? 7 : online.Count;
+            for (var i = 0; i < show; i++)
+            {
+                var p = online[i]; var y = 142f + i * 36f;
+                AvatarA(c, page, p.userID, p.displayName, 'L', 674, y, 28);
+                ATxt(c, page, $"<color={ChatColour(p.userID)}>{Clean(p.displayName, 14)}</color>", 13, FontBold, TextAnchor.MiddleLeft, white, 'L', 710, y, 100, 28);
+            }
+            if (show < online.Count) ATxt(c, page, "+" + (online.Count - show) + " more", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 676, 142 + show * 36, 130, 28);
         }
 
         private void DrawChatInput(CuiElementContainer c)
@@ -4585,26 +4627,54 @@ namespace Oxide.Plugins
                 {
                     new CuiInputFieldComponent { Command = "cropcircles.pc.say", FontSize = 14, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex("#F3EFFA"), CharsLimit = 90 },
                     new CuiNeedsKeyboardComponent(),
-                    RectA('S', 230, 392, 110, 36)
+                    RectA('L', 270, 392, 290, 36)
                 }
             });
         }
 
-        // The last messages that fit, newest at the bottom (a welcome from The Plug when the channel's empty).
+        // The channel's posts. #general: the last messages that fit, newest at the bottom (a welcome from The Plug
+        // when it's empty). #welcome and #rules: one post from The Plug.
         private void DrawChatMessages(CuiElementContainer c, BasePlayer player)
         {
-            c.Add(new CuiElement { Parent = PcContent("chat"), Name = PcChatUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 200, 48, 0, 338) } });
-            string text = Hex("#F3EFFA"), muted = Hex("#A99FB8");
-            var list = pcChat.Count > 0 ? pcChat.Skip(Math.Max(0, pcChat.Count - 7)).ToList()
-                : new List<PcChatMsg> { new PcChatMsg { Id = 0, Name = "The Plug", Text = "Welcome to #dealers. Say hi, swap tips, sort out deals. Be nice.", Time = DateTime.Now } };
-            var y = 338f - list.Count * 48f;
+            c.Add(new CuiElement { Parent = PcContent("chat"), Name = PcChatUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('L', 240, 52, 424, 332) } });
+            string text = Hex("#F3EFFA"), muted = Hex("#A99FB8"), ch = ChanOf(player);
+            if (ch != "general")
+            {
+                AvatarA(c, PcChatUi, 0, "The Plug", 'L', 16, 2, 36);
+                ATxt(c, PcChatUi, "<color=#9BE33A>The Plug</color>  <size=11><color=#A99FB8>BOT</color></size>", 14, FontBold, TextAnchor.UpperLeft, text, 'L', 64, 2, 344, 20);
+                if (ch == "welcome")
+                    for (var i = 0; i < config.PisscordWelcome.Count && i < 7; i++)
+                        ATxt(c, PcChatUi, Clean(config.PisscordWelcome[i], 120), 14, FontRegular, TextAnchor.UpperLeft, text, 'L', 64, 24 + i * 42, 344, 38);
+                else
+                    for (var i = 0; i < config.Rules.Count && i < 6; i++)
+                    {
+                        var r = Split(config.Rules[i]); var y = 26 + i * 51;
+                        ATxt(c, PcChatUi, $"<color=#9BE33A>{i + 1:00}</color>  {r[0]}", 14, FontBold, TextAnchor.UpperLeft, text, 'L', 64, y, 344, 18);
+                        ATxt(c, PcChatUi, r[1], 13, FontRegular, TextAnchor.UpperLeft, muted, 'L', 64, y + 18, 344, 32);
+                    }
+                return;
+            }
+            var list = pcChat.Count > 0 ? pcChat.Skip(Math.Max(0, pcChat.Count - 6)).ToList()
+                : new List<PcChatMsg> { new PcChatMsg { Id = 0, Name = "The Plug", Text = "Welcome to #general. Say hi, swap tips, sort out deals. Be nice.", Time = DateTime.Now } };
+            var top = 332f - list.Count * 54f;
             foreach (var m in list)
             {
-                AvatarA(c, PcChatUi, m.Id, m.Name, 'L', 16, y + 4, 36);
-                ATxt(c, PcChatUi, $"<color={ChatColour(m.Id)}>{m.Name}</color>  <size=11><color=#949BA4>{(m.Id == 0 ? "BOT  " : "")}{m.Time:HH:mm}</color></size>", 14, FontBold, TextAnchor.UpperLeft, text, 'S', 64, y + 3, 16, 20);
-                ATxt(c, PcChatUi, m.Text, 14, FontRegular, TextAnchor.UpperLeft, text, 'S', 64, y + 23, 16, 22);
-                y += 48f;
+                AvatarA(c, PcChatUi, m.Id, m.Name, 'L', 16, top + 2, 36);
+                ATxt(c, PcChatUi, $"<color={ChatColour(m.Id)}>{m.Name}</color>  <size=11><color=#A99FB8>{(m.Id == 0 ? "BOT  " : "")}{m.Time:HH:mm}</color></size>", 14, FontBold, TextAnchor.UpperLeft, text, 'L', 64, top, 344, 20);
+                ATxt(c, PcChatUi, m.Text, 14, FontRegular, TextAnchor.UpperLeft, text, 'L', 64, top + 20, 344, 34);
+                top += 54f;
             }
+        }
+
+        [ConsoleCommand("cropcircles.pc.chan")]
+        private void CmdPcChan(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !AppOpen(player, "chat")) return;
+            var ch = arg.GetString(0, "welcome");
+            if (Array.IndexOf(ChatChannels, ch) < 0) return;
+            pcChan[player.userID] = ch;
+            DrawPcWindow(player, "chat");
         }
 
         private string ChatColour(ulong id) => id == 0 ? "#9BE33A" : ChatColours[(int)(id % (ulong)ChatColours.Length)];
@@ -4627,7 +4697,7 @@ namespace Oxide.Plugins
         private void CmdPcSay(ConsoleSystem.Arg arg)
         {
             var player = arg.Player();
-            if (player == null || !AppOpen(player, "chat")) return;
+            if (player == null || !AppOpen(player, "chat") || ChanOf(player) != "general") return;
             var text = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args), 90);
             CuiHelper.DestroyUi(player, PcChatInputUi);   // empty the box
             var ci = new CuiElementContainer(); DrawChatInput(ci); CuiHelper.AddUi(player, ci);
@@ -4640,7 +4710,7 @@ namespace Oxide.Plugins
             // everyone with Pisscord open sees it straight away
             foreach (var p in BasePlayer.activePlayerList)
             {
-                if (!AppOpen(p, "chat")) continue;
+                if (!AppOpen(p, "chat") || ChanOf(p) != "general") continue;
                 CuiHelper.DestroyUi(p, PcChatUi);
                 var c = new CuiElementContainer(); DrawChatMessages(c, p); CuiHelper.AddUi(p, c);
             }
