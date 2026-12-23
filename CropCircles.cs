@@ -2202,17 +2202,28 @@ namespace Oxide.Plugins
             if (!config.LaptopNoPower || desk == null || desk.IsDestroyed || !IsLaptopDesk(desk)) return;
             // An electrical desk works out its power from its input, so a flag alone gets reset: feed it power as if
             // it were wired up (what Rust does when a wire brings power in).
-            var io = desk as IOEntity;
-            if (io != null)
+            // (Always fed, even when it already looks powered: an older version only set the flag, which the save keeps.)
+            // The desk itself, and any electrical part attached to it, gets power.
+            var parts = new List<BaseEntity> { desk };
+            if (desk.children != null) parts.AddRange(desk.children.Where(ch => ch != null && !ch.IsDestroyed));
+            foreach (var part in parts)
             {
-                if (io.IsPowered()) return;
-                io.UpdateFromInput(Mathf.Max(1, io.ConsumptionAmount()), 0);
-                return;
+                var io = part as IOEntity;
+                if (io != null) io.UpdateFromInput(Mathf.Max(1, io.ConsumptionAmount()), 0);
+                if (!part.HasFlag(BaseEntity.Flags.Reserved8)) { part.flags |= BaseEntity.Flags.Reserved8; part.SendNetworkUpdate(); }
             }
-            if (desk.HasFlag(BaseEntity.Flags.Reserved8)) return;
-            desk.flags |= BaseEntity.Flags.Reserved8;
-            desk.SendNetworkUpdate();
         }
+        // What a desk is made of, for the server console (when an admin sits at one): helps if it still says no power.
+        private void DeskReport(BaseEntity desk)
+        {
+            if (desk == null) return;
+            var types = new List<string>(); for (var t = desk.GetType(); t != null && t != typeof(BaseEntity); t = t.BaseType) types.Add(t.Name);
+            var io = desk as IOEntity;
+            var kids = desk.children == null ? "none" : string.Join(", ", desk.children.Where(ch => ch != null).Select(ch => ch.GetType().Name + (ch is IOEntity ? $" (electrical, powered {((IOEntity)ch).IsPowered()})" : "")));
+            Puts($"Dealer PC desk: {desk.ShortPrefabName} is {string.Join(" < ", types)}; flags {desk.flags}; " +
+                 (io != null ? $"electrical, powered {io.IsPowered()}, needs {io.ConsumptionAmount()}" : "not electrical") + $"; attached: {kids}");
+        }
+
         private void PowerAllDesks() { foreach (var d in BaseNetworkable.serverEntities.OfType<ComputerStation>().ToList()) PowerDesk(d); }
         private void OnEntitySpawned(ComputerStation desk) { NextTick(() => PowerDesk(desk)); }
 
@@ -2256,6 +2267,7 @@ namespace Oxide.Plugins
             CuiHelper.DestroyUi(player, LaptopUi);
             laptopDesk[player.userID] = desk;
             PowerDesk(desk);   // switched on as you sit down
+            if (player.IsAdmin && config.LaptopNoPower) DeskReport(desk);
             pcApps.Remove(player.userID);
             pcZ.Remove(player.userID);
             tokeView.Remove(player.userID);
