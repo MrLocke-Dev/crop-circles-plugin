@@ -2200,7 +2200,9 @@ namespace Oxide.Plugins
         private void PowerDesk(BaseEntity desk)
         {
             if (!config.LaptopNoPower || desk == null || desk.IsDestroyed || !IsLaptopDesk(desk)) return;
-            if (!desk.HasFlag(BaseEntity.Flags.Reserved8)) desk.SetFlag(BaseEntity.Flags.Reserved8, true);
+            if (desk.HasFlag(BaseEntity.Flags.Reserved8)) return;
+            desk.flags |= BaseEntity.Flags.Reserved8;   // (set directly: newer Rust builds have no SetFlag here)
+            desk.SendNetworkUpdate();
         }
         private void PowerAllDesks() { foreach (var d in BaseNetworkable.serverEntities.OfType<ComputerStation>().ToList()) PowerDesk(d); }
         private void OnEntitySpawned(ComputerStation desk) { NextTick(() => PowerDesk(desk)); }
