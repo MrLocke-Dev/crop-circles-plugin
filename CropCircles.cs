@@ -788,7 +788,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2533,8 +2533,8 @@ namespace Oxide.Plugins
             }
         }
 
-        // DuckDuckDank: the Toke sites that match what you typed, best match first. Each word of the search counts when
-        // it starts one of a site's keywords (or the other way round, for words of 3+ letters).
+        // DuckDuckDank: the Toke sites that match what you typed, best match first. Each word of the search (even one
+        // letter) counts when it starts one of a site's keywords (or the other way round, for words of 3+ letters).
         private static readonly Dictionary<string, string[]> SiteWords = new Dictionary<string, string[]>
         {
             { "dealer", new[] { "silk", "road", "silkroad", "weed", "bud", "buds", "clone", "clones", "seed", "seeds", "strain", "kush", "grow", "sell", "drug", "drugs", "market", "dealer" } },
@@ -2542,38 +2542,113 @@ namespace Oxide.Plugins
             { "robbin", new[] { "robbinhood", "robinhood", "robin", "robbin", "coin", "coins", "crypto", "convert", "sc", "scrapcoin", "bitcoin", "trade", "cash", "money", "scrap" } },
             { "hitman", new[] { "time", "kill", "timetokill", "hit", "hitman", "bounty", "contract", "contracts", "assassin", "murder" } },
         };
-        // Seized sites: names of long-gone darknet markets with made-up onion addresses (the real format, pointing nowhere;
+        // Seized sites (name, address, description, search words, title): long-gone darknet markets and made-up ones, with made-up onion addresses (the real format, pointing nowhere;
         // from gen/seized_sites.py). They turn up in searches; opening one shows the FIB's seizure page.
         private static readonly string[][] SeizedSites =
         {
-            new[] { "AlphaBay", "bxrzghbu7biv3rhvrjgq7l6gp7azfcanjtiarh2bbmmz5n36ic44l55n.onion", "The biggest market on the network. Weed, guns and stolen logins, all paid in ScrapCoin.", "market drugs weed guns alpha bay" },
-            new[] { "Hansa Market", "an7xsbj426mcqnvcqjjcwgz4dmpoepjsofoy3l5qgwvtiizoc77hh77v.onion", "Fast-growing market with escrow on every order. Thousands of vendors.", "market drugs weed hansa escrow" },
-            new[] { "Dream Market", "hqqrrfs2yarjhgkiiqwxk7ggdi4j3ievqewijigg4gl2caouucwqjrqc.onion", "Long-running market for buds, clones and seeds. Trusted vendors only.", "market drugs weed buds clones seeds dream" },
-            new[] { "Wall Street Market", "yzukvnvw5i3iuwsrr436zdcoyaqakrmswoy5wgofjy3klipt7nt4wjzs.onion", "Premium vendors, multisig escrow, no questions asked.", "market drugs weed wall street" },
-            new[] { "Agora", "da5h5gp4uwplkcrhz45kx5exquq22v23gze4ov2ccohtv6xfdvfzuozg.onion", "Classic marketplace. Weed, gear and guides.", "market drugs weed agora gear" },
-            new[] { "Evolution", "5taguceu5fz32p53xezjdvafjkcauwq7ye6yxempzfjiuspfghoxwv47.onion", "Market and forum in one. Low fees, fast payouts.", "market drugs weed evolution forum" },
-            new[] { "Sheep Marketplace", "6dlcjmveyao4exkumkbfrbrczbb2txmtbi3ipevq3wmkniyhvpuffs6b.onion", "Simple, cheap, no vendor bond. Buy anything.", "market drugs weed sheep" },
-            new[] { "Black Market Reloaded", "7lvb4jv3nlprxbvgb7yslyiecafz7rghvpfj4lwszjuerl3mx2kgbfvb.onion", "Old-school market for guns and gear.", "market guns weapons gear black reloaded" },
-            new[] { "Silk Road 2.0", "fmf4ekxwv34amk4dkufu5u72g3knovb3t72reifiw5palbx3th6jp553.onion", "The original is back. Same camel, new owners.", "market drugs weed silk road silkroad camel" },
-            new[] { "Empire Market", "uljbu7ln56o7f7dk27h4ztqtz3pi3web5fihnd7zesrmsmxtsdvxk6gi.onion", "Clean layout, huge catalogue, auto-shop vendors.", "market drugs weed empire" },
-            new[] { "Hydra Market", "6xsnkihyaehovf5lgkvdkipm5c7bgvx25ksb3y2a22tfdkxbw2uil25p.onion", "Dead drops all over the island. Pick up your order in the bushes.", "market drugs weed hydra drops" },
-            new[] { "Genesis Market", "6bk5jhbtnvg5rrybc6plofmhj5ghcuytzv2v2vwzj6hi3ys2qztoveal.onion", "Stolen logins and bot fingerprints, sold by the thousand.", "market logins accounts genesis bots" },
-            new[] { "DarkMarket", "csxwa2pa2e3ta5n73g2cgu4wdiujjgvecirkkw77mbl3g73cn66prlsz.onion", "The biggest market after AlphaBay. Weed, pills and coin.", "market drugs weed dark coin" },
-            new[] { "Nucleus Market", "mgpafcm5ggslvsow33k3hotombkg3uqi6vtban47tmqfighyy3mefgow.onion", "Stable, cheap and always online. Probably.", "market drugs weed nucleus" },
-            new[] { "Abraxas", "ax45tphzq4667bbuyw2afmz6sjlulywkziypkrxioad27xpg7shd7jlc.onion", "Weed and wax from top-rated growers.", "market drugs weed abraxas wax grow growers" },
-            new[] { "Pandora", "xrk7oevrxrxqat67uehfoarr35hnmr7eci6xgd7n62gcnkw6ii46oggx.onion", "Open market for anything legal and very much not.", "market drugs weed pandora" },
-            new[] { "Outlaw Market", "runq4ljnioqyzd2nstj6tcqcjwhpczpnjyexuwx55f5umtgj2yz6hyhb.onion", "Guns, ammo and armour, shipped to your base.", "market guns weapons ammo armour outlaw" },
-            new[] { "Valhalla", "7fpkl2qwsgbb4c5p4muofmjahdebtea5ijbmu7nflc5zrcf3vgsywj2n.onion", "Nordic market with strict vendor rules.", "market drugs weed valhalla" },
-            new[] { "Berlusconi Market", "iwhpmjylpg32ajje2invh3gvg7vln4hvgabfqxv3mr5qtbgqao54gnok.onion", "Italian market. Clones, buds and guns.", "market drugs weed guns clones berlusconi" },
-            new[] { "Cannazon", "wmfn4ay57eibt4ws3ujixhj5ftkkdqigvzqzt5xsrc47p2xkrdbpukpw.onion", "Weed only. The Amazon of buds.", "market weed buds cannabis cannazon kush" },
-            new[] { "Monopoly Market", "ryvettjr5k7f62tasgywxzpbrz2ifxxxgd3bsel5e3kjcl72wnc233bh.onion", "No wallets, no deposits: pay the vendor directly in SC.", "market drugs weed monopoly coin sc" },
-            new[] { "Incognito Market", "thnfqj3qaztdwcb4clpk4kgkggwmh6h72pcxviy4kb7qha6xizrcztzt.onion", "Weed, pills and a free coin mixer.", "market drugs weed incognito coin mixer" },
-            new[] { "Grams", "k6hxpgbkwhyfn7srewwxkcaiok7m5rghhg2az7giqilybko2yv32zmyd.onion", "The search engine for the dark web. Find any listing.", "search engine grams find" },
-            new[] { "Helix", "3epur4qpqoipwtlz5denn5tlwf46uywdbfyfkzguf5nzyyr64jw76fb4.onion", "Coin mixer. Send your ScrapCoin in, clean coin comes out.", "coin crypto mixer helix sc bitcoin" },
-            new[] { "Bitcoin Fog", "j6pm7oxhfsgeqytpr2sroo6vwd3z2b5rtnqnogwfjsln73yq4htfzncf.onion", "The oldest coin mixer on the network.", "coin crypto mixer fog bitcoin sc" },
-            new[] { "Joker's Stash", "cdzbf6dd2j42q5vjy2uhip2rqvoning3hjnmxi2glqceyasp2g6sq3h3.onion", "Card dumps and fresh logins, by the bundle.", "cards logins dumps joker stash accounts" },
-            new[] { "The Hidden Wiki", "ocletowcketcopmtwcjaqymyw6wvpcvbboaeybt4g5nskpwm7m2lgfwr.onion", "A directory of every site on the Toke network. Links updated daily.", "wiki hidden directory links list" },
-            new[] { "Deer.io", "76rytberd22hvule2df2iex62vdzbhfjfuz2fln7uc5dlyz46dan5msx.onion", "Shop builder: open your own market in five minutes.", "shop market deer builder" },
+            new[] { "AlphaBay", "bxrzghbu7biv3rhvrjgq7l6gp7azfcanjtiarh2bbmmz5n36ic44l55n.onion", "The biggest market on the network. Weed, guns and stolen logins, all paid in ScrapCoin.", "market drugs weed guns alpha bay", "Anonymous marketplace" },
+            new[] { "Hansa Market", "an7xsbj426mcqnvcqjjcwgz4dmpoepjsofoy3l5qgwvtiizoc77hh77v.onion", "Fast-growing market with escrow on every order. Thousands of vendors.", "market drugs weed hansa escrow", "Anonymous marketplace" },
+            new[] { "Dream Market", "hqqrrfs2yarjhgkiiqwxk7ggdi4j3ievqewijigg4gl2caouucwqjrqc.onion", "Long-running market for buds, clones and seeds. Trusted vendors only.", "market drugs weed buds clones seeds dream", "Anonymous marketplace" },
+            new[] { "Wall Street Market", "yzukvnvw5i3iuwsrr436zdcoyaqakrmswoy5wgofjy3klipt7nt4wjzs.onion", "Premium vendors, multisig escrow, no questions asked.", "market drugs weed wall street", "Premium marketplace" },
+            new[] { "Agora", "da5h5gp4uwplkcrhz45kx5exquq22v23gze4ov2ccohtv6xfdvfzuozg.onion", "Weed, gear and guides. Been around since forever.", "market drugs weed agora gear", "Classic marketplace" },
+            new[] { "Evolution", "5taguceu5fz32p53xezjdvafjkcauwq7ye6yxempzfjiuspfghoxwv47.onion", "Market and forum in one. Low fees, fast payouts.", "market drugs weed evolution forum", "Market and forum" },
+            new[] { "Sheep Marketplace", "6dlcjmveyao4exkumkbfrbrczbb2txmtbi3ipevq3wmkniyhvpuffs6b.onion", "Simple, cheap, no vendor bond. Buy anything.", "market drugs weed sheep", "Cheap marketplace" },
+            new[] { "Black Market Reloaded", "7lvb4jv3nlprxbvgb7yslyiecafz7rghvpfj4lwszjuerl3mx2kgbfvb.onion", "Old-school market for guns and gear.", "market guns weapons gear black reloaded", "Guns and gear" },
+            new[] { "Silk Road 2.0", "fmf4ekxwv34amk4dkufu5u72g3knovb3t72reifiw5palbx3th6jp553.onion", "Same camel, new owners. Definitely not a honeypot.", "market drugs weed silk road silkroad camel", "The original is back" },
+            new[] { "Empire Market", "uljbu7ln56o7f7dk27h4ztqtz3pi3web5fihnd7zesrmsmxtsdvxk6gi.onion", "Clean layout, huge catalogue, auto-shop vendors.", "market drugs weed empire", "Anonymous marketplace" },
+            new[] { "Hydra Market", "6xsnkihyaehovf5lgkvdkipm5c7bgvx25ksb3y2a22tfdkxbw2uil25p.onion", "Dead drops all over the island. Pick up your order in the bushes.", "market drugs weed hydra drops", "Dead-drop market" },
+            new[] { "Genesis Market", "6bk5jhbtnvg5rrybc6plofmhj5ghcuytzv2v2vwzj6hi3ys2qztoveal.onion", "Stolen logins and bot fingerprints, sold by the thousand.", "market logins accounts genesis bots", "Account shop" },
+            new[] { "DarkMarket", "csxwa2pa2e3ta5n73g2cgu4wdiujjgvecirkkw77mbl3g73cn66prlsz.onion", "The biggest market after AlphaBay. Weed, pills and coin.", "market drugs weed dark coin", "Anonymous marketplace" },
+            new[] { "Nucleus Market", "mgpafcm5ggslvsow33k3hotombkg3uqi6vtban47tmqfighyy3mefgow.onion", "Stable, cheap and always online. Probably.", "market drugs weed nucleus", "Anonymous marketplace" },
+            new[] { "Abraxas", "ax45tphzq4667bbuyw2afmz6sjlulywkziypkrxioad27xpg7shd7jlc.onion", "Weed and wax from top-rated growers.", "market drugs weed abraxas wax grow growers", "Grower marketplace" },
+            new[] { "Pandora", "xrk7oevrxrxqat67uehfoarr35hnmr7eci6xgd7n62gcnkw6ii46oggx.onion", "Open market for anything legal and very much not.", "market drugs weed pandora", "Open marketplace" },
+            new[] { "Outlaw Market", "runq4ljnioqyzd2nstj6tcqcjwhpczpnjyexuwx55f5umtgj2yz6hyhb.onion", "Guns, ammo and armour, shipped to your base.", "market guns weapons ammo armour outlaw", "Weapons marketplace" },
+            new[] { "Valhalla", "7fpkl2qwsgbb4c5p4muofmjahdebtea5ijbmu7nflc5zrcf3vgsywj2n.onion", "Nordic market with strict vendor rules.", "market drugs weed valhalla", "Nordic marketplace" },
+            new[] { "Berlusconi Market", "iwhpmjylpg32ajje2invh3gvg7vln4hvgabfqxv3mr5qtbgqao54gnok.onion", "Clones, buds and guns, straight from Italy.", "market drugs weed guns clones berlusconi", "Italian marketplace" },
+            new[] { "Cannazon", "wmfn4ay57eibt4ws3ujixhj5ftkkdqigvzqzt5xsrc47p2xkrdbpukpw.onion", "The Amazon of buds. Next-day dead drops.", "market weed buds cannabis cannazon kush", "Weed only" },
+            new[] { "Monopoly Market", "ryvettjr5k7f62tasgywxzpbrz2ifxxxgd3bsel5e3kjcl72wnc233bh.onion", "No wallets, no deposits: pay the vendor directly in SC.", "market drugs weed monopoly coin sc", "Walletless marketplace" },
+            new[] { "Incognito Market", "thnfqj3qaztdwcb4clpk4kgkggwmh6h72pcxviy4kb7qha6xizrcztzt.onion", "Weed, pills and a free coin mixer.", "market drugs weed incognito coin mixer", "Anonymous marketplace" },
+            new[] { "Grams", "k6hxpgbkwhyfn7srewwxkcaiok7m5rghhg2az7giqilybko2yv32zmyd.onion", "The search engine for the dark web. Find any listing.", "search engine grams find", "Search engine" },
+            new[] { "Helix", "3epur4qpqoipwtlz5denn5tlwf46uywdbfyfkzguf5nzyyr64jw76fb4.onion", "Send your ScrapCoin in, clean coin comes out.", "coin crypto mixer helix sc bitcoin", "Coin mixer" },
+            new[] { "Bitcoin Fog", "j6pm7oxhfsgeqytpr2sroo6vwd3z2b5rtnqnogwfjsln73yq4htfzncf.onion", "The oldest coin mixer on the network.", "coin crypto mixer fog bitcoin sc", "Coin mixer" },
+            new[] { "Joker's Stash", "cdzbf6dd2j42q5vjy2uhip2rqvoning3hjnmxi2glqceyasp2g6sq3h3.onion", "Card dumps and fresh logins, by the bundle.", "cards logins dumps joker stash accounts", "Card shop" },
+            new[] { "The Hidden Wiki", "ocletowcketcopmtwcjaqymyw6wvpcvbboaeybt4g5nskpwm7m2lgfwr.onion", "A directory of every site on the Toke network. Links updated daily.", "wiki hidden directory links list", "Link directory" },
+            new[] { "Deer.io", "76rytberd22hvule2df2iex62vdzbhfjfuz2fln7uc5dlyz46dan5msx.onion", "Open your own market in five minutes.", "shop market deer builder", "Shop builder" },
+            new[] { "Tochka", "oa5pojvck3dsbcguimsfsxf4c2jezygds7gn5e6nlwtmsxwo2kc7un4q.onion", "Small market, big reputation. Invite only.", "market drugs weed tochka point", "Anonymous marketplace" },
+            new[] { "White House Market", "kiugv65ti33dqt4o64yt77nib7kj4x67pam5emdjr7d6w3xb2fgxpdwe.onion", "No JavaScript, PGP everything, weed by the brick.", "market drugs weed white house privacy pgp", "Privacy-first marketplace" },
+            new[] { "Versus Market", "gbglq3napoczw2f4rw3kw4izlelbkewanhlz63diii67w4sqp6jxltcu.onion", "Built by vendors, for vendors.", "market drugs weed versus vendors", "Anonymous marketplace" },
+            new[] { "Cannabis Road", "fma2ub2f7ghllcid56ugglnprdp7uemesjzx6t3svkgv77te6djorsbn.onion", "Buds, hash and edibles. Nothing else.", "market weed buds cannabis hash edibles road", "Weed only" },
+            new[] { "Apollon Market", "m3fzfuac2usxmo2iffdbynl6qekynlrnusgxg46xroedasyamcciznez.onion", "Low fees, fast escrow, faster exits.", "market drugs weed apollon escrow", "Anonymous marketplace" },
+            new[] { "Dark0de", "jqonwxmd6o3udxg7yndszlcdevkvce76idfzhobclzyvjky4aaf5whmu.onion", "Exploits, logins and base raid scripts.", "forum hacking hacker exploits logins dark0de", "Hacker forum" },
+            new[] { "ToRReZ", "nbssmlw6kvvkav37hmhf5sywtb34vebsgiusnxxymclsnakfdobtwu3e.onion", "Huge market with a vendor for everything.", "market drugs weed torrez", "Anonymous marketplace" },
+            new[] { "Bohemia", "ed5pd4wmqcnlgcoqj2dcffmfqlxdyqfqxgct6ch6qdazy25goj3rn7h2.onion", "The newest big market. Moving fast.", "market drugs weed bohemia", "Anonymous marketplace" },
+            new[] { "Kush Kingdom", "zcakxwwgcs5vp4xev3g2daesvezgcusuwp4ms37ouvquv2zvfyhxsakp.onion", "Top-shelf OG Kush, Blue Dream and Purple Haze by the box.", "weed kush buds strains kingdom og blue dream purple haze", "Weed only" },
+            new[] { "Bud Bazaar", "azpymwsgkextshozhngpevmrpjjmoyolji2aj65w6wzdzrlo4fsgeaan.onion", "Bags to boxes. Bulk discounts on every strain.", "weed buds bazaar bulk bag box", "Weed market" },
+            new[] { "Green Thumb Seeds", "jlvkhc47rtegodw6g5z4p3oknnswq2rwjxli2v5xlype57iaedq4kxrm.onion", "Rare seeds and clone packs. Ships to any base.", "seeds seed clones clone grow green thumb", "Seed bank" },
+            new[] { "Clone Depot", "rmuyolbxbh6kj44z2yygk3rmkxxro6w6ww7ijyxasuu7gdlowomsnjrd.onion", "100-packs of every strain. Rooted and ready.", "clones clone pack grow depot strains", "Clone shop" },
+            new[] { "Planter Pros", "y767t2qe7otgvoiekswh7rx5z3kc5ogmznerigfzmdqwnk42zht7hzza.onion", "Planters, sprinklers and grow lights. Bulk only.", "grow gear planter planters sprinkler lights", "Grow gear" },
+            new[] { "Hydro Hut", "5pttz2qqevcjeonffs5fr7jlrooleltzigwbqbazzcbxlqeqp5iep7ik.onion", "Water barrels, purifiers and fertiliser by the tonne.", "grow gear water fertiliser hydro", "Grow gear" },
+            new[] { "Sticky Fingers", "ueyimqx2ybxzr7evglrqbnrnylaq476pabgct55xtgr7niblphydrf4u.onion", "The stickiest buds on the island. Ask for the Sour Diesel.", "weed buds sticky sour diesel", "Weed market" },
+            new[] { "Northern Lights Express", "r7erhdh4jeywf35sgu4x5uip3jmzccffslg4kfocsgze2lkutlyowcit.onion", "Northern Lights to your door in under ten minutes.", "weed buds northern lights delivery express", "Weed delivery" },
+            new[] { "White Widow Wholesale", "ww2j4tnlgx6fq7o6ygugi55wclefelhmazbc7zck7qos7pyqqdb3vhhd.onion", "White Widow by the half box. Vendors only.", "weed buds white widow wholesale", "Weed wholesale" },
+            new[] { "Haze Harbour", "mlrkidvj2zya3gqtcn5ob4asji55b54rwq5kdt4wiujbk4zcb6fqv5tp.onion", "Purple Haze shipped by boat to the harbour.", "weed buds purple haze harbour boat", "Weed market" },
+            new[] { "Dank Depot", "jbqo76jsbodzi5juqy6t4hsofahjv5hv4wv3kcvumoxe62c5phtdiklz.onion", "Every strain, every size, every day.", "weed buds dank depot strains", "Weed market" },
+            new[] { "Ganja Grotto", "yjxyz5c3lpoyg7bepnz427iwmvnlhsrkrrspmukdgouc4xgsqr5b5akb.onion", "Cave-grown buds. Very dark, very green.", "weed buds ganja grotto cave", "Weed market" },
+            new[] { "The Dispensary", "5i635sta6zer3hnkdzb2yagdru4sffa6sgzaugzzjkc5746amtdtdfp6.onion", "Medical-grade buds. No prescription needed.", "weed buds dispensary medical", "Weed shop" },
+            new[] { "Rolling Papers Co", "giyevc5xad27ls423wq3nb4dcbiptjuxjajqwqicj4vmh2xcoah3nfe2.onion", "Papers, grinders and pipes for the true connoisseur.", "gear papers grinder pipe rolling smoking", "Smoking gear" },
+            new[] { "Iron Sights", "i6ixljexrqxwash4bbz6agtavwqdjzymu5dgdoxek2df756j6bi666kc.onion", "AKs, LRs and bolties. Fully kitted.", "guns weapons ak lr bolt rifle iron sights", "Gun shop" },
+            new[] { "Trigger Happy", "lyhyasffs3z6m4mjuemkgeo6eiiktvsqctnphsa5rqovtm2uonybqpp2.onion", "Pistols and SMGs for the budget raider.", "guns weapons pistol smg trigger", "Gun shop" },
+            new[] { "Ammo Dump", "zlllf4g2bscl4fk4z7k76krbzonod42f3tmu7ysfmskaxxle3pdyzu5l.onion", "5.56, pistol ammo and shotgun shells by the crate.", "ammo ammunition bullets shells dump guns", "Ammo shop" },
+            new[] { "Boomstick Bros", "apy4d5w35qrintz6lgio4lkpfbuq3tg6sp52miyjoljn4xpntpfhfklt.onion", "Double barrels and pump shotguns. Room clearers.", "guns weapons shotgun pump double boomstick", "Shotgun shop" },
+            new[] { "Rocket Rodeo", "giy7qsybxwkg6rmt42uh5ayxhn6jkptiujdbhdprq2wm5xs65ieq3yzq.onion", "Rockets, C4 and satchels. Bring a wallet.", "raid rockets c4 satchels explosives boom", "Raid supplies" },
+            new[] { "Satchel Shack", "ypity37w6uo23id4s5s74obmwq6kuxgccyjaedpvbdnhsjyhjqncxffj.onion", "Homemade satchels and beancans. Results may vary.", "raid satchels beancans explosives", "Raid supplies" },
+            new[] { "Armour Outlet", "sr7dml3djl5yef2mlzsjwibfoo3f6u4ngkqhuvrxxaa7gfcuozv2l7o5.onion", "Metal facemasks and chestplates. Hazmat on sale.", "armour armor facemask chestplate hazmat", "Armour shop" },
+            new[] { "Raid Crew For Hire", "wumby7prfkywfgdukeswqadqhrz6wybyzt5dyuimobnyuxotlgyyt236.onion", "We raid any base for a cut of the loot.", "raid service crew hire base", "Raid service" },
+            new[] { "Base Builders", "rtpbh4xyf42sq2va46kllspzf4qny3iyj4h6d64hkbjiejgf53eklspr.onion", "Bunkers, compounds and honeycomb on demand.", "base building builders bunker compound honeycomb", "Building service" },
+            new[] { "Door Camper Collective", "3wkca7e5awzyy2ip3fhe6oq5iqxwvnimnew6cqwgx2elllpi4zz3awri.onion", "We sit outside their door so you don't have to.", "door camper camping service", "Camping service" },
+            new[] { "Roof Campers Inc", "h447rx5nmomt22yq3p3isyazybb5p3nti5g4jnsddlttr3fomfhti5e4.onion", "Roof camping as a service. Bring snacks.", "roof camper camping service", "Camping service" },
+            new[] { "Scrap Wash", "532gozejufggqotp4wvqlf4psjywa545ijurj5ooihh3pmtlkg6iy57x.onion", "Dirty scrap in, clean scrap out. Small fee.", "scrap launder laundering wash", "Scrap laundering" },
+            new[] { "Coin Tumbler", "fgbxyphvi7ncfpgf3lpd546nbycmlmdfmdus47a52uklu2ysg6u3vxug.onion", "Tumbles your SC until nobody knows whose it was.", "coin crypto mixer tumbler sc", "Coin mixer" },
+            new[] { "ScrapCoin Doubler", "5zontgt2ksbssriichkwsrevpukstjmrdcqpmznfonz3ugzlwmbcsakn.onion", "Send 10 SC, get 20 back. Guaranteed. Totally real.", "coin crypto doubler sc scam double", "Coin doubler" },
+            new[] { "Satoshi Swap", "3n25fgpfneopcl6wncocf7iztzovuzygxfcj73xsl3higxzw6roy475q.onion", "Swap SC for scrap at the best rates on Toke.", "coin crypto exchange swap sc scrap", "Coin exchange" },
+            new[] { "Cold Wallet Co", "3xwpq6h6nqdj4fqjh7y5xqgokaem6kkyldkilzss4ya3f7gltwv776wb.onion", "Store your SC offline. Lose the key, lose the coin.", "coin crypto wallet cold sc", "Coin wallet" },
+            new[] { "Pump And Dump Club", "jnnxkvnoezh2fpfhrqnpu6swnjnvnsounztmjfi6uwevqyomjbs7yhgk.onion", "We tell you what to buy. You buy it. We sell it.", "coin crypto signals pump dump sc", "Coin signals" },
+            new[] { "Lucky Lootbox", "6wkmaq6lk5qzdaweoqeaw36whtntfyi3iva7rbojfhu5psoqipswriaz.onion", "Spin the box, win a rocket launcher. Or a rock.", "gambling gamble lootbox casino spin", "Gambling" },
+            new[] { "Bandit Casino", "egqpfhlfzrpwgupvxjbqf4l5cwpqmac2zwfz35ulza3vgwi4yyu7657f.onion", "The wheel, the blackjack table and the slots. Bandit Camp rules.", "gambling gamble casino bandit wheel blackjack slots", "Gambling" },
+            new[] { "Scrap Slots", "is5echw5km7awah5hikwgd6uun6quyi4jwxxq7ilbv6cmzwmtrixahcn.onion", "Pull the lever, lose your scrap. The house always wins.", "gambling gamble slots scrap casino", "Gambling" },
+            new[] { "Bet The Base", "e3rxgxuv4kez6go4n5slku4y3shxyfpedzpba2mabedxry2n2shz4g2e.onion", "Wager your whole base on a coin flip.", "gambling gamble bet base coin flip", "Gambling" },
+            new[] { "Fake ID Factory", "rxk2jjlj5lepilrzu4yasbasmyr5l7wbp7jclhyd7po4jgglrv7ftsmd.onion", "New name, new face, new sleeping bag.", "fake id ids identity", "Fake IDs" },
+            new[] { "Account Locker", "lqkeiyxuuiy7pjcvyglj4nfnsmjynd5gefwywrkdhwvc4nw2enn4dp4x.onion", "Aged accounts with 10,000 hours. Instant delivery.", "accounts logins shop aged", "Account shop" },
+            new[] { "Aimbot Alley", "qee3x5vz3zcfip4z6bdnshr2bjyt4ftovuuziid4qhtfmywlpcpp5cvc.onion", "Aim assist, wallhacks and recoil scripts. Undetected*.", "cheats aimbot hacks scripts wallhack recoil", "Cheat shop" },
+            new[] { "Script Kiddies", "3ihzxexkf3vqevbqjm65krzgayketfd3cdcbaxssriqixpt4zvt2rv4n.onion", "Ask for a script, get a virus. Free of charge.", "forum hacking hacker scripts kiddies", "Hacker forum" },
+            new[] { "Zero Day Zone", "4ylors6qw6ieew7meftqjelsq3wmnc77rsej673pneghgh5e4yrctvep.onion", "Fresh exploits every wipe. Admins hate us.", "exploits hacking zero day zone", "Exploit market" },
+            new[] { "Leak Lounge", "e2kuk7s3pa5t7ohi7xpxk5xhghvowqo7h7i5uybf2nz7z3yt4ol63uhp.onion", "Base codes, stash locations and admin passwords.", "leaks forum codes stash passwords lounge", "Leak forum" },
+            new[] { "Code Lock Crackers", "yoikwj2g5uoy7lsnktzynadztiemkma3cvmmisijx5loymibs3c6b7v7.onion", "We crack any four-digit code lock. Eventually.", "code lock crack crackers lockpick service", "Lockpicking service" },
+            new[] { "Stash Finders", "ool3peuwn3sbzogylbabp54k5d7rgpphkflmztblyem2rujqpgefpzh3.onion", "Hidden stashes found and emptied for 50/50.", "stash finders service loot", "Stash service" },
+            new[] { "Heli Hunters", "4uhjr4u4vhefam24sxulnwgahph7xsvc5mufwudruohdrpc3ya5gs4xd.onion", "We take down the Patrol Helicopter so you can loot it.", "heli helicopter hunters mercenaries", "Mercenaries" },
+            new[] { "Bradley Busters", "xuvhrsoj76uqzq5rdqo5wsqvdmrqgu2nzjvsxwqnondik5arxajjeu5z.onion", "Launch Site cleared, Bradley crates yours.", "bradley launch site mercenaries busters", "Mercenaries" },
+            new[] { "Oil Rig Ops", "v3rbkggvxhokqq3msqi2g6f5wul2qnvd2i26qinuyqybvzo65sa5zhju.onion", "Large Oil Rig run, locked crate guaranteed.", "oil rig mercenaries crate ops", "Mercenaries" },
+            new[] { "Cargo Ship Pirates", "vxanjbpyitnmyg777s6fwuij4csyervegatjzd6bz6zoxcytvtwbbn7q.onion", "We board Cargo and bring you the crates.", "cargo ship pirates mercenaries crates", "Mercenaries" },
+            new[] { "Outpost Outlaws", "7rcdsdw3bc6h4biraoiagzvn4n5ll5pkisaj5wz7pacei2mubfqxnsjs.onion", "Banned from Outpost. Still selling.", "outpost outlaws mercenaries", "Mercenaries" },
+            new[] { "Bounty Board", "pce4ddb4f2txdocwsvv34srhodslngqfjsnl6abhc3nletvv3zzloeq6.onion", "Post a bounty on anyone. A cheaper Time To Kill.", "bounty contract contracts kill hit", "Contracts" },
+            new[] { "Silent Contracts", "b6f5l2dcgkze7e3pncmk4dmc5umwxpqv4bxuokc5ptkry2k2pirhqf5f.onion", "Professional, discreet and very expensive.", "contract contracts kill hit hitman silent", "Contracts" },
+            new[] { "Dial-a-Hit", "vfknx7jtgzkzycc33pouwt3x5fn5kq6klpoqd46mgpmv3lmxzvjdixmo.onion", "One call and they're back on the beach.", "contract contracts kill hit hitman dial", "Contracts" },
+            new[] { "Besa Mafia", "33vmk4x2ibvbwlay252aiibhiwfdersipaugnccpdlvqtev6hlddijtj.onion", "International hitmen for hire. Payment up front.", "contract contracts kill hit hitman mafia besa", "Contracts" },
+            new[] { "Toke Times", "upndcl7sookcgtk2z6gypd4ouhfrgy3h3t4wfl6itij2f6l5o5ucg4sf.onion", "News from the Toke network: raids, seizures and drama.", "news times toke", "News" },
+            new[] { "The Daily Puff", "s7ruxzhmeksookip3oph76wtzs7aaxqzw2h25bgykp2yaxuobc7xppub.onion", "The island's favourite tabloid. Mostly gossip.", "news daily puff gossip", "News" },
+            new[] { "Wipe Watch", "qoepmwpqukpfnpvsa4afqjvjre54a3pdjgljelpacivmwdr23qvynryd.onion", "Countdown to the next wipe and who's winning this one.", "news wipe watch countdown", "News" },
+            new[] { "Dread", "hglrsrvjtbuoxnee2smnnz2dsazypcwaddg3nodahnr3mdcejsdyft4r.onion", "The front page of the Toke network.", "forum dread reddit community", "Forum" },
+            new[] { "The Grow Room", "plwry522mqu7lihnyt2sbxafp43ecyw5gc72xphdvlvqlwxlzg4noar5.onion", "Tips, yields and genes. Post your plants.", "forum grow growers genes yields room", "Grower forum" },
+            new[] { "Vendor Hub", "d4xhyrhcoflp5dwh5xbryprf7c4c2ha2igoq3c5njiv3chjyjmc2cwxl.onion", "Where vendors meet, complain and scam each other.", "forum vendors vendor hub", "Vendor forum" },
+            new[] { "Escrow Express", "ky75w3a2mou5pt76b3huf7vdlo2gh2pamrjqhutcny2lhf2uxd5o2f34.onion", "Trade anything with anyone. We hold the coin.", "escrow service coin trade express", "Escrow service" },
+            new[] { "Exit Scam Exchange", "jqblmhdzadia65yffoi7dnwjcsdm644st2jtxt4acdqqyvsqgirou22s.onion", "Deposits open. Withdrawals coming soon.", "coin crypto exchange exit scam sc", "Coin exchange" },
+            new[] { "Onion Mail", "3j7z72m4526zxbvrynk7e2sp6atp7onpth5gnn4irxm5k22wqes2hzon.onion", "Anonymous email. Nobody reads it, not even you.", "email mail onion", "Email" },
+            new[] { "Secure Drop Box", "3fjv5jurrcvuk7aawpd77z4ugd2fxz5dtezi5kyioahzouj2iqczjfrt.onion", "Drop files, drop names, drop out.", "files drop box secure", "File drop" },
+            new[] { "Toke Chat", "zddphm2bcmpdzkjoqtcokfpbmla32ievt5hm7nini6waja2ef67rov4y.onion", "Anonymous chat rooms for every trade.", "chat rooms toke", "Chat" },
+            new[] { "The Onion Herald", "kaa2xsc3mrtcin642loq64nx27fpkqy4difltyfj3yy6ytey3truvifa.onion", "All the news that's fit to hide.", "news herald onion", "News" },
+            new[] { "Dark Pages", "w4crrjbnvotmvxiqpreqzisfbdo2xbyherispvpkvlhvcyefoymgqhrc.onion", "The phone book of the Toke network.", "directory links pages list", "Link directory" },
+            new[] { "Torch", "wxtv6gubujlyk6vqc5muy5a67oba5rsnteyuvd6hy6uijtvtezywahp6.onion", "The oldest search engine on the network. Slow but honest.", "search engine torch find", "Search engine" },
+            new[] { "Ahmia", "som22zag35kni57orqrbjq533dbaoeogruitambmp2ixdf4esgdlv7mx.onion", "Search that skips the scams. Mostly.", "search engine ahmia find", "Search engine" },
         };
         private static int SeizedIndex(string page) { int i; return page != null && page.StartsWith("seized:") && int.TryParse(page.Substring(7), out i) && i >= 0 && i < SeizedSites.Length ? i : -1; }
         private static string[] WordsFor(string id) { var i = SeizedIndex(id); return i >= 0 ? SeizedSites[i][3].Split(' ') : SiteWords[id]; }
@@ -2586,13 +2661,13 @@ namespace Oxide.Plugins
             if (config.RobbinEnabled) all.Add(new[] { "robbin", "site_robbin.png", "robbinhood.onion", "Robbinhood: convert ScrapCoin to scrap", $"Commission-free crypto. We pay {rate}x for your SC." });
             if (config.HitmanEnabled) all.Add(new[] { "hitman", "site_hitman.png", "timetokill.onion", "Time To Kill: contracts on players", "Put a price on someone's head. Paid in ScrapCoin." });
             for (var i = 0; i < SeizedSites.Length; i++)
-                all.Add(new[] { "seized:" + i, "site_seized.png", SeizedSites[i][1], SeizedSites[i][0] + ": hidden service", SeizedSites[i][2] });
+                all.Add(new[] { "seized:" + i, "site_seized.png", SeizedSites[i][1], SeizedSites[i][0] + ": " + SeizedSites[i][4], SeizedSites[i][2] });
             return all;
         }
         private static string Cap(string t) => string.IsNullOrEmpty(t) ? t : char.ToUpperInvariant(t[0]) + t.Substring(1);
         private List<string[]> TokeFind(string query)
         {
-            var words = Regex.Split((query ?? "").ToLowerInvariant(), "[^a-z0-9]+").Where(w => w.Length >= 2).ToList();
+            var words = Regex.Split((query ?? "").ToLowerInvariant(), "[^a-z0-9]+").Where(w => w.Length >= 1).ToList();   // one letter is enough
             return TokeSites()
                 .Select((site, i) => new { site, i, score = words.Count(w => WordsFor(site[0]).Any(k => k.StartsWith(w) || (w.Length >= 3 && w.StartsWith(k)))) })
                 .Where(x => x.score > 0).OrderByDescending(x => x.score).ThenBy(x => x.i).Select(x => x.site).ToList();
@@ -2622,16 +2697,125 @@ namespace Oxide.Plugins
         // The FIB's seizure page, shown by every seized site.
         private void DrawSeized(CuiElementContainer c, int i)
         {
-            APanel(c, page, "#0B1A33", 'S', 0, 0, 0, 395);
-            APanel(c, page, "#D8B45A", 'S', 0, 0, 0, 4);
-            AImg(c, page, "fib_seal.png", 'L', 40, 60, 180, 180);
-            TT(c, "THIS HIDDEN SERVICE", 28, true, TextAnchor.MiddleLeft, "#F3EFFA", 'L', 250, 52, 520, 34);
-            TT(c, "HAS BEEN SEIZED", 28, true, TextAnchor.MiddleLeft, "#D8B45A", 'L', 250, 86, 520, 34);
-            ATxt(c, page, $"The Federal Investigation Bureau (FIB) has seized {SeizedSites[i][0]} as part of a coordinated law enforcement action against markets on the Toke network.", 14, FontRegular, TextAnchor.UpperLeft, "0.95 0.94 0.98 1", 'L', 250, 132, 500, 60);
-            ATxt(c, page, "Operation Sticky Fingers. Every order, wallet and message on this server is now in our hands.", 12, FontRegular, TextAnchor.UpperLeft, Hex(TMuted), 'L', 250, 196, 500, 40);
-            APanel(c, page, "#D8B45A", 'L', 40, 270, 704, 1);
-            TT(c, "Crop Circles Server Police  ·  Toke Network Task Force  ·  FIB Cyber Division", 12, true, TextAnchor.MiddleCenter, "#D8B45A", 'L', 40, 282, 704, 24);
-            TT(c, SeizedSites[i][1], 11, false, TextAnchor.MiddleCenter, Hex(TMuted), 'L', 40, 312, 704, 18);
+            // in the browser theme: a rounded dark card, the sites' marker font, red for the bad news
+            AImg(c, page, "fib_card.png", 'L', 40, 24, 704, 330);
+            AImg(c, page, "fib_seal.png", 'L', 72, 60, 170, 170);
+            ATxt(c, page, "This hidden service", 28, FontMarker, TextAnchor.MiddleLeft, Hex(TText), 'L', 270, 56, 450, 36);
+            ATxt(c, page, "has been seized", 28, FontMarker, TextAnchor.MiddleLeft, Hex("#FF5A5A"), 'L', 270, 92, 450, 36);
+            ATxt(c, page, $"The Federal Investigation Bureau (FIB) has seized {SeizedSites[i][0]} as part of a coordinated law enforcement action against markets on the Toke network.", 14, FontRegular, TextAnchor.UpperLeft, Hex(TText), 'L', 270, 140, 450, 60);
+            ATxt(c, page, "Operation Sticky Fingers. Every order, wallet and message on this server is now in our hands.", 12, FontRegular, TextAnchor.UpperLeft, Hex(TMuted), 'L', 270, 204, 450, 36);
+            APanel(c, page, TLine, 'L', 41, 262, 702, 1);
+            TT(c, "Crop Circles Server Police  ·  Toke Network Task Force  ·  FIB Cyber Division", 12, true, TextAnchor.MiddleCenter, TGreen, 'L', 40, 276, 704, 24);
+            TT(c, SeizedSites[i][1], 11, false, TextAnchor.MiddleCenter, TMuted, 'L', 40, 306, 704, 18);
+        }
+
+        // Images, Videos and News on DuckDuckDank: a mix picked from the search words (the same search always shows the
+        // same things). Images: GrowTube covers and bud pictures; Videos: GrowTube videos (they open in GrowTube); News:
+        // made-up headlines from the network's news sites (all seized, so they open the FIB's page).
+        private static readonly string[][] TokeNews =
+        {
+            new[] { "Toke Times", "FIB takes down AlphaBay in dawn raid", "Agents seized the market's servers and every wallet on them. Vendors are moving to Silk Road." },
+            new[] { "Toke Times", "ScrapCoin spikes 3x, then crashes", "Traders who bought at the top are now selling at the bottom. Nobody saw it coming, except everyone." },
+            new[] { "The Daily Puff", "Local grower's OG Kush wins best bud", "Judges praised its yield, its smell and its owner's very strong base." },
+            new[] { "The Daily Puff", "Man raided three times in one night", "\"I put the code lock on the wrong door,\" he told reporters from the beach." },
+            new[] { "Wipe Watch", "Wipe day countdown: who's winning?", "Three clans hold the big monuments. Everyone else holds a grudge." },
+            new[] { "Wipe Watch", "Biggest base on the server is just a stone hut", "It's 400 stone huts glued together. Raiders say it took 90 rockets." },
+            new[] { "The Onion Herald", "Robbinhood users ask where their coin went", "Customers say Robbinhood promised 2x for their SC. Their balances say otherwise." },
+            new[] { "The Onion Herald", "Time To Kill: contracts up 300% this wipe", "\"Business is booming,\" says an anonymous spokesperson, from behind a door camper." },
+            new[] { "Toke Times", "Bud prices drop as Box orders flood Silk Road", "Buyers are paying less per gram, and growers are planting more planters." },
+            new[] { "The Daily Puff", "Scientist on Cargo Ship found growing weed", "The plants were thriving. The scientist was not." },
+            new[] { "Wipe Watch", "Oil Rig crate goes missing for the fifth time", "Suspects include every single person on the server." },
+            new[] { "The Onion Herald", "Toke Browser adds scam warnings", "Users can now mark potential scams in red. Robbinhood says this is unfair." },
+            new[] { "Toke Times", "Armory sells out of rockets before raid night", "Buyers on the Wanted board are paying over the odds for launchers." },
+            new[] { "The Daily Puff", "Duck spotted using DuckDuckDank", "The duck searched for \"bread\" and found nothing. Experts say the duck should try weed." },
+            new[] { "Wipe Watch", "Patrol helicopter shot down with a bow", "\"It took 412 arrows,\" said the archer. \"Worth it.\"" },
+            new[] { "The Onion Herald", "Silk Road 2.0 seized, again", "The FIB says it has seized Silk Road 2.0 for the second time this week." },
+        };
+        private static List<int> TokeShuffle(string query, string tab, int n)
+        {
+            var seed = 7;
+            foreach (var ch in (query ?? "").ToLowerInvariant() + tab) seed = (seed * 31 + ch) % 65521;
+            var order = Enumerable.Range(0, n).ToList();
+            for (var i = n - 1; i > 0; i--) { seed = (seed * 75 + 74) % 65537; var j = seed % (i + 1); var t = order[i]; order[i] = order[j]; order[j] = t; }
+            return order;
+        }
+        private void DrawTokeTab(CuiElementContainer c, TokeView v)
+        {
+            var outer = page; var list = CuiHelper.GetGuid();
+            var h = v.Tab == "images" ? 3 * 124f : v.Tab == "videos" ? 6 * 86f : 8 * 74f;
+            c.Add(new CuiElement
+            {
+                Parent = page, Name = list,
+                Components =
+                {
+                    new CuiImageComponent { Color = "0 0 0 0" },
+                    new CuiScrollViewComponent
+                    {
+                        Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(303f, h + 8f))}", OffsetMax = "0 0" },
+                        VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
+                    },
+                    RectA('L', 0, 88, 784, 307)
+                }
+            });
+            page = list;
+            if (v.Tab == "images")
+            {
+                // GrowTube covers (open the video) and bud pictures (open Silk Road), 4 across
+                var strains = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).ToList();
+                var pick = TokeShuffle(v.Query, "images", TubeVideos.Length + strains.Count).Take(12).ToList();
+                for (var k = 0; k < pick.Count; k++)
+                {
+                    var x = 68f + (k % 4) * 170f; var y = 8f + (k / 4) * 124f; var i = pick[k];
+                    if (i < TubeVideos.Length)
+                    {
+                        AImg(c, page, TubeVideos[i].Cover, 'L', x, y, 160, 90);
+                        TT(c, TubeVideos[i].Title, 11, false, TextAnchor.UpperLeft, TText, 'L', x, y + 94, 160, 28);
+                        TokeBtn(c, "tube " + i, 'L', x, y, 160, 120);
+                    }
+                    else
+                    {
+                        var st = strains[i - TubeVideos.Length];
+                        APanel(c, page, TChip, 'L', x, y, 160, 90);
+                        AImg(c, page, st.BudIcon, 'L', x + 50, y + 15, 60, 60);
+                        TT(c, $"{st.Name} buds", 11, false, TextAnchor.UpperLeft, TText, 'L', x, y + 94, 160, 28);
+                        TokeBtn(c, "go dealer", 'L', x, y, 160, 120);
+                    }
+                }
+            }
+            else if (v.Tab == "videos")
+            {
+                // GrowTube videos: they open in GrowTube
+                var pick = TokeShuffle(v.Query, "videos", TubeVideos.Length).Take(6).ToList();
+                for (var k = 0; k < pick.Count; k++)
+                {
+                    var y = 8f + k * 86f; var i = pick[k]; var vd = TubeVideos[i];
+                    AImg(c, page, vd.Cover, 'L', 68, y, 128, 72);
+                    TT(c, vd.Len, 10, true, TextAnchor.MiddleRight, TText, 'L', 68, y + 54, 122, 16);
+                    TT(c, vd.Title, 15, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', 208, y + 2, 560, 22);
+                    TT(c, $"GrowTube · @CropCirclesTV · {TubeNum(TubeViews(i))} views · {vd.Ago}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 208, y + 26, 560, 16);
+                    TT(c, vd.Desc, 12, false, TextAnchor.UpperLeft, TText, 'L', 208, y + 44, 560, 30);
+                    TokeBtn(c, "tube " + i, 'L', 68, y, 700, 76);
+                }
+            }
+            else
+            {
+                // News: from the network's news sites (all seized now)
+                var pick = TokeShuffle(v.Query, "news", TokeNews.Length).Take(8).ToList();
+                for (var k = 0; k < pick.Count; k++)
+                {
+                    var y = 8f + k * 74f; var n = TokeNews[pick[k]];
+                    var site = Array.FindIndex(SeizedSites, ss => ss[0] == n[0]);
+                    TPill(c, TChip, 'L', 68, y + 1, 28, 28);
+                    AImg(c, page, "site_seized.png", 'L', 74, y + 7, 16, 16);
+                    TT(c, $"{n[0]} · {1 + (pick[k] * 7 + k) % 23}h ago", 12, true, TextAnchor.MiddleLeft, TText, 'L', 104, y, 400, 16);
+                    TT(c, site >= 0 ? "http://" + SeizedSites[site][1].Substring(0, 30) + "…" : "", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 104, y + 15, 400, 16);
+                    TT(c, n[1], 17, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', 68, y + 32, 700, 22);
+                    TT(c, n[2], 12, false, TextAnchor.MiddleLeft, TText, 'L', 68, y + 54, 700, 18);
+                    if (site >= 0) TokeBtn(c, "go seized:" + site, 'L', 68, y, 700, 72);
+                }
+            }
+            page = outer;
         }
 
         // DuckDuckDank's results page, laid out like DuckDuckGo's: logo, search box and tagline; tabs; results on the
@@ -2661,7 +2845,7 @@ namespace Oxide.Plugins
             TokeBtn(c, "search", 'L', 478, 10, 38, 36);
             TT(c, "Private. Protected. Pretty high.", 12, true, TextAnchor.MiddleRight, TMuted, 'R', 12, 14, 240, 28);
             // tabs
-            var tabs = new[] { "All", "Images", "Videos", "News", "More" };
+            var tabs = new[] { "All", "Images", "Videos", "News" };
             var tx = 68f;
             for (var i = 0; i < tabs.Length; i++)
             {
@@ -2675,18 +2859,17 @@ namespace Oxide.Plugins
             TT(c, "Private", 12, true, TextAnchor.MiddleLeft, TGreen, 'R', 132, 54, 60, 24);
             TT(c, "Safe search: off", 12, true, TextAnchor.MiddleRight, TMuted, 'R', 12, 54, 116, 24);
             APanel(c, page, TLine, 'S', 0, 81, 0, 1);
-            if (v.Tab != "all")
-            {
-                TT(c, $"No {v.Tab} for \"{v.Query}\" on the Toke network.", 13, false, TextAnchor.MiddleLeft, TText, 'L', 68, 100, 600, 20);
-                TT(c, "Try All.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 68, 122, 600, 18);
-                return;
-            }
+            if (v.Tab != "all") { DrawTokeTab(c, v); return; }
             var sites = TokeFind(v.Query);
+            var top0 = 4f;
             if (sites.Count == 0)
             {
-                TT(c, $"No results for \"{v.Query}\".", 15, true, TextAnchor.MiddleLeft, TText, 'L', 68, 100, 600, 22);
-                TT(c, "Nothing on the Toke network matches that. Try weed, clones, guns, coin or contract.", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 68, 124, 600, 18);
-                return;
+                // nothing found: suggest a few other sites (the real ones first, then some picked from the search words)
+                var all = TokeSites();
+                var real = all.Where(x => SeizedIndex(x[0]) < 0).ToList();
+                var others = all.Where(x => SeizedIndex(x[0]) >= 0).ToList();
+                sites = real.Take(2).Concat(TokeShuffle(v.Query, "suggest", others.Count).Take(3).Select(i => others[i])).ToList();
+                top0 = 60f;
             }
             // the results column scrolls when there are lots
             var outer = page; var list = CuiHelper.GetGuid();
@@ -2699,16 +2882,21 @@ namespace Oxide.Plugins
                     new CuiScrollViewComponent
                     {
                         Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
-                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(303f, sites.Count * 76f + 4f))}", OffsetMax = "0 0" },
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(303f, top0 + sites.Count * 76f))}", OffsetMax = "0 0" },
                         VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
                     },
                     RectA('L', 0, 88, 784, 307)
                 }
             });
             page = list;
+            if (top0 > 4f)
+            {
+                TT(c, $"No results for \"{v.Query}\".", 15, true, TextAnchor.MiddleLeft, TText, 'L', 68, 4, 600, 22);
+                TT(c, "Nothing on the Toke network matches that. Try these instead:", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', 68, 28, 600, 18);
+            }
             for (var i = 0; i < sites.Count; i++)
             {
-                var y = 4f + i * 76f; var r = sites[i]; var x = 16f;
+                var y = top0 + i * 76f; var r = sites[i]; var x = 68f;   // in line with the search bar
                 if (markScams && IsScamSite(r[0]))
                 {
                     AImg(c, page, "scam_result.png", 'L', x - 8, y - 4, 456, 78);
@@ -3278,8 +3466,17 @@ namespace Oxide.Plugins
                 }
                 case "search": if (v.Query.Length == 0) return; v.Tab = "all"; TokeGo(v, "search"); break;
                 case "menu": v.Menu = !v.Menu; break;
+                case "tube":   // a video from DuckDuckDank's Images or Videos: open it in GrowTube
+                {
+                    var n = arg.GetInt(1, -1);
+                    if (n < 0 || n >= TubeVideos.Length || Array.IndexOf(PcApps, "tube") < 0) return;
+                    TubeWatch(player, n);
+                    SetApp(player, "tube", PcApp.Open);
+                    DrawPcApp(player);
+                    return;
+                }
                 case "edit": { var e2 = arg.GetString(1); v.Edit = e2 == "addr" || e2 == "q" ? e2 : ""; v.Menu = false; break; }
-                case "tab": { var t2 = arg.GetString(1); if (t2 != "all" && t2 != "images" && t2 != "videos" && t2 != "news" && t2 != "more") return; v.Tab = t2; break; }
+                case "tab": { var t2 = arg.GetString(1); if (t2 != "all" && t2 != "images" && t2 != "videos" && t2 != "news") return; v.Tab = t2; break; }
                 case "addr":   // typed in the address bar
                 {
                     var typed = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args.Skip(1)), 60).Trim();
@@ -4112,6 +4309,16 @@ namespace Oxide.Plugins
             }
         }
 
+        // Open a video's watch page (and count the view, and put it in History).
+        private void TubeWatch(BasePlayer player, int n)
+        {
+            if (tube == null) tube = new TubeData();
+            var v = TubeOf(player);
+            v.Page = "watch"; v.Vid = n; v.Help = false; v.Pid = TubePid();
+            long seen; tube.Views.TryGetValue("v" + n, out seen); tube.Views["v" + n] = seen + 1;
+            var hist = TubeList(tube.History, player.userID); hist.Remove(n); hist.Insert(0, n); if (hist.Count > 30) hist.RemoveAt(30);
+        }
+
         [ConsoleCommand("cropcircles.tube")]
         private void CmdTube(ConsoleSystem.Arg arg)
         {
@@ -4131,9 +4338,7 @@ namespace Oxide.Plugins
                 case "chip": if (n < 0 || n >= TubeTopics.Length) return; v.Chip = n; v.Num = 0; break;
                 case "watch":
                     if (n < 0 || n >= count) return;
-                    v.Page = "watch"; v.Vid = n; v.Help = false; v.Pid = TubePid();
-                    long seen; tube.Views.TryGetValue("v" + n, out seen); tube.Views["v" + n] = seen + 1;
-                    var hist = TubeList(tube.History, id); hist.Remove(n); hist.Insert(0, n); if (hist.Count > 30) hist.RemoveAt(30);
+                    TubeWatch(player, n);
                     break;
                 case "play": v.Pid = TubePid(); note = "Still not working. Try again later."; break;
                 case "learn": v.Help = true; break;
