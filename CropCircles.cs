@@ -792,6 +792,7 @@ namespace Oxide.Plugins
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
+            for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
             if (!string.IsNullOrEmpty(config.HomeGrownImage)) files.Add(config.HomeGrownImage);
             return files;
         }
@@ -2439,7 +2440,7 @@ namespace Oxide.Plugins
                 TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
                 AImg(c, page, scamHere ? "addr_bar_scam.png" : "addr_bar.png", 'L', 118, 5, 570, 30);
                 if (scamHere) TT(c, "Potential scam", 12, true, TextAnchor.MiddleRight, "#FF5A5A", 'L', 540, 6, 136, 28);
-                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : tv.Page == "hitman" ? "site_hitman.png" : SeizedIndex(tv.Page) >= 0 ? "site_seized.png" : "app_toke.png", 'L', 132, 12, 16, 16);
+                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : tv.Page == "hitman" ? "site_hitman.png" : SeizedIndex(tv.Page) >= 0 ? $"seized_{SeizedIndex(tv.Page)}.png" : "app_toke.png", 'L', 132, 12, 16, 16);
                 // the address bar can be typed in: an address goes there, anything else is searched
                 var addr = tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "hitman" ? "timetokill.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : SeizedIndex(tv.Page) >= 0 ? SeizedSites[SeizedIndex(tv.Page)][1] : "about:toke";
                 if (tv.Edit == "addr")   // clicked: an empty box with the cursor in it (Enter goes, clicking away puts the address back)
@@ -2661,7 +2662,7 @@ namespace Oxide.Plugins
             if (config.RobbinEnabled) all.Add(new[] { "robbin", "site_robbin.png", "robbinhood.onion", "Robbinhood: convert ScrapCoin to scrap", $"Commission-free crypto. We pay {rate}x for your SC." });
             if (config.HitmanEnabled) all.Add(new[] { "hitman", "site_hitman.png", "timetokill.onion", "Time To Kill: contracts on players", "Put a price on someone's head. Paid in ScrapCoin." });
             for (var i = 0; i < SeizedSites.Length; i++)
-                all.Add(new[] { "seized:" + i, "site_seized.png", SeizedSites[i][1], SeizedSites[i][0] + ": " + SeizedSites[i][4], SeizedSites[i][2] });
+                all.Add(new[] { "seized:" + i, $"seized_{i}.png", SeizedSites[i][1], SeizedSites[i][0] + ": " + SeizedSites[i][4], SeizedSites[i][2] });
             return all;
         }
         private static string Cap(string t) => string.IsNullOrEmpty(t) ? t : char.ToUpperInvariant(t[0]) + t.Substring(1);
@@ -2689,9 +2690,9 @@ namespace Oxide.Plugins
                     RectA(side, x - 34, y + 1, w - 140, 34)
                 }
             });
-            TPill(c, TGreen, side, x + w / 2 - 50, y + 4, 84, 28);
-            TT(c, "Search", 12, true, TextAnchor.MiddleCenter, "#12200A", side, x + w / 2 - 50, y + 4, 84, 28);
-            TokeBtn(c, "search", side, x + w / 2 - 50, y + 4, 84, 28);
+            TPill(c, TGreen, side, x + w / 2 - 46, y + 4, 84, 28);   // 4 from the edge all round
+            TT(c, "Search", 12, true, TextAnchor.MiddleCenter, "#12200A", side, x + w / 2 - 46, y + 4, 84, 28);
+            TokeBtn(c, "search", side, x + w / 2 - 46, y + 4, 84, 28);
         }
 
         // The FIB's seizure page, shown by every seized site.
@@ -2731,6 +2732,24 @@ namespace Oxide.Plugins
             new[] { "Wipe Watch", "Patrol helicopter shot down with a bow", "\"It took 412 arrows,\" said the archer. \"Worth it.\"" },
             new[] { "The Onion Herald", "Silk Road 2.0 seized, again", "The FIB says it has seized Silk Road 2.0 for the second time this week." },
         };
+        // Made-up results about the seized sites (photos, videos and news), from these templates.
+        private static readonly string[] FakePhoto = { "{0} homepage", "{0} vendor page", "{0} logo", "{0} login screen", "{0} listing" };
+        private static readonly string[] FakeVideo = { "Is {0} legit? (honest review)", "{0} walkthrough for beginners", "{0} got seized?!", "Exit scam story: {0}", "{0} vs Silk Road: which is better?", "I tried {0} for a whole wipe" };
+        private static readonly string[] FakeNews = { "FIB seizes {0}", "{0} admins arrested in dawn raid", "{0} goes offline, users panic", "Is {0} coming back?", "{0} vendors move to Silk Road", "Inside the fall of {0}" };
+        private static readonly string[] NewsSites = { "Toke Times", "The Daily Puff", "Wipe Watch", "The Onion Herald" };
+        // two picks merged: pattern says which list each slot takes from
+        private static List<KeyValuePair<bool, int>> TokeMix(List<int> a, List<int> b, string pattern, int total)
+        {
+            var o = new List<KeyValuePair<bool, int>>(); int ia = 0, ib = 0;
+            for (var k = 0; k < total; k++)
+            {
+                var fromA = pattern[k % pattern.Length] == 'a';
+                if (fromA && ia < a.Count) o.Add(new KeyValuePair<bool, int>(true, a[ia++]));
+                else if (ib < b.Count) o.Add(new KeyValuePair<bool, int>(false, b[ib++]));
+            }
+            return o;
+        }
+
         private static List<int> TokeShuffle(string query, string tab, int n)
         {
             var seed = 7;
@@ -2742,7 +2761,7 @@ namespace Oxide.Plugins
         private void DrawTokeTab(CuiElementContainer c, TokeView v)
         {
             var outer = page; var list = CuiHelper.GetGuid();
-            var h = v.Tab == "images" ? 3 * 124f : v.Tab == "videos" ? 6 * 86f : 8 * 74f;
+            var h = v.Tab == "images" ? 5 * 124f : v.Tab == "videos" ? 12 * 86f : 16 * 74f;
             c.Add(new CuiElement
             {
                 Parent = page, Name = list,
@@ -2759,15 +2778,23 @@ namespace Oxide.Plugins
                 }
             });
             page = list;
+            var ns = SeizedSites.Length;
             if (v.Tab == "images")
             {
-                // GrowTube covers (open the video) and bud pictures (open Silk Road), 4 across
+                // the seized sites' pictures (dark web only), 4 across
                 var strains = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).ToList();
-                var pick = TokeShuffle(v.Query, "images", TubeVideos.Length + strains.Count).Take(12).ToList();
-                for (var k = 0; k < pick.Count; k++)
+                var mix = TokeMix(new List<int>(), TokeShuffle(v.Query, "images2", ns).Take(20).ToList(), "b", 20);
+                for (var k = 0; k < mix.Count; k++)
                 {
-                    var x = 68f + (k % 4) * 170f; var y = 8f + (k / 4) * 124f; var i = pick[k];
-                    if (i < TubeVideos.Length)
+                    var x = 68f + (k % 4) * 170f; var y = 8f + (k / 4) * 124f; var i = mix[k].Value;
+                    if (!mix[k].Key)
+                    {
+                        APanel(c, page, TChip, 'L', x, y, 160, 90);
+                        AImg(c, page, $"seized_{i}.png", 'L', x + 56, y + 21, 48, 48);
+                        TT(c, string.Format(FakePhoto[(i + k) % FakePhoto.Length], SeizedSites[i][0]), 11, false, TextAnchor.UpperLeft, TText, 'L', x, y + 94, 160, 28);
+                        TokeBtn(c, "go seized:" + i, 'L', x, y, 160, 120);
+                    }
+                    else if (i < TubeVideos.Length)
                     {
                         AImg(c, page, TubeVideos[i].Cover, 'L', x, y, 160, 90);
                         TT(c, TubeVideos[i].Title, 11, false, TextAnchor.UpperLeft, TText, 'L', x, y + 94, 160, 28);
@@ -2785,37 +2812,78 @@ namespace Oxide.Plugins
             }
             else if (v.Tab == "videos")
             {
-                // GrowTube videos: they open in GrowTube
-                var pick = TokeShuffle(v.Query, "videos", TubeVideos.Length).Take(6).ToList();
-                for (var k = 0; k < pick.Count; k++)
+                // made-up videos about the seized sites (dark web only)
+                var mix = TokeMix(new List<int>(), TokeShuffle(v.Query, "videos2", ns).Take(12).ToList(), "b", 12);
+                for (var k = 0; k < mix.Count; k++)
                 {
-                    var y = 8f + k * 86f; var i = pick[k]; var vd = TubeVideos[i];
-                    AImg(c, page, vd.Cover, 'L', 68, y, 128, 72);
-                    TT(c, vd.Len, 10, true, TextAnchor.MiddleRight, TText, 'L', 68, y + 54, 122, 16);
-                    TT(c, vd.Title, 15, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', 208, y + 2, 560, 22);
-                    TT(c, $"GrowTube · @CropCirclesTV · {TubeNum(TubeViews(i))} views · {vd.Ago}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 208, y + 26, 560, 16);
-                    TT(c, vd.Desc, 12, false, TextAnchor.UpperLeft, TText, 'L', 208, y + 44, 560, 30);
-                    TokeBtn(c, "tube " + i, 'L', 68, y, 700, 76);
+                    var y = 8f + k * 86f; var i = mix[k].Value;
+                    if (mix[k].Key)
+                    {
+                        var vd = TubeVideos[i];
+                        AImg(c, page, vd.Cover, 'L', 68, y, 128, 72);
+                        TT(c, vd.Len, 10, true, TextAnchor.MiddleRight, TText, 'L', 68, y + 54, 122, 16);
+                        TT(c, vd.Title, 15, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', 208, y + 2, 560, 22);
+                        TT(c, $"GrowTube · @CropCirclesTV · {TubeNum(TubeViews(i))} views · {vd.Ago}", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 208, y + 26, 560, 16);
+                        TT(c, vd.Desc, 12, false, TextAnchor.UpperLeft, TText, 'L', 208, y + 44, 560, 30);
+                        TokeBtn(c, "tube " + i, 'L', 68, y, 700, 76);
+                    }
+                    else
+                    {
+                        var len = $"{3 + (i * 7 + k) % 17}:{(i * 13 + k * 7) % 60:00}";
+                        APanel(c, page, TChip, 'L', 68, y, 128, 72);
+                        AImg(c, page, $"seized_{i}.png", 'L', 112, y + 16, 40, 40);
+                        TT(c, len, 10, true, TextAnchor.MiddleRight, TText, 'L', 68, y + 54, 122, 16);
+                        TT(c, string.Format(FakeVideo[(i + k) % FakeVideo.Length], SeizedSites[i][0]), 15, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', 208, y + 2, 560, 22);
+                        TT(c, $"{SeizedSites[i][0]} · {(i * 37 + k * 11) % 900 + 12}K views · {(i + k) % 6 + 1} days ago", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 208, y + 26, 560, 16);
+                        TT(c, SeizedSites[i][2], 12, false, TextAnchor.UpperLeft, TText, 'L', 208, y + 44, 560, 30);
+                        TokeBtn(c, "go seized:" + i, 'L', 68, y, 700, 76);
+                    }
                 }
             }
             else
             {
-                // News: from the network's news sites (all seized now)
-                var pick = TokeShuffle(v.Query, "news", TokeNews.Length).Take(8).ToList();
-                for (var k = 0; k < pick.Count; k++)
+                // headlines from the network's news sites, and made-up stories about the seized sites
+                var mix = TokeMix(TokeShuffle(v.Query, "news", TokeNews.Length).Take(8).ToList(), TokeShuffle(v.Query, "news2", ns).Take(8).ToList(), "ab", 16);
+                for (var k = 0; k < mix.Count; k++)
                 {
-                    var y = 8f + k * 74f; var n = TokeNews[pick[k]];
-                    var site = Array.FindIndex(SeizedSites, ss => ss[0] == n[0]);
+                    var y = 8f + k * 74f; var i = mix[k].Value;
+                    string src, title, text; int site;
+                    if (mix[k].Key) { var n = TokeNews[i]; src = n[0]; title = n[1]; text = n[2]; site = Array.FindIndex(SeizedSites, ss => ss[0] == n[0]); }
+                    else
+                    {
+                        src = NewsSites[(i + k) % NewsSites.Length]; site = i;
+                        title = string.Format(FakeNews[(i + k) % FakeNews.Length], SeizedSites[i][0]); text = SeizedSites[i][2] + " Or it was, until the FIB showed up.";
+                    }
+                    var from = Array.FindIndex(SeizedSites, ss => ss[0] == src);
                     TPill(c, TChip, 'L', 68, y + 1, 28, 28);
-                    AImg(c, page, "site_seized.png", 'L', 74, y + 7, 16, 16);
-                    TT(c, $"{n[0]} · {1 + (pick[k] * 7 + k) % 23}h ago", 12, true, TextAnchor.MiddleLeft, TText, 'L', 104, y, 400, 16);
-                    TT(c, site >= 0 ? "http://" + SeizedSites[site][1].Substring(0, 30) + "…" : "", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 104, y + 15, 400, 16);
-                    TT(c, n[1], 17, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', 68, y + 32, 700, 22);
-                    TT(c, n[2], 12, false, TextAnchor.MiddleLeft, TText, 'L', 68, y + 54, 700, 18);
+                    AImg(c, page, from >= 0 ? $"seized_{from}.png" : "site_seized.png", 'L', 74, y + 7, 16, 16);
+                    TT(c, $"{src} · {1 + (i * 7 + k) % 23}h ago", 12, true, TextAnchor.MiddleLeft, TText, 'L', 104, y, 400, 16);
+                    TT(c, from >= 0 ? "http://" + SeizedSites[from][1].Substring(0, 30) + "…" : "", 11, false, TextAnchor.MiddleLeft, TMuted, 'L', 104, y + 15, 400, 16);
+                    TT(c, title, 17, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', 68, y + 32, 700, 22);
+                    TT(c, text, 12, false, TextAnchor.MiddleLeft, TText, 'L', 68, y + 54, 700, 18);
                     if (site >= 0) TokeBtn(c, "go seized:" + site, 'L', 68, y, 700, 72);
                 }
             }
             page = outer;
+        }
+
+        // Sub-page links under each result (like DuckDuckGo's sitelinks): label and Toke command.
+        private List<string[]> SiteLinks(string id)
+        {
+            var si = SeizedIndex(id);
+            if (si >= 0) return new[] { "Login", "Register", "Vendors", "Forum", "Support" }.Select(l => new[] { l, "go " + id }).ToList();
+            switch (id)
+            {
+                case "dealer": return new List<string[]> { new[] { "All listings", "site dealer all" }, new[] { "Wanted (buy orders)", "site dealer wanted" }, new[] { "Clones for sale", "site dealer clones" } };
+                case "guns":
+                {
+                    var l = new List<string[]> { new[] { "All", "site guns all" }, new[] { "Wanted (buy orders)", "site guns wanted" } };
+                    l.AddRange(GunList().Select(o => o.Kind ?? "").Where(k => k.Length > 0 && !k.Contains(" ")).Distinct().Take(3).Select(k => new[] { k, "site guns " + k }));
+                    return l;
+                }
+                case "robbin": return new[] { "Convert SC", "Rates", "FAQ", "Support" }.Select(l => new[] { l, "go robbin" }).ToList();
+                default: return new[] { "Open contracts", "Place a contract", "Rules" }.Select(l => new[] { l, "go hitman" }).ToList();
+            }
         }
 
         // DuckDuckDank's results page, laid out like DuckDuckGo's: logo, search box and tagline; tabs; results on the
@@ -2882,7 +2950,7 @@ namespace Oxide.Plugins
                     new CuiScrollViewComponent
                     {
                         Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
-                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(303f, top0 + sites.Count * 76f))}", OffsetMax = "0 0" },
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-Mathf.Max(303f, top0 + sites.Count * 96f))}", OffsetMax = "0 0" },
                         VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
                     },
                     RectA('L', 0, 88, 784, 307)
@@ -2896,10 +2964,10 @@ namespace Oxide.Plugins
             }
             for (var i = 0; i < sites.Count; i++)
             {
-                var y = top0 + i * 76f; var r = sites[i]; var x = 68f;   // in line with the search bar
+                var y = top0 + i * 96f; var r = sites[i]; var x = 68f;   // in line with the search bar
                 if (markScams && IsScamSite(r[0]))
                 {
-                    AImg(c, page, "scam_result.png", 'L', x - 8, y - 4, 456, 78);
+                    AImg(c, page, "scam_result.png", 'L', x - 8, y - 4, 456, 98);
                     TT(c, "Potential scam", 11, true, TextAnchor.MiddleRight, "#FF5A5A", 'L', 300, y, 110, 30);
                 }
                 TPill(c, TChip, 'L', x, y + 1, 28, 28);
@@ -2910,6 +2978,17 @@ namespace Oxide.Plugins
                 TT(c, Cap(r[3].Contains(":") ? r[3].Substring(r[3].IndexOf(':') + 2) : r[3]), 17, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', x, y + 32, 430, 22);
                 TT(c, r[4], 12, false, TextAnchor.MiddleLeft, TText, 'L', x, y + 54, 430, 18);
                 TokeBtn(c, "go " + r[0], 'L', x, y, 440, 72);
+                // its sub-page links
+                var lx = x; var links = SiteLinks(r[0]);
+                for (var li = 0; li < links.Count; li++)
+                {
+                    var lw = links[li][0].Length * 5.6f + 2f;
+                    TT(c, links[li][0], 12, false, TextAnchor.MiddleLeft, "#8AA8FF", 'L', lx, y + 72, lw + 6, 18);
+                    TokeBtn(c, links[li][1], 'L', lx, y + 72, lw, 18);
+                    lx += lw;
+                    if (li < links.Count - 1) TT(c, "·", 12, true, TextAnchor.MiddleCenter, TMuted, 'L', lx + 4, y + 72, 8, 18);   // between links only
+                    lx += 16f;
+                }
             }
             page = outer;
         }
@@ -3466,6 +3545,15 @@ namespace Oxide.Plugins
                 }
                 case "search": if (v.Query.Length == 0) return; v.Tab = "all"; TokeGo(v, "search"); break;
                 case "menu": v.Menu = !v.Menu; break;
+                case "site":   // a sub-page link: a site, opened on one of its sections
+                {
+                    var to = arg.GetString(1); var sub = arg.GetString(2);
+                    if (to == "dealer") srTab[player.userID] = sub == "clones" || sub == "wanted" ? sub : "all";
+                    else if (to == "guns" && config.GunsEnabled) gunCat[player.userID] = sub == "all" ? "" : sub;
+                    else return;
+                    TokeGo(v, to);
+                    break;
+                }
                 case "tube":   // a video from DuckDuckDank's Images or Videos: open it in GrowTube
                 {
                     var n = arg.GetInt(1, -1);
