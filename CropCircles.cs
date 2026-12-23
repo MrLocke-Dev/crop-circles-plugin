@@ -639,6 +639,7 @@ namespace Oxide.Plugins
             laptopDesk.Remove(player.userID);
             buyCooldown.Remove(player.userID);
             sellCooldown.Remove(player.userID);
+            orderCooldown.Remove(player.userID);
             srSellBtns.Remove(player.userID);
         }
 
@@ -4010,7 +4011,7 @@ namespace Oxide.Plugins
             var sells = new List<KeyValuePair<string, Action<CuiElementContainer>>>();
             srSellBtns[player.userID] = sells;
             // opened (or redrawn) mid-wait: keep the countdown going
-            if (SellWait(player) > 0 && !sellTickTimers.ContainsKey(player.userID)) NextTick(() => { if (player != null && !sellTickTimers.ContainsKey(player.userID)) StartSellCountdown(player); });
+            if (AnyOrderWait(player) > 0 && !sellTickTimers.ContainsKey(player.userID)) NextTick(() => { if (player != null && !sellTickTimers.ContainsKey(player.userID)) StartSellCountdown(player); });
             Action<float, float, string, string, string, string, string, string, bool> card = (x, y, icon, title, sub, price, btn, cmd, ok) =>
             {
                 AImg(c, page, "sr_card.png", 'L', x, y, 194, 112);
@@ -4028,9 +4029,11 @@ namespace Oxide.Plugins
                 }
                 // SELL: greyed with the seconds left while the dealer's busy after a sale
                 var grid = page; var name = SrSellBtnUi + "." + sells.Count;
+                var parts = cmd.Split(' ');   // cropcircles.sr fill <strain> <grams>, or fill all
+                var okey = parts.Length >= 4 ? parts[2] + ":" + parts[3] : "all";
                 Action<CuiElementContainer> draw = cc =>
                 {
-                    var wait = SellWait(player); var now = ok && wait <= 0;
+                    var wait = OrderWait(player, okey); var now = ok && wait <= 0;
                     cc.Add(new CuiElement { Parent = grid, Name = name, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('L', x + 110, y + 74, 72, 28) } });
                     var was2 = page; page = name;
                     AImg(cc, page, now ? "buy.png" : "buy_off.png", 'L', 0, 0, 72, 28);
@@ -4048,7 +4051,7 @@ namespace Oxide.Plugins
                 int g, total; CountBuds(player, out g, out total);
                 var gAll = g;
                 cards.Add(new KeyValuePair<float, Action<float, float>>(g > 0 ? 2e6f : 4e6f - 1f, (x, y) => card(x, y, "buds_og_kush.png", "WANTED: everything you've got",
-                    $"all strains, {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off", $"{total} {cur}", "SELL", "cropcircles.shop.sellbuds 0", gAll > 0)));
+                    $"all strains, {Mathf.RoundToInt(config.SellAllDiscount * 100)}% off", $"{total} {cur}", "SELL", "cropcircles.sr fill all", gAll > 0)));
                 foreach (var o in SrOrdersFor(player))
                 {
                     var st = o.Strain; int have; held.TryGetValue(st.Key, out have);
@@ -4083,17 +4086,32 @@ namespace Oxide.Plugins
             if (config.LaptopEnabled && config.SellOnlyAtLaptop && !AtLaptop(player)) { CloseLaptop(player); player.ChatMessage("Sit at the dealer PC to trade."); return; }
             if (act == "clone") { SrBuyClones(player, StrainByKey(arg.GetString(1))); return; }
             if (act != "fill") return;
+            // Each order has its own wait after you fill it (the other orders stay open).
+            if (arg.GetString(1) == "all")
+            {
+                // fill all: everything you've got, less the Sell all discount
+                var w0 = OrderWait(player, "all");
+                if (w0 > 0) { SellNote(player, $"<color=#FF8A8A>That buyer's busy</color> · sell again in {w0}s"); return; }
+                var all = BudItems(player);
+                if (all.Count == 0) { SellNote(player, "<color=#FF8A8A>No buds to sell</color> · harvest first"); return; }
+                int g0, total0; CountBuds(player, out g0, out total0);
+                var sold0 = all.Sum(it => it.amount);
+                foreach (var it in all) { it.RemoveFromContainer(); it.Remove(); }
+                SetOrderWait(player, "all");
+                if (total0 > 0) Refund(player, total0);
+                SellNote(player, $"Sold <color=#9BE33A>{sold0} g</color> for {total0} {CurrencyName()}");
+                LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) sold {sold0} g of buds for {total0} {CurrencyName()}", this);
+                NextTick(() => { RedrawBalance(player); DrawPcWindow(player, "dealer"); StartSellCountdown(player); });
+                return;
+            }
             // fill <strain key> <grams>: sell that deal of that strain
             var st = arg.GetString(1) == "home" ? HomeGrown() : StrainByKey(arg.GetString(1));
             var want = arg.GetInt(2, 0);
             var deal = config.BudDeals.FirstOrDefault(d => d != null && Mathf.Approximately(d.Grams, want));
             if (st == null || deal == null) return;
-            float last;
-            if (sellCooldown.TryGetValue(player.userID, out last))
-            {
-                var wait = config.SellCooldown - (Time.realtimeSinceStartup - last);
-                if (wait > 0f) { SellNote(player, $"<color=#FF8A8A>Dealer's busy</color> · sell again in {Mathf.CeilToInt(wait)}s"); return; }
-            }
+            var okey = st.Key + ":" + want;
+            var wait = OrderWait(player, okey);
+            if (wait > 0) { SellNote(player, $"<color=#FF8A8A>That buyer's busy</color> · sell again in {wait}s"); return; }
             var items = BudItems(player).Where(it => BudStrain(it).Key == st.Key).ToList();
             if (items.Sum(it => it.amount) < want) { SellNote(player, $"<color=#FF8A8A>Need {want} g of {st.Name}</color>"); return; }
             var left = want;
@@ -4106,11 +4124,11 @@ namespace Oxide.Plugins
                 else { it.amount -= take; it.MarkDirty(); }
             }
             var price = DealPrice(deal, st);
-            sellCooldown[player.userID] = Time.realtimeSinceStartup;
+            SetOrderWait(player, okey);
             Refund(player, price);
             SellNote(player, $"Sold <color=#9BE33A>{want} g of {st.Name}</color> for {price} {CurrencyName()}");
             LogToFile("purchases", $"{DateTime.UtcNow:u} {player.displayName} ({player.UserIDString}) sold {want} g of {st.Name} for {price} {CurrencyName()}", this);
-            NextTick(() => DrawPcWindow(player, "dealer"));
+            NextTick(() => { DrawPcWindow(player, "dealer"); StartSellCountdown(player); });
         }
 
         // Buying a clone pack on Silk Road (what the old clone shop did).
@@ -4248,6 +4266,30 @@ namespace Oxide.Plugins
         private const string SellBtnsUi = "CropCircles.Welcome.SellBtns";
         private readonly Dictionary<ulong, Timer> sellTickTimers = new Dictionary<ulong, Timer>();
 
+        // Silk Road: each buy order's own wait after you fill it ("all" is everything you've got).
+        private readonly Dictionary<ulong, Dictionary<string, float>> orderCooldown = new Dictionary<ulong, Dictionary<string, float>>();
+
+        private void SetOrderWait(BasePlayer player, string key)
+        {
+            Dictionary<string, float> d;
+            if (!orderCooldown.TryGetValue(player.userID, out d)) orderCooldown[player.userID] = d = new Dictionary<string, float>();
+            d[key] = Time.realtimeSinceStartup;
+        }
+
+        private int OrderWait(BasePlayer player, string key)
+        {
+            Dictionary<string, float> d; float last;
+            if (!orderCooldown.TryGetValue(player.userID, out d) || !d.TryGetValue(key, out last)) return 0;
+            return Mathf.Max(0, Mathf.CeilToInt(config.SellCooldown - (Time.realtimeSinceStartup - last)));
+        }
+
+        private int AnyOrderWait(BasePlayer player)
+        {
+            Dictionary<string, float> d;
+            if (!orderCooldown.TryGetValue(player.userID, out d)) return 0;
+            return d.Keys.Select(k => OrderWait(player, k)).DefaultIfEmpty(0).Max();
+        }
+
         private int SellWait(BasePlayer player)
         {
             float last;
@@ -4316,7 +4358,7 @@ namespace Oxide.Plugins
             Timer t = null;
             t = timer.Every(1f, () =>
             {
-                var done = player == null || !player.IsConnected || SellWait(player) <= 0;
+                var done = player == null || !player.IsConnected || (SellWait(player) <= 0 && AnyOrderWait(player) <= 0);
                 RedrawSellButtons(player);
                 if (done) { t?.Destroy(); sellTickTimers.Remove(id); }
             });
