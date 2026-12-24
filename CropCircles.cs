@@ -268,6 +268,10 @@ namespace Oxide.Plugins
             [JsonProperty("ScrapCoin: fee on every buy and sell (0.02 = 2%)")] public float CoinFee = 0.02f;
             [JsonProperty("Dealer PC: Twitch Rivals desks open the dealer PC")] public bool LaptopEnabled = true;
             [JsonProperty("Dealer PC: desk item name (blank keeps Rust's name)")] public string DeskItemName = "Dealers PC";
+            [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
+            [JsonProperty("Dealer PC: start-up seconds")] public float PcBootSeconds = 2f;
+            [JsonProperty("Dealer PC: start-up title")] public string PcBootTitle = "Crop Circles OS";
+            [JsonProperty("Dealer PC: log-in subtitle")] public string PcLoginSubtitle = "Dealer PC";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Dealer PC: desk prefab names containing any of these")] public List<string> LaptopPrefabs = new List<string> { "twitchrivals" };
             [JsonProperty("Dealer PC: any player's desk works (false = only desks placed by admins)")] public bool LaptopAnyDesk = false;
             [JsonProperty("Dealer PC: buds can only be sold at a dealer PC")] public bool SellOnlyAtLaptop = true;
@@ -866,7 +870,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_avatar.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -2472,11 +2476,98 @@ namespace Oxide.Plugins
             });
             var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
 
-            DrawDesktopIcons(c);
-
-            CuiHelper.AddUi(player, c);
-            DrawPcApp(player);
+            if (config.PcLogin)
+            {   // it starts up, then shows the log-in screen; the desktop comes back after LOG IN
+                pcLocked.Add(player.userID);
+                DrawPcBoot(c);
+                CuiHelper.AddUi(player, c);
+                PcBootRun(player);
+            }
+            else
+            {
+                DrawDesktopIcons(c);
+                CuiHelper.AddUi(player, c);
+                DrawPcApp(player);
+            }
             RevealLater(player, LaptopUi, () => LaptopOpen(player));
+        }
+
+        // ---- start-up and log-in: each time you sit down the PC starts up (a dark screen, the logo and a loading bar),
+        // then shows the log-in screen (the time, your name and LOG IN). After LOG IN the desktop comes back as you left
+        // it. Until then no app windows are drawn (apps count as not open), and Shut down gets you up.
+        private const string PcLoginUi = "CropCircles.Laptop.Login";
+        private readonly HashSet<ulong> pcLocked = new HashSet<ulong>();
+        private readonly Dictionary<ulong, Timer> pcBootTimers = new Dictionary<ulong, Timer>();
+        private static CuiRectTransformComponent PcGlass() => new CuiRectTransformComponent { AnchorMin = $"{Glass0} {GlassBottom}", AnchorMax = $"{Glass1} {GlassTop}" };
+        // placed from the middle of the monitor's glass, y going down (the same numbers as the canvas, whose glass middle is 640, 361.5)
+        private static CuiRectTransformComponent PcMid(float x, float y, float w, float h) => new CuiRectTransformComponent
+        { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(x)} {F(-(y + h))}", OffsetMax = $"{F(x + w)} {F(-y)}" };
+        private void PcMidText(CuiElementContainer c, string parent, string text, int size, string font, string color, float x, float y, float w, float h) =>
+            c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = text, FontSize = size, Font = font, Align = TextAnchor.MiddleCenter, Color = color }, PcMid(x, y, w, h) } });
+        private void PcMidPic(CuiElementContainer c, string parent, string file, float x, float y, float w, float h) =>
+            c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { Raw(file), PcMid(x, y, w, h) } });
+        private void PcMidBtn(CuiElementContainer c, string parent, string cmd, float x, float y, float w, float h) =>
+            c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = cmd, Color = "0 0 0 0" }, PcMid(x, y, w, h) } });
+
+        private void DrawPcBoot(CuiElementContainer c)
+        {
+            c.Add(new CuiElement { Parent = LaptopUi, Name = PcLoginUi, Components = { Raw("pc_boot.png"), PcGlass() } });
+            PcMidPic(c, PcLoginUi, "logo.png", -55, -110, 110, 110);
+            PcMidText(c, PcLoginUi, config.PcBootTitle, 28, FontBold, ColText, -300, 14, 600, 36);
+            PcMidText(c, PcLoginUi, "Starting up...", 13, FontRegular, ColMuted, -300, 88, 600, 20);
+        }
+        // the loading bar, 0 to 4 quarters full (only the bar is sent each step)
+        private void DrawPcBootBar(BasePlayer player, int step)
+        {
+            var c = new CuiElementContainer();
+            c.Add(new CuiElement { Parent = PcLoginUi, Name = PcLoginUi + ".Bar", Components = { new CuiImageComponent { Color = Hex("#2A2433") }, PcMid(-130, 68, 260, 6) } });
+            if (step > 0) c.Add(new CuiElement { Parent = PcLoginUi + ".Bar", Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { Color = Hex("#9BE33A") }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = $"{F(step / 4f)} 1" } } });
+            UiSend(player, PcLoginUi, PcLoginUi + ".Bar", c);
+        }
+        private void PcBootRun(BasePlayer player)
+        {
+            Timer old; if (pcBootTimers.TryGetValue(player.userID, out old)) old?.Destroy();
+            UiForget(player, PcLoginUi);
+            DrawPcBootBar(player, 0);
+            var step = 0;
+            pcBootTimers[player.userID] = timer.Repeat(Mathf.Max(0.5f, config.PcBootSeconds) / 5f, 5, () =>
+            {
+                if (player == null || !player.IsConnected || !LaptopOpen(player) || !pcLocked.Contains(player.userID)) return;
+                if (++step <= 4) { DrawPcBootBar(player, step); return; }
+                pcBootTimers.Remove(player.userID);
+                DrawPcLogin(player);
+            });
+        }
+        // the log-in screen, on the PC's own wallpaper: the time and date, the picture, your name, LOG IN, and Shut down
+        private void DrawPcLogin(BasePlayer player)
+        {
+            var c = new CuiElementContainer();
+            c.Add(new CuiElement { Parent = LaptopUi, Name = PcLoginUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcGlass() } });
+            var now = DateTime.Now;
+            PcMidText(c, PcLoginUi, now.ToString("HH:mm", CultureInfo.InvariantCulture), 72, FontBold, ColText, -300, -262, 600, 86);
+            PcMidText(c, PcLoginUi, now.ToString("dddd d MMMM", CultureInfo.InvariantCulture), 16, FontRegular, ColMuted, -300, -176, 600, 24);
+            PcMidPic(c, PcLoginUi, "pc_avatar.png", -60, -92, 120, 120);
+            PcMidText(c, PcLoginUi, Clean(player.displayName, 24), 24, FontBold, ColText, -300, 40, 600, 32);
+            PcMidText(c, PcLoginUi, config.PcLoginSubtitle, 13, FontRegular, ColMuted, -300, 72, 600, 20);
+            PcMidPic(c, PcLoginUi, "au_buy.png", -85, 106, 170, 34);
+            PcMidText(c, PcLoginUi, "LOG IN", 15, FontBold, ColOnGreen, -85, 106, 170, 34);
+            PcMidBtn(c, PcLoginUi, "cropcircles.pc.login", -85, 106, 170, 34);
+            PcMidPic(c, PcLoginUi, "au_btn_off.png", 440, 244, 114, 30);
+            PcMidText(c, PcLoginUi, "Shut down", 13, FontBold, ColText, 440, 244, 114, 30);
+            PcMidBtn(c, PcLoginUi, "cropcircles.pc.close", 440, 244, 114, 30);
+            CuiHelper.DestroyUi(player, PcLoginUi);
+            CuiHelper.AddUi(player, c);
+        }
+
+        [ConsoleCommand("cropcircles.pc.login")]
+        private void CmdPcLogin(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !LaptopOpen(player) || !pcLocked.Remove(player.userID)) return;
+            Timer t; if (pcBootTimers.TryGetValue(player.userID, out t)) { t?.Destroy(); pcBootTimers.Remove(player.userID); }
+            CuiHelper.DestroyUi(player, PcLoginUi);
+            var c = new CuiElementContainer(); DrawDesktopIcons(c); CuiHelper.AddUi(player, c);
+            DrawPcApp(player);
         }
 
         // ---- the PC works like a desktop: double-click an app's icon to open it. Several apps can be open at once,
@@ -2574,7 +2665,7 @@ namespace Oxide.Plugins
         // The window in front (the one you're using), or "" when none is open.
         private string CurrentApp(BasePlayer p) { var z = PcZ(p); for (var i = z.Count - 1; i >= 0; i--) if (AppState(p, z[i]) == PcApp.Open) return z[i]; return ""; }
         // An app's window is open on screen (not minimised), so its buttons work and it gets redrawn.
-        private bool AppOpen(BasePlayer p, string id) => LaptopOpen(p) && AppState(p, id) == PcApp.Open;
+        private bool AppOpen(BasePlayer p, string id) => LaptopOpen(p) && !pcLocked.Contains(p.userID) && AppState(p, id) == PcApp.Open;   // (not before LOG IN)
         // Dealer.net on screen (the selling page), which is where sell updates are drawn
         private bool AppShown(BasePlayer player) => AppOpen(player, "dealer") && TokeOf(player).Page == "dealer";
 
@@ -2610,6 +2701,7 @@ namespace Oxide.Plugins
         }
         private void DrawPcApp(BasePlayer player)
         {
+            if (pcLocked.Contains(player.userID)) return;   // still on the log-in screen
             var c = new CuiElementContainer();
             var front = CurrentApp(player);
             // taskbar: the start button, then every running app (green line = in front, grey = open behind or minimised)
@@ -5693,6 +5785,8 @@ namespace Oxide.Plugins
             pcChatLast.Remove(player.userID);
             pcChatEdit.Remove(player.userID);
             startShown.Remove(player.userID);
+            pcLocked.Remove(player.userID);
+            Timer bt; if (pcBootTimers.TryGetValue(player.userID, out bt)) { bt?.Destroy(); pcBootTimers.Remove(player.userID); }
             CuiHelper.DestroyUi(player, LaptopUi);
             PcForget(player);
         }

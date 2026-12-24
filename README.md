@@ -236,3 +236,10 @@ serves pictures. Players' games no longer fetch each picture from the web. A cop
 `oxide/data/CropCircles_Images`, so after a restart they're ready straight away; the web copies are checked in the
 background and changed ones are swapped in. When a player joins (and again once they've woken up), every picture is
 drawn invisibly off-screen and left there until they leave, so their game keeps all of them loaded.
+
+## Dealer PC start-up and log-in
+
+Each time you sit at the desk the PC starts up (dark screen, logo, loading bar, about 2 seconds), then shows a log-in
+screen on its wallpaper: the time and date, your name, LOG IN and Shut down. LOG IN brings the desktop back as you
+left it. Config: `Dealer PC: start-up and log-in screens each time you sit down`, `start-up seconds`, `start-up title`,
+`log-in subtitle`.
