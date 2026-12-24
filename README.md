@@ -357,5 +357,5 @@ editor. It's Workshop item 3862607270, and the plugin puts it on every garage do
 `images/metal_door_skin.png` (512 × 1024, like Rust's) is made by `gen/metal_door_skin.py` from Rust's own sheet metal
 door texture, laid out like the armored door: a thick neon green frame round the whole door, edges included; everything
 else, the lock box too, one flat purple, the double door's panel colour; small rust spots kept; two small weed leaves in
-the top corners, a medium one mid-door and a big one low down. Upload it in
-Rust's Workshop editor. Once it has a Workshop ID, the plugin can put it on every sheet metal door by default.
+the top corners, a medium one mid-door and a big one low down. It's Workshop item 3862609420, and the plugin puts it on every sheet metal door by default
+(config key `Sheet metal doors: Workshop skin on every sheet metal door`, 0 = off).
