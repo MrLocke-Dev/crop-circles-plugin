@@ -1007,6 +1007,7 @@ namespace Oxide.Plugins
         private void OnItemAddedToContainer(ItemContainer container, Item item)
         {
             AuChanged(container); AuKickTool(container, item);   // an open cupboard's panel follows its contents
+            SkinDefaultItem(item);                              // vending machines, boxes, furnaces, bags get the Crop Circles skin
             if (NameDeskItem(item)) return;
             if (item?.info != null && item.info.shortname == config.BudItem)
             {
@@ -2427,12 +2428,45 @@ namespace Oxide.Plugins
         // the Crop Circles vending machine skin (Workshop item 3862543593, made from images/vending_skin.png): on every vending
         // machine, the monuments' (Outpost, Bandit Camp and the rest) and players', when it spawns and on the ones already out
         // when the plugin loads; a player's machine that they gave their own skin keeps it
+        // Rust's game only draws a deployable's skin when the entity first reaches it, so changing skinID on one that's already
+        // out isn't seen until the player leaves the area or reconnects. Re-sending the entity (stop networking it, then start
+        // again) makes every nearby game draw it afresh with the new skin. Entities with child entities are only updated,
+        // not re-sent, so nothing attached to them is lost.
+        private void Reskin(BaseEntity e, ulong skin)
+        {
+            e.skinID = skin;
+            if (!e.limitNetworking && (e.children == null || e.children.Count == 0)) { e.limitNetworking = true; e.limitNetworking = false; }
+            e.SendNetworkUpdateImmediate();
+        }
+
+        // the default skins go on the items too (when they're crafted, looted, bought or picked up), so a placed one is skinned
+        // from the start; an item a player gave their own skin keeps it
+        private ulong DefaultItemSkin(string shortname)
+        {
+            switch (shortname)
+            {
+                case "vending.machine": return config.VendingSkin;
+                case "box.wooden.large": return config.BoxSkin;
+                case "box.wooden": return config.SmallBoxSkin;
+                case "furnace": return config.FurnaceSkin;
+                case "sleepingbag": return config.SleepingBagSkin;
+                default: return 0;
+            }
+        }
+        private void SkinDefaultItem(Item item)
+        {
+            if (item?.info == null || item.skin != 0) return;
+            var skin = DefaultItemSkin(item.info.shortname);
+            if (skin == 0) return;
+            item.skin = skin; item.MarkDirty();
+        }
+
         private void OnEntitySpawned(VendingMachine vm) { NextTick(() => SkinVending(vm)); }
         private void SkinVending(VendingMachine vm)
         {
             if (config.VendingSkin == 0 || vm == null || vm.IsDestroyed || vm.skinID == config.VendingSkin) return;
             if (!(vm is NPCVendingMachine) && vm.skinID != 0) return;   // a player's own skin choice stays
-            vm.skinID = config.VendingSkin; vm.SendNetworkUpdateImmediate();
+            Reskin(vm, config.VendingSkin);
         }
         private void SkinAllVending() { foreach (var vm in BaseNetworkable.serverEntities.OfType<VendingMachine>().ToList()) SkinVending(vm); }
 
@@ -2444,7 +2478,7 @@ namespace Oxide.Plugins
             if (box == null || box.IsDestroyed || box.skinID != 0) return;
             ulong skin = box.ShortPrefabName == "box.wooden.large" ? config.BoxSkin : box.ShortPrefabName == "woodbox_deployed" ? config.SmallBoxSkin : 0;   // the large and the small wood box
             if (skin == 0) return;
-            box.skinID = skin; box.SendNetworkUpdateImmediate();
+            Reskin(box, skin);
         }
         private void SkinAllBoxes() { if (config.BoxSkin != 0 || config.SmallBoxSkin != 0) foreach (var b in BaseNetworkable.serverEntities.OfType<BoxStorage>().ToList()) SkinBox(b); }
 
@@ -2454,7 +2488,7 @@ namespace Oxide.Plugins
         private void SkinFurnace(BaseOven oven)
         {
             if (config.FurnaceSkin == 0 || oven == null || oven.IsDestroyed || oven.ShortPrefabName != "furnace" || oven.skinID != 0) return;
-            oven.skinID = config.FurnaceSkin; oven.SendNetworkUpdateImmediate();
+            Reskin(oven, config.FurnaceSkin);
         }
         private void SkinAllFurnaces() { if (config.FurnaceSkin != 0) foreach (var o in BaseNetworkable.serverEntities.OfType<BaseOven>().ToList()) SkinFurnace(o); }
 
@@ -2465,7 +2499,7 @@ namespace Oxide.Plugins
         private void SkinSleepingBag(SleepingBag bag)
         {
             if (config.SleepingBagSkin == 0 || bag == null || bag.IsDestroyed || bag.ShortPrefabName != "sleepingbag_leather_deployed" || bag.skinID != 0) return;
-            bag.skinID = config.SleepingBagSkin; bag.SendNetworkUpdateImmediate();
+            Reskin(bag, config.SleepingBagSkin);
         }
         private void SkinAllSleepingBags() { if (config.SleepingBagSkin != 0) foreach (var b in BaseNetworkable.serverEntities.OfType<SleepingBag>().ToList()) SkinSleepingBag(b); }
 
