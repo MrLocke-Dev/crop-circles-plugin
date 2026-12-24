@@ -33,7 +33,7 @@ namespace Oxide.Plugins
         private const string FontBold = "robotocondensed-bold.ttf";
         private const string FontRegular = "robotocondensed-regular.ttf";
         private const string FontMono = "droidsansmono.ttf";
-        private const string FontMarker = "permanentmarker.ttf";
+        private const string FontMarker = "robotocondensed-bold.ttf";   // titles: Rust no longer draws permanentmarker.ttf (they came out blank)
 
         private const string ColText = "0.95 0.94 0.98 1";
         private const string ColMuted = "0.66 0.62 0.72 1";
@@ -2510,9 +2510,11 @@ namespace Oxide.Plugins
         }
 
         // Redraws one app's window in its place (its stacking stays the same).
+        private readonly Dictionary<ulong, float> dealerDrawn = new Dictionary<ulong, float>();   // when Toke Browser was last drawn
         private void DrawPcWindow(BasePlayer player, string id)
         {
             if (!AppOpen(player, id)) return;
+            if (id == "dealer") dealerDrawn[player.userID] = Time.realtimeSinceStartup;
             CuiHelper.DestroyUi(player, PcFrame(id));
             var c = new CuiElementContainer();
             DrawWindow(c, player, id, id == CurrentApp(player));
@@ -3759,6 +3761,9 @@ namespace Oxide.Plugins
         private readonly List<double> hsHistory = new List<double>();
         private Timer hsTimer;
         private const string HsLiveUi = "CropCircles.Laptop.StakesLive";
+        // the moving parts are drawn under two names in turn: the new one goes up before the old one comes down, so they never blink
+        private readonly HashSet<ulong> hsFlip = new HashSet<ulong>();
+        private string HsLiveName(ulong id) => HsLiveUi + (hsFlip.Contains(id) ? ".B" : ".A");
         private const double HsGrowth = 0.09;   // multiplier = e^(0.09 x seconds) - 1, from 0.00x: 1x after ~8 s, 2x after ~12 s, 10x after ~27 s
         private HsView HsOf(BasePlayer p) { HsView v; if (!hsView.TryGetValue(p.userID, out v)) hsView[p.userID] = v = new HsView(); return v; }
         private double HsNow() => hsPhase == HsPhase.Flying ? Math.Min(Math.Exp(HsGrowth * (Time.realtimeSinceStartup - hsStart)) - 1, hsCrash) : hsShown;
@@ -3821,10 +3826,11 @@ namespace Oxide.Plugins
             }
             foreach (var p in HsViewers())
             {
-                if (changed) { DrawPcWindow(p, "dealer"); continue; }
-                if (hsPhase == HsPhase.Crashed) continue;
-                CuiHelper.DestroyUi(p, HsLiveUi);
+                if (!changed && hsPhase == HsPhase.Crashed) continue;   // nothing moves while it shows the crash
+                var old = HsLiveName(p.userID);
+                if (!hsFlip.Remove(p.userID)) hsFlip.Add(p.userID);
                 var c = new CuiElementContainer(); DrawHsLive(c, p); CuiHelper.AddUi(p, c);
+                CuiHelper.DestroyUi(p, old);
             }
         }
 
@@ -3838,13 +3844,6 @@ namespace Oxide.Plugins
             var v = HsOf(player);
             MarketHead(c, "site_stakes.png", "High Stakes", "cash out before it crashes");
             ScBalanceBox(c, player, true);
-            // the last rounds' crash points: green from 2x up
-            for (var k = 0; k < hsHistory.Count; k++)
-            {
-                var h = hsHistory[hsHistory.Count - 1 - k]; var x = k * 57.5f;
-                TPill(c, TChip, 'L', x, 48, 52, 20);
-                TT(c, HsX(h), 11, true, TextAnchor.MiddleCenter, h >= 2 ? TGreen : "#FF5C5C", 'L', x, 48, 52, 20);
-            }
             AImg(c, page, "hs_graph.png", 'L', 0, 74, 460, 220);
             APanel(c, page, line, 'L', 0, 302, 460, 1);
             TT(c, "How it works", 15, true, TextAnchor.MiddleLeft, ink, 'L', 0, 306, 460, 22);
@@ -3879,8 +3878,8 @@ namespace Oxide.Plugins
             box(v.Auto > 0 ? HsX(v.Auto) : "Off", 190);
             var autos = new[] { new[] { "Off", "0" }, new[] { "1.5x", "1.5" }, new[] { "2x", "2" }, new[] { "5x", "5" } };
             for (var k = 0; k < 4; k++) chip(autos[k][0], "auto " + autos[k][1], bx + 20 + k * 67f, 224, 59, Math.Abs(v.Auto - double.Parse(autos[k][1], CultureInfo.InvariantCulture)) < 0.001);
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, page, HsLiveUi);
-            var was = page; page = HsLiveUi;
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, page, HsLiveName(player.userID));
+            var was = page; page = HsLiveName(player.userID);
             DrawHsLiveInner(c, player);
             page = was;
         }
@@ -3888,14 +3887,21 @@ namespace Oxide.Plugins
         // the parts that move: the graph, the big number, the button and who's in
         private void DrawHsLive(CuiElementContainer c, BasePlayer player)
         {
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, HsAreaUi, HsLiveUi);
-            var was = page; page = HsLiveUi;
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, HsAreaUi, HsLiveName(player.userID));
+            var was = page; page = HsLiveName(player.userID);
             DrawHsLiveInner(c, player);
             page = was;
         }
 
         private void DrawHsLiveInner(CuiElementContainer c, BasePlayer player)
         {
+            // the last rounds' crash points: green from 2x up (here, so a new round never redraws the whole page)
+            for (var k = 0; k < hsHistory.Count; k++)
+            {
+                var h = hsHistory[hsHistory.Count - 1 - k]; var x = k * 57.5f;
+                TPill(c, TChip, 'L', x, 48, 52, 20);
+                TT(c, HsX(h), 11, true, TextAnchor.MiddleCenter, h >= 2 ? TGreen : "#FF5C5C", 'L', x, 48, 52, 20);
+            }
             const string ink = "#F3EFFA", grey = "#A99FB8", red = "#FF5C5C";
             const float bx = 484f;
             var v = HsOf(player); var m = HsNow(); HsBet mine; hsBets.TryGetValue(player.userID, out mine);
@@ -4118,12 +4124,13 @@ namespace Oxide.Plugins
         private void RedrawWallet(BasePlayer player)
         {
             if (player == null || !LaptopOpen(player) || !coinRedraw.Add(player.userID)) return;
-            NextTick(() =>
+            timer.Once(0.1f, () =>   // a moment later, so a page the click already redrew isn't drawn a second time
             {
                 coinRedraw.Remove(player.userID);
                 if (player == null || !player.IsConnected) return;
                 if (AppOpen(player, "wallet")) DrawPcWindow(player, "wallet");
-                if (AppOpen(player, "dealer") && !TokeOf(player).Menu && TokeOf(player).Edit == "") DrawPcWindow(player, "dealer");   // (not while typing in it)
+                float drawn; dealerDrawn.TryGetValue(player.userID, out drawn);
+                if (AppOpen(player, "dealer") && !TokeOf(player).Menu && TokeOf(player).Edit == "" && Time.realtimeSinceStartup - drawn > 0.15f) DrawPcWindow(player, "dealer");   // (not while typing, nor twice for one click)
             });
         }
         private void GiveCoins(BasePlayer player, long n)
