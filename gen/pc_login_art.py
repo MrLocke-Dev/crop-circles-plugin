@@ -22,3 +22,12 @@ leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA').resize((132, 132)
 av.alpha_composite(leaf, ((S - 132) // 2, (S - 132) // 2 + 4))
 av.save(os.path.join(D, 'pc_avatar.png'))
 print('ok')
+
+# pc_login.png  1720x986: the log-in (and Hello) background: the wallpaper without the taskbar strip. The wallpaper above
+# the taskbar (to y 981) is stretched a little to fill the glass, inside the glass's rounded corners; the bezel stays.
+login = scr.crop((100, 49, 1820, 1035))
+inner = scr.crop((100, 49, 1820, 981)).resize(login.size, Image.LANCZOS)
+mask = Image.new('L', login.size, 0); ImageDraw.Draw(mask).rounded_rectangle([3, 3, login.width - 4, login.height - 4], radius=20, fill=255)
+login.paste(inner, (0, 0), mask)
+login.save(os.path.join(D, 'pc_login.png'))
+print('login ok')
