@@ -2550,7 +2550,7 @@ namespace Oxide.Plugins
             AImg(c, page, "app_toke.png", 'C', 0, 20, 64, 64);
             ATxt(c, page, "Toke. Privately.", 26, FontMarker, TextAnchor.MiddleCenter, Hex(TText), 'C', 0, 88, 500, 36);
             TT(c, "You're connected to the Toke network.", 12, false, TextAnchor.MiddleCenter, TMuted, 'C', 0, 124, 500, 18);
-            TokeSearchBox(c, 'C', 0, 156, 420, "");
+            TokeSearchBox(c, 'C', 0, 156, 420, TokeOf(player).Edit == "home");
             TT(c, "Search with DuckDuckDank", 10, false, TextAnchor.MiddleCenter, TMuted, 'C', 0, 194, 420, 16);
             var favs = new List<string[]> { new[] { "dealer", DealerFavicon(), "silkroad.onion" } };
             if (config.GunsEnabled) favs.Add(new[] { "guns", "site_armory.png", "armory.onion" });
@@ -2708,21 +2708,25 @@ namespace Oxide.Plugins
         }
 
         // a search box (DuckDuckDank): Enter or the button searches what's typed
-        private void TokeSearchBox(CuiElementContainer c, char side, float x, float y, float w, string text)
+        // The box only takes the keyboard once it's clicked (and lets go on Enter or clicking away), so the game's own
+        // keys, like getting up from the desk, keep working on every screen.
+        private void TokeSearchBox(CuiElementContainer c, char side, float x, float y, float w, bool editing)
         {
             TPill(c, TLine, side, x, y, w, 36);
             TPill(c, "#14111A", side, x, y + 1, w - 2, 34);
             TTint(c, "app_search.png", TMuted, side, x - w / 2 + 22, y + 10, 16, 16);
-            c.Add(new CuiElement
-            {
-                Parent = page, Name = CuiHelper.GetGuid(),
-                Components =
+            if (editing)
+                c.Add(new CuiElement
                 {
-                    new CuiInputFieldComponent { Command = "cropcircles.pc.toke find", FontSize = 13, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(TText), CharsLimit = 40, Text = text ?? "" },
-                    new CuiNeedsKeyboardComponent(),
-                    RectA(side, x - 34, y + 1, w - 140, 34)
-                }
-            });
+                    Parent = page, Name = CuiHelper.GetGuid(),
+                    Components =
+                    {
+                        new CuiInputFieldComponent { Command = "cropcircles.pc.toke find", FontSize = 13, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(TText), CharsLimit = 40, Autofocus = true },
+                        new CuiNeedsKeyboardComponent(),
+                        RectA(side, x - 34, y + 1, w - 140, 34)
+                    }
+                });
+            else TokeBtn(c, "edit home", side, x - 34, y + 1, w - 140, 34);
             TPill(c, TGreen, side, x + w / 2 - 46, y + 4, 84, 28);   // 4 from the edge all round
             TT(c, "Search", 12, true, TextAnchor.MiddleCenter, "#12200A", side, x + w / 2 - 46, y + 4, 84, 28);
             TokeBtn(c, "search", side, x + w / 2 - 46, y + 4, 84, 28);
@@ -3603,7 +3607,7 @@ namespace Oxide.Plugins
                     DrawPcApp(player);
                     return;
                 }
-                case "edit": { var e2 = arg.GetString(1); v.Edit = e2 == "addr" || e2 == "q" ? e2 : ""; v.Menu = false; break; }
+                case "edit": { var e2 = arg.GetString(1); v.Edit = e2 == "addr" || e2 == "q" || e2 == "home" ? e2 : ""; v.Menu = false; break; }
                 case "tab": { var t2 = arg.GetString(1); if (t2 != "all" && t2 != "images" && t2 != "videos" && t2 != "news") return; v.Tab = t2; break; }
                 case "addr":   // typed in the address bar
                 {
@@ -3968,7 +3972,7 @@ namespace Oxide.Plugins
         private void SaveTube() { if (tube != null) Interface.Oxide.DataFileSystem.WriteObject(Name + "_GrowTube", tube); }
 
         // What each player is looking at (not saved).
-        private class TubeView { public string Page = "home", Query = "", Note, Pid = ""; public int Chip, Num, Vid, Short; public bool Bell, BellSeen, Help; }
+        private class TubeView { public string Page = "home", Query = "", Note, Pid = ""; public int Chip, Num, Vid, Short; public bool Bell, BellSeen, Help, Edit; }
         private readonly Dictionary<ulong, TubeView> tubeView = new Dictionary<ulong, TubeView>();
         private TubeView TubeOf(BasePlayer p) { TubeView v; if (!tubeView.TryGetValue(p.userID, out v)) tubeView[p.userID] = v = new TubeView(); return v; }
         private readonly System.Random tubeRng = new System.Random();
@@ -4124,16 +4128,18 @@ namespace Oxide.Plugins
             APanel(c, page, TChip, 'C', 105.5f, 4, 31, 32);
             TTint(c, "tube_dot.png", TChip, 'C', 121, 4, 32, 32);
             TTint(c, "app_search.png", TMuted, 'C', -132, 12, 16, 16);
-            c.Add(new CuiElement
-            {
-                Parent = page, Name = CuiHelper.GetGuid(),
-                Components =
+            if (v.Edit)   // clicked: takes the keyboard until Enter or clicking away
+                c.Add(new CuiElement
                 {
-                    new CuiInputFieldComponent { Command = "cropcircles.tube find", FontSize = 13, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(TText), CharsLimit = 40 },
-                    new CuiNeedsKeyboardComponent(),
-                    RectA('C', -16, 4, 204, 32)
-                }
-            });
+                    Parent = page, Name = CuiHelper.GetGuid(),
+                    Components =
+                    {
+                        new CuiInputFieldComponent { Command = "cropcircles.tube find", FontSize = 13, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(TText), CharsLimit = 40, Autofocus = true },
+                        new CuiNeedsKeyboardComponent(),
+                        RectA('C', -16, 4, 204, 32)
+                    }
+                });
+            else TBtn(c, "edit", 'C', -16, 4, 204, 32);
             TTint(c, "app_search.png", TText, 'C', 113.5f, 11, 18, 18);
             TBtn(c, "search", 'C', 113.5f, 3, 48, 34);
             TTint(c, "tube_dot.png", TChip, 'C', 164, 4, 32, 32);
@@ -4495,11 +4501,13 @@ namespace Oxide.Plugins
                 case "find":   // typed in the search box (Enter or clicking away)
                 {
                     var q = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args.Skip(1)), 40);
-                    if (q.Length == 0) return;
+                    var was = v.Edit; v.Edit = false;
+                    if (q.Length == 0) { if (!was) return; break; }   // clicked away: lets go of the keyboard
                     v.Query = q; v.Page = "search"; v.Num = 0;
                     break;
                 }
                 case "search": if (v.Query.Length == 0) return; v.Page = "search"; v.Num = 0; break;
+                case "edit": v.Edit = true; break;
                 case "short": v.Short = ((v.Short + n) % TubeShortTitles.Length + TubeShortTitles.Length) % TubeShortTitles.Length; v.Pid = TubePid(); break;
                 default: return;
             }
@@ -4619,7 +4627,7 @@ namespace Oxide.Plugins
             if (ch == "general")
             {
                 ATxt(c, page, "Enter to send", 11, FontRegular, TextAnchor.MiddleRight, muted, 'L', 256, 392, 380, 36);
-                DrawChatInput(c);
+                DrawChatInput(c, player);
             }
             else ATxt(c, page, "You do not have permission to send messages in this channel.", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 270, 392, 370, 36);
             // members
@@ -4639,18 +4647,33 @@ namespace Oxide.Plugins
             if (show < online.Count) ATxt(c, page, "+" + (online.Count - show) + " more", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 676, 142 + show * 36, 130, 28);
         }
 
-        private void DrawChatInput(CuiElementContainer c)
+        // The message box only takes the keyboard once it's clicked; Enter sends, clicking away lets go.
+        private readonly HashSet<ulong> pcChatEdit = new HashSet<ulong>();
+        private void DrawChatInput(CuiElementContainer c, BasePlayer player)
         {
-            c.Add(new CuiElement
-            {
-                Parent = PcContent("chat"), Name = PcChatInputUi,
-                Components =
+            c.Add(new CuiElement { Parent = PcContent("chat"), Name = PcChatInputUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('L', 270, 392, 290, 36) } });
+            if (pcChatEdit.Contains(player.userID))
+                c.Add(new CuiElement
                 {
-                    new CuiInputFieldComponent { Command = "cropcircles.pc.say", FontSize = 14, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex("#F3EFFA"), CharsLimit = 90 },
-                    new CuiNeedsKeyboardComponent(),
-                    RectA('L', 270, 392, 290, 36)
-                }
-            });
+                    Parent = PcChatInputUi, Name = CuiHelper.GetGuid(),
+                    Components =
+                    {
+                        new CuiInputFieldComponent { Command = "cropcircles.pc.say", FontSize = 14, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex("#F3EFFA"), CharsLimit = 90, Autofocus = true },
+                        new CuiNeedsKeyboardComponent(),
+                        new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" }
+                    }
+                });
+            else c.Add(new CuiButton { Button = { Command = "cropcircles.pc.chatedit", Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, PcChatInputUi);
+        }
+
+        [ConsoleCommand("cropcircles.pc.chatedit")]
+        private void CmdPcChatEdit(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !AppOpen(player, "chat") || ChanOf(player) != "general") return;
+            pcChatEdit.Add(player.userID);
+            CuiHelper.DestroyUi(player, PcChatInputUi);
+            var ci = new CuiElementContainer(); DrawChatInput(ci, player); CuiHelper.AddUi(player, ci);
         }
 
         // The channel's posts. #general: the last messages that fit, newest at the bottom (a welcome from The Plug
@@ -4720,8 +4743,9 @@ namespace Oxide.Plugins
             var player = arg.Player();
             if (player == null || !AppOpen(player, "chat") || ChanOf(player) != "general") return;
             var text = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args), 90);
-            CuiHelper.DestroyUi(player, PcChatInputUi);   // empty the box
-            var ci = new CuiElementContainer(); DrawChatInput(ci); CuiHelper.AddUi(player, ci);
+            pcChatEdit.Remove(player.userID);              // let go of the keyboard
+            CuiHelper.DestroyUi(player, PcChatInputUi);
+            var ci = new CuiElementContainer(); DrawChatInput(ci, player); CuiHelper.AddUi(player, ci);
             if (text.Length == 0) return;
             float last;
             if (pcChatLast.TryGetValue(player.userID, out last) && Time.realtimeSinceStartup - last < 2f) return;   // no spam
@@ -5125,6 +5149,7 @@ namespace Oxide.Plugins
             iconClick.Remove(player.userID);
             iconClickId.Remove(player.userID);
             pcChatLast.Remove(player.userID);
+            pcChatEdit.Remove(player.userID);
             startShown.Remove(player.userID);
             CuiHelper.DestroyUi(player, LaptopUi);
         }
