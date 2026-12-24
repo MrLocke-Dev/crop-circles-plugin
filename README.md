@@ -305,3 +305,10 @@ the planks. It's published as Workshop item **3862561242**, and the plugin puts 
 `models/furnace.obj` + `models/furnace_v3_bc.png`): Rust's own texture with the orange clay recoloured purple and the pale
 base stones neon green; the soot, the fire mouth and the mortar stay Rust's. Leaves on the clay. Publish it as a Furnace
 item: it's Workshop item 3862566605, on every small furnace by default (`Small furnaces: Workshop skin ...`, 0 = off).
+
+## Sleeping bag skin
+
+`images/sleepingbag_skin.png` is the Workshop skin for the sleeping bag (`gen/sleepingbag_skin.py` on `models/sleepingbag.obj`
++ `models/sleepingbag_leather_bc.png`): Rust's own texture with the brown leather recoloured purple and the sewn-on patches
+and stitching neon green, and the fur lining (the inside) neon green too. Leaves on the leather. Publish it as a Sleeping Bag item and put its
+ID in the config (`Sleeping bags: Workshop skin ...`, 0 = off).
