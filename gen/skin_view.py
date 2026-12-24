@@ -5,14 +5,16 @@ from PIL import Image, ImageDraw, ImageFont
 G = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, G)
 from obj_load import load
 ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('tex'); ap.add_argument('out')
-ap.add_argument('--nrm'); ap.add_argument('--compare'); ap.add_argument('--yaw', default='25,-35,150'); ap.add_argument('--pitch', type=float, default=-12)
+ap.add_argument('--nrm'); ap.add_argument('--compare'); ap.add_argument('--yaw', default='25,-35,150'); ap.add_argument('--pitch', type=float, default=-12); ap.add_argument('--half', action='store_true')  # one side only (x > 0), e.g. one glove
 a = ap.parse_args()
 V, T, F, O = load(a.model)
+if a.half:
+    keep = [i for i, (vi, _) in enumerate(F) if V[vi, 0].mean() > 0]; F = [F[i] for i in keep]; O = [O[i] for i in keep]
 def tex(p): return np.asarray(Image.open(p).convert('RGB')).astype(np.float32) / 255
 NRM = tex(a.nrm) if a.nrm else None
-lo, hi = V.min(0), V.max(0); C = (lo + hi) / 2; R = np.linalg.norm(hi - lo) / 2
+used = np.unique(np.array([vi for vi, _ in F]).ravel()); lo, hi = V[used].min(0), V[used].max(0); C = (lo + hi) / 2; R = np.linalg.norm(hi - lo) / 2
 def view(TEX, yaw, W=700, H=700):
-    TS = TEX.shape[0]
+    TH, TW = TEX.shape[:2]
     cy, sy = np.cos(np.radians(yaw)), np.sin(np.radians(yaw)); Ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
     cx, sx = np.cos(np.radians(a.pitch)), np.sin(np.radians(a.pitch)); Rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
     P = (V - C) @ (Rx @ Ry).T; k = min(W, H) * 0.46 / R
@@ -38,13 +40,13 @@ def view(TEX, yaw, W=700, H=700):
         else:
             uv = T[ti]; u = w0 * uv[0, 0] + w1 * uv[1, 0] + w2 * uv[2, 0]; v = w0 * uv[0, 1] + w1 * uv[1, 1] + w2 * uv[2, 1]
             u %= 1; v %= 1
-            col = TEX[np.clip(((1 - v) * TS).astype(int), 0, TS - 1), np.clip((u * TS).astype(int), 0, TS - 1)]
+            col = TEX[np.clip(((1 - v) * TH).astype(int), 0, TH - 1), np.clip((u * TW).astype(int), 0, TW - 1)]
             shade = 0.35 + 0.65 * max(0, n @ L)
             if NRM is not None:
-                NS = NRM.shape[0]; e1, e2 = P[i1] - P[i0], P[i2] - P[i0]; du1, dv1 = uv[1] - uv[0]; du2, dv2 = uv[2] - uv[0]; r = du1 * dv2 - du2 * dv1
+                NH, NW = NRM.shape[:2]; e1, e2 = P[i1] - P[i0], P[i2] - P[i0]; du1, dv1 = uv[1] - uv[0]; du2, dv2 = uv[2] - uv[0]; r = du1 * dv2 - du2 * dv1
                 if abs(r) > 1e-12:
                     t = (e1 * dv2 - e2 * dv1) / r; bt = (e2 * du1 - e1 * du2) / r; t /= np.linalg.norm(t) + 1e-12; bt /= np.linalg.norm(bt) + 1e-12
-                    nm = NRM[np.clip(((1 - v) * NS).astype(int), 0, NS - 1), np.clip((u * NS).astype(int), 0, NS - 1)] * 2 - 1
+                    nm = NRM[np.clip(((1 - v) * NH).astype(int), 0, NH - 1), np.clip((u * NW).astype(int), 0, NW - 1)] * 2 - 1
                     nn = nm[..., :1] * t + nm[..., 1:2] * bt + nm[..., 2:3] * n; nn /= np.linalg.norm(nn, axis=-1, keepdims=True) + 1e-12
                     shade = (0.35 + 0.65 * np.clip(nn @ L, 0, 1))[..., None]
         sub[m] = z[m]; img[y0:y1, x0:x1][m] = (col * shade)[m]

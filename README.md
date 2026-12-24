@@ -313,6 +313,15 @@ item: it's Workshop item 3862566605, on every small furnace by default (`Small f
 (the only green outside is the leaves) and the fur lining (the inside) neon green. Leaves on the leather. It's Workshop item 3862569070, on every
 sleeping bag by default (`Sleeping bags: Workshop skin ...`, 0 = off).
 
+## Outfit skins
+
+One Crop Circles outfit, seven pieces, made by `gen/outfit_skins.py` from Rust's own textures in `models/` (the main colour
+recoloured purple, wear and shading kept, rust, laces, soles and buckles left as Rust's, the only green the weed leaves):
+`images/outfit_hoodie_skin.png`, `outfit_pants_skin.png`, `outfit_facemask_skin.png` (metal facemask),
+`outfit_chestplate_skin.png` (metal chest plate), `outfit_boots_skin.png`, `outfit_kilt_skin.png` (roadsign kilt) and
+`outfit_gloves_skin.png` (roadsign gloves). Each has a check render beside Rust's original (`outfit_<piece>_compare.png`).
+They aren't on the Workshop yet, so the plugin doesn't put them on anything yet.
+
 ## Monument teleport
 
 `/outpost` and `/bandit` teleport you to a safe spot at Outpost or Bandit Camp after a countdown (10 s by default, cancelled
