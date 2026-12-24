@@ -246,6 +246,7 @@ namespace Oxide.Plugins
             [JsonProperty("ScrapCoin: daily 1 hour spike, highest multiplier")] public float CoinSpikeMax = 3f;
             [JsonProperty("ScrapCoin: fee on every buy and sell (0.02 = 2%)")] public float CoinFee = 0.02f;
             [JsonProperty("Dealer PC: Twitch Rivals desks open the dealer PC")] public bool LaptopEnabled = true;
+            [JsonProperty("Dealer PC: desk item name (blank keeps Rust's name)")] public string DeskItemName = "Dealers PC";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Dealer PC: desk prefab names containing any of these")] public List<string> LaptopPrefabs = new List<string> { "twitchrivals" };
             [JsonProperty("Dealer PC: any player's desk works (false = only desks placed by admins)")] public bool LaptopAnyDesk = false;
             [JsonProperty("Dealer PC: buds can only be sold at a dealer PC")] public bool SellOnlyAtLaptop = true;
@@ -583,6 +584,8 @@ namespace Oxide.Plugins
         private void OnServerInitialized()
         {
             PowerAllDesks();                                   // dealer PC desks need no power
+            foreach (var p in BasePlayer.activePlayerList)       // desks already in inventories get the Dealers PC name too
+                foreach (var it in p.inventory.AllItems()) NameDeskItem(it);
             srTimer = timer.Every(60f, ArTopUp);   // Armory's buy orders come and go
             deskPowerTimer = timer.Every(10f, PowerAllDesks);
             hitTimer = timer.Every(60f, ExpireContracts);     // Time To Kill contracts run out
@@ -855,6 +858,7 @@ namespace Oxide.Plugins
         // ("OG Kush Clone"), plain clones cut from ordinary hemp get the Home Grown icon.
         private void OnItemAddedToContainer(ItemContainer container, Item item)
         {
+            if (NameDeskItem(item)) return;
             if (item?.info != null && item.info.shortname == config.BudItem)
             {
                 var bs = BudStrain(item);
@@ -2246,6 +2250,23 @@ namespace Oxide.Plugins
 
         private void PowerAllDesks() { foreach (var d in BaseNetworkable.serverEntities.OfType<ComputerStation>().ToList()) PowerDesk(d); }
         private void OnEntitySpawned(ComputerStation desk) { NextTick(() => PowerDesk(desk)); }
+
+        // The Twitch Rivals desk item shows as "Dealers PC" in inventories (config: "Dealer PC: desk item name"). Rust shows
+        // an item's custom name in place of its own, so it's set when the item lands in any container. The placed desk's own
+        // look-at text comes from the game and can't be changed.
+        private bool IsDeskItem(Item item)
+        {
+            var dep = item?.info?.GetComponent<ItemModDeploy>();
+            var path = dep?.entityPrefab?.resourcePath;
+            return path != null && config.LaptopPrefabs != null && config.LaptopPrefabs.Any(p => !string.IsNullOrEmpty(p) && path.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private bool NameDeskItem(Item item)
+        {
+            if (!config.LaptopEnabled || string.IsNullOrEmpty(config.DeskItemName) || !IsDeskItem(item)) return false;
+            if (item.name != config.DeskItemName) { item.name = config.DeskItemName; item.MarkDirty(); }
+            return true;
+        }
 
         private bool IsLaptopDesk(BaseEntity ent)
         {
