@@ -812,7 +812,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -3716,25 +3716,25 @@ namespace Oxide.Plugins
 
         // ---------------- High Stakes (crash) ----------------
         // highstakes.onion, a favourite in Toke Browser. One shared round for everyone at a Dealers PC. Bets go in (in SC) during the countdown, then a multiplier climbs
-        // from 1.00x until it crashes. Cash out before the crash to win bet x multiplier; still in at the crash, you lose
+        // from 0.00x until it crashes. Cash out before the crash to win bet x multiplier; still in at the crash, you lose
         // the bet. The crash point is drawn so that P(reaching m) = (1 - edge)/m (config "High Stakes: house edge"), so
-        // every way of playing pays back (100 - edge)% on average; at the default 1% edge (like Stake and Bustabit), 1 round in 100 crashes at 1.00x. A round that reaches the max pays everyone still in at the max. Bets aren't saved: if the
+        // every way of playing pays back (100 - edge)% on average; at the default 1% edge (like Stake and Bustabit), 1 round in 100 crashes straight away at 0.00x (the multiplier starts at 0.00x, so cashing out under 1.00x pays back less than the bet). A round that reaches the max pays everyone still in at the max. Bets aren't saved: if the
         // plugin unloads mid-round, every bet still in goes back.
         private enum HsPhase { Betting, Flying, Crashed }
         private class HsBet { public string Name; public long Amount; public double Auto; public double Out; }
         private class HsView { public long Bet = 10; public double Auto; }
         private HsPhase hsPhase = HsPhase.Betting;
         private float hsStart;                 // when the phase began (realtimeSinceStartup)
-        private double hsCrash = 1, hsShown = 1;  // the round's crash point; the multiplier it reached
+        private double hsCrash = 0, hsShown = 0;  // the round's crash point; the multiplier it reached
         private bool hsMaxed;
         private readonly Dictionary<ulong, HsBet> hsBets = new Dictionary<ulong, HsBet>();
         private readonly Dictionary<ulong, HsView> hsView = new Dictionary<ulong, HsView>();
         private readonly List<double> hsHistory = new List<double>();
         private Timer hsTimer;
         private const string HsLiveUi = "CropCircles.Laptop.StakesLive";
-        private const double HsGrowth = 0.07;   // multiplier = e^(0.07 x seconds): 2x after ~10 s, 10x after ~33 s
+        private const double HsGrowth = 0.09;   // multiplier = e^(0.09 x seconds) - 1, from 0.00x: 1x after ~8 s, 2x after ~12 s, 10x after ~27 s
         private HsView HsOf(BasePlayer p) { HsView v; if (!hsView.TryGetValue(p.userID, out v)) hsView[p.userID] = v = new HsView(); return v; }
-        private double HsNow() => hsPhase == HsPhase.Flying ? Math.Min(Math.Exp(HsGrowth * (Time.realtimeSinceStartup - hsStart)), hsCrash) : hsShown;
+        private double HsNow() => hsPhase == HsPhase.Flying ? Math.Min(Math.Exp(HsGrowth * (Time.realtimeSinceStartup - hsStart)) - 1, hsCrash) : hsShown;
         private string HsEdgeText() { var e = Mathf.Clamp(config.HsHouseEdge, 0f, 50f); return e <= 0 ? "No house edge." : $"House edge: {e.ToString("0.#", CultureInfo.InvariantCulture)}%."; }
         private static string HsX(double m) => (Math.Floor(m * 100) / 100).ToString("0.00", CultureInfo.InvariantCulture) + "x";
         private const string HsAreaUi = "CropCircles.Laptop.StakesArea";
@@ -3767,7 +3767,8 @@ namespace Oxide.Plugins
                     if (hsBets.Count == 0 && !HsViewers().Any()) { hsStart = now; return; }   // nobody's here: wait
                     var u = UnityEngine.Random.value; if (u >= 1f) u = 0.999999f;
                     var edge = Mathf.Clamp(config.HsHouseEdge, 0f, 50f) / 100.0;
-                    var raw = Math.Max(1.0, (1.0 - edge) / (1.0 - u));   // P(raw >= m) = (1 - edge)/m; below 1 crashes at 1.00x
+                    var raw = (1.0 - edge) / (1.0 - u);   // P(raw >= m) = (1 - edge)/m from 1x up
+                    if (raw < 1.0) raw = 0;               // the house's share: crashes straight away at 0.00x
                     var cap = Math.Max(2, config.HsMaxMultiplier);
                     hsMaxed = raw >= cap; hsCrash = Math.Min(raw, cap);
                     hsPhase = HsPhase.Flying; hsStart = now; changed = true;
@@ -3788,7 +3789,7 @@ namespace Oxide.Plugins
             }
             else if (now - hsStart >= 4f)
             {
-                hsBets.Clear(); hsShown = 1; hsMaxed = false;
+                hsBets.Clear(); hsShown = 0; hsMaxed = false;
                 hsPhase = HsPhase.Betting; hsStart = now; changed = true;
             }
             foreach (var p in HsViewers())
@@ -3820,7 +3821,7 @@ namespace Oxide.Plugins
             AImg(c, page, "hs_graph.png", 'L', 0, 74, 460, 220);
             APanel(c, page, line, 'L', 0, 302, 460, 1);
             TT(c, "How it works", 15, true, TextAnchor.MiddleLeft, ink, 'L', 0, 306, 460, 22);
-            TT(c, "Bet before the round starts. The multiplier climbs from 1.00x until it crashes. Cash out before then to win your bet times the multiplier. If it crashes first, you lose your bet. " + HsEdgeText(),
+            TT(c, "Bet before the round starts. The multiplier climbs from 0.00x until it crashes. Cash out before then to win your bet times the multiplier. If it crashes first, you lose your bet. " + HsEdgeText(),
                 12, false, TextAnchor.UpperLeft, grey, 'L', 0, 330, 460, 60);
 
             // the bet card
@@ -3875,12 +3876,12 @@ namespace Oxide.Plugins
             const float gx = 44f, gy = 86f, gw = 404f, gh = 192f;
             if (hsPhase != HsPhase.Betting)
             {
-                var secs = Math.Log(Math.Max(1, m)) / HsGrowth;
+                var secs = Math.Log(Math.Max(0, m) + 1) / HsGrowth;   // 0x at the bottom
                 var span = Math.Max(8, secs); var top = Math.Max(2, m);
-                var lines = new[] { 1.0, 1 + (top - 1) / 2, top };
+                var lines = new[] { 0.0, top / 2, top };
                 foreach (var lv in lines)
                 {
-                    var y = gy + gh - (float)((lv - 1) / (top - 1)) * gh;
+                    var y = gy + gh - (float)(lv / top) * gh;
                     APanel(c, page, "#2A2433", 'L', gx, y, gw, 1);
                     TT(c, HsX(lv), 10, false, TextAnchor.MiddleRight, grey, 'L', 0, y - 8, 40, 16);
                 }
@@ -3888,8 +3889,8 @@ namespace Oxide.Plugins
                 const int dots = 50; float lx = gx, ly = gy + gh;
                 for (var i = 0; i <= dots; i++)
                 {
-                    var t = secs * i / dots; var val = Math.Exp(HsGrowth * t);
-                    lx = gx + (float)(t / span) * gw; ly = gy + gh - (float)((val - 1) / (top - 1)) * gh;
+                    var t = secs * i / dots; var val = Math.Exp(HsGrowth * t) - 1;
+                    lx = gx + (float)(t / span) * gw; ly = gy + gh - (float)(val / top) * gh;
                     TTint(c, "tube_dot.png", col, 'L', lx - 3, ly - 3, 6, 6);
                 }
                 TTint(c, "tube_dot.png", col, 'L', lx - 5, ly - 5, 10, 10);
@@ -3986,7 +3987,7 @@ namespace Oxide.Plugins
                 {
                     if (hsPhase != HsPhase.Flying || mine == null || mine.Out > 0) return;
                     var m = HsNow();
-                    if (m >= hsCrash && !hsMaxed) return;   // too late
+                    if ((m >= hsCrash && !hsMaxed) || m <= 0) return;   // too late (or nothing yet)
                     HsCashOut(id, mine, m);
                     foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "dealer");
                     break;
@@ -4900,71 +4901,83 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, string> pcChan = new Dictionary<ulong, string>();
         private const string PcChatUi = "CropCircles.Laptop.Chat";
         private const string PcChatInputUi = "CropCircles.Laptop.ChatInput";
-        private static readonly string[] ChatColours = { "#F23F43", "#F0B232", "#23A559", "#00A8FC", "#EB459E", "#9B84EE", "#FF7A00" };
+        private static readonly string[] ChatColours = { "#FF6B6B", "#F0B232", "#4FC3F7", "#EB6FB5", "#B57BFF", "#FF9A4D", "#6FE0C0" };   // the theme's accents (green is The Plug's)
         private static readonly string[] ChatChannels = { "welcome", "rules", "general" };
         private string ChanOf(BasePlayer p) { string ch; return pcChan.TryGetValue(p.userID, out ch) ? ch : "welcome"; }
         private static string ChanTopic(string ch) => ch == "welcome" ? "Start here." : ch == "rules" ? "Read these before you play." : "Talk shop. Don't snitch.";
 
+        // Pisscord in the plugin's theme: four rounded cards side by side (server rail, channels, chat, members), the
+        // server name in the marker font, green for what's selected and for The Plug.
+        private void PisBot(CuiElementContainer c, string parent, float x, float y)   // the little green BOT tag
+        {
+            var was = page; page = parent;
+            TPill(c, TGreen, 'L', x, y, 26, 14);
+            page = was;
+            ATxt(c, parent, "BOT", 8, FontBold, TextAnchor.MiddleCenter, Hex("#12200A"), 'L', x, y, 26, 14);
+        }
+
         private void DrawChatApp(CuiElementContainer c, BasePlayer player)
         {
             string muted = Hex("#A99FB8"), white = Hex("#F3EFFA"), ch = ChanOf(player);
-            // server rail: our server, selected
-            APanel(c, page, "#0E0B12", 'L', 0, 0, 60, 436);
-            APanel(c, page, "#F3EFFA", 'L', 0, 20, 4, 28);
-            AImg(c, page, "pc_server.png", 'L', 10, 12, 44, 44);
-            APanel(c, page, "#35303D", 'L', 18, 66, 28, 2);
-            // channel list
-            APanel(c, page, "#18141E", 'L', 60, 0, 180, 436);
-            ATxt(c, page, Clean(config.PisscordName, 20), 15, FontBold, TextAnchor.MiddleLeft, white, 'L', 74, 0, 160, 44);
-            APanel(c, page, "#0E0B12", 'L', 60, 44, 180, 1);
-            ATxt(c, page, "INFORMATION", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 74, 56, 160, 16);
-            ATxt(c, page, "TEXT CHANNELS", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 74, 142, 160, 16);
+            // server rail: our server, selected (green bar)
+            AImg(c, page, "pis_rail.png", 'L', 0, 0, 56, 436);
+            APanel(c, page, TGreen, 'L', 2, 22, 3, 28);
+            AImg(c, page, "pc_server.png", 'L', 8, 14, 40, 40);
+            APanel(c, page, "#35303D", 'L', 16, 64, 24, 2);
+            // channels
+            AImg(c, page, "pis_side.png", 'L', 64, 0, 168, 436);
+            ATxt(c, page, Clean(config.PisscordName, 20), 18, FontMarker, TextAnchor.MiddleLeft, white, 'L', 76, 0, 150, 44);
+            APanel(c, page, "#35303D", 'L', 65, 44, 166, 1);
+            ATxt(c, page, "INFORMATION", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 78, 56, 140, 16);
+            ATxt(c, page, "TEXT CHANNELS", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 78, 142, 140, 16);
             for (var i = 0; i < ChatChannels.Length; i++)
             {
                 var id = ChatChannels[i]; var y = i < 2 ? 76f + i * 30f : 162f; var on = id == ch;
-                if (on) APanel(c, page, "#2E2838", 'L', 66, y, 168, 26);
-                ATxt(c, page, "#  " + id, 14, on ? FontBold : FontRegular, TextAnchor.MiddleLeft, on ? white : muted, 'L', 76, y, 150, 26);
-                if (!on) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.chan " + id, Color = "0 0 0 0" }, RectA('L', 66, y, 168, 26) } });
+                if (on) TPill(c, TChip, 'L', 70, y, 156, 26);
+                ATxt(c, page, $"<color={(on ? TGreen : "#6E6684")}>#</color>  {id}", 14, on ? FontBold : FontRegular, TextAnchor.MiddleLeft, on ? white : muted, 'L', 82, y, 140, 26);
+                if (!on) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.pc.chan " + id, Color = "0 0 0 0" }, RectA('L', 70, y, 156, 26) } });
             }
-            APanel(c, page, "#14111A", 'L', 60, 392, 180, 44);
-            AvatarA(c, page, player.userID, player.displayName, 'L', 68, 398, 32);
-            ATxt(c, page, Clean(player.displayName, 18), 13, FontBold, TextAnchor.UpperLeft, white, 'L', 108, 399, 128, 16);
-            ATxt(c, page, "Online", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', 108, 415, 128, 14);
-            // channel header
-            ATxt(c, page, "#  " + ch, 15, FontBold, TextAnchor.MiddleLeft, white, 'L', 256, 0, 110, 44);
-            ATxt(c, page, ChanTopic(ch), 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 366, 0, 290, 44);
-            APanel(c, page, "#0E0B12", 'L', 240, 44, 572, 1);
+            APanel(c, page, "#35303D", 'L', 65, 390, 166, 1);
+            AvatarA(c, page, player.userID, player.displayName, 'L', 74, 397, 30);
+            ATxt(c, page, Clean(player.displayName, 16), 13, FontBold, TextAnchor.UpperLeft, white, 'L', 112, 398, 112, 16);
+            TTint(c, "tube_dot.png", TGreen, 'L', 112, 418, 7, 7);
+            ATxt(c, page, "Online", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', 123, 414, 100, 14);
+            // the chat: header, posts, message box
+            AImg(c, page, "pis_main.png", 'L', 240, 0, 376, 436);
+            ATxt(c, page, $"<color={TGreen}>#</color>  {ch}", 15, FontBold, TextAnchor.MiddleLeft, white, 'L', 254, 0, 104, 44);
+            ATxt(c, page, ChanTopic(ch), 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 358, 0, 248, 44);
+            APanel(c, page, "#35303D", 'L', 241, 44, 374, 1);
             DrawChatMessages(c, player);
-            // message box (only #general takes messages)
-            APanel(c, page, "#2A2433", 'L', 256, 392, 392, 36);
+            AImg(c, page, "pis_input.png", 'L', 252, 388, 352, 36);
             if (ch == "general")
             {
-                ATxt(c, page, "Enter to send", 11, FontRegular, TextAnchor.MiddleRight, muted, 'L', 256, 392, 380, 36);
+                ATxt(c, page, "Enter to send", 11, FontRegular, TextAnchor.MiddleRight, muted, 'L', 252, 388, 338, 36);
                 DrawChatInput(c, player);
             }
-            else ATxt(c, page, "You do not have permission to send messages in this channel.", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 270, 392, 370, 36);
+            else ATxt(c, page, "You can't send messages in this channel.", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 266, 388, 330, 36);
             // members
-            APanel(c, page, "#18141E", 'L', 664, 45, 148, 391);
-            ATxt(c, page, "BOTS — 1", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 676, 56, 130, 16);
-            AvatarA(c, page, 0, "The Plug", 'L', 674, 78, 28);
-            ATxt(c, page, $"<color=#9BE33A>The Plug</color>  <size=9><color=#A99FB8>BOT</color></size>", 13, FontBold, TextAnchor.MiddleLeft, white, 'L', 710, 78, 100, 28);
+            AImg(c, page, "pis_members.png", 'L', 624, 0, 160, 436);
+            ATxt(c, page, "BOTS — 1", 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 636, 12, 136, 16);
+            AvatarA(c, page, 0, "The Plug", 'L', 634, 34, 28);
+            ATxt(c, page, "The Plug", 13, FontBold, TextAnchor.MiddleLeft, Hex(TGreen), 'L', 670, 34, 70, 28);
+            PisBot(c, page, 670 + TextWidth("The Plug", 13, true) + 6, 41);
             var online = BasePlayer.activePlayerList.Where(p => p != null).OrderBy(p => p.displayName).ToList();
-            ATxt(c, page, "ONLINE — " + online.Count, 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 676, 120, 130, 16);
-            var show = online.Count > 8 ? 7 : online.Count;
+            ATxt(c, page, "ONLINE — " + online.Count, 10, FontBold, TextAnchor.MiddleLeft, muted, 'L', 636, 76, 136, 16);
+            var show = online.Count > 9 ? 8 : online.Count;
             for (var i = 0; i < show; i++)
             {
-                var p = online[i]; var y = 142f + i * 36f;
-                AvatarA(c, page, p.userID, p.displayName, 'L', 674, y, 28);
-                ATxt(c, page, $"<color={ChatColour(p.userID)}>{Clean(p.displayName, 14)}</color>", 13, FontBold, TextAnchor.MiddleLeft, white, 'L', 710, y, 100, 28);
+                var p = online[i]; var y = 98f + i * 36f;
+                AvatarA(c, page, p.userID, p.displayName, 'L', 634, y, 28);
+                ATxt(c, page, $"<color={ChatColour(p.userID)}>{Clean(p.displayName, 14)}</color>", 13, FontBold, TextAnchor.MiddleLeft, white, 'L', 670, y, 106, 28);
             }
-            if (show < online.Count) ATxt(c, page, "+" + (online.Count - show) + " more", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 676, 142 + show * 36, 130, 28);
+            if (show < online.Count) ATxt(c, page, "+" + (online.Count - show) + " more", 12, FontRegular, TextAnchor.MiddleLeft, muted, 'L', 636, 98 + show * 36, 136, 28);
         }
 
         // The message box only takes the keyboard once it's clicked; Enter sends, clicking away lets go.
         private readonly HashSet<ulong> pcChatEdit = new HashSet<ulong>();
         private void DrawChatInput(CuiElementContainer c, BasePlayer player)
         {
-            c.Add(new CuiElement { Parent = PcContent("chat"), Name = PcChatInputUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('L', 270, 392, 290, 36) } });
+            c.Add(new CuiElement { Parent = PcContent("chat"), Name = PcChatInputUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('L', 266, 388, 286, 36) } });
             if (pcChatEdit.Contains(player.userID))
                 c.Add(new CuiElement
                 {
@@ -4993,32 +5006,37 @@ namespace Oxide.Plugins
         // when it's empty). #welcome and #rules: one post from The Plug.
         private void DrawChatMessages(CuiElementContainer c, BasePlayer player)
         {
-            c.Add(new CuiElement { Parent = PcContent("chat"), Name = PcChatUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('L', 240, 52, 424, 332) } });
+            c.Add(new CuiElement { Parent = PcContent("chat"), Name = PcChatUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('L', 244, 52, 368, 330) } });
             string text = Hex("#F3EFFA"), muted = Hex("#A99FB8"), ch = ChanOf(player);
             if (ch != "general")
             {
-                AvatarA(c, PcChatUi, 0, "The Plug", 'L', 16, 2, 36);
-                ATxt(c, PcChatUi, "<color=#9BE33A>The Plug</color>  <size=11><color=#A99FB8>BOT</color></size>", 14, FontBold, TextAnchor.UpperLeft, text, 'L', 64, 2, 344, 20);
+                AvatarA(c, PcChatUi, 0, "The Plug", 'L', 8, 2, 34);
+                ATxt(c, PcChatUi, "The Plug", 14, FontBold, TextAnchor.UpperLeft, Hex(TGreen), 'L', 50, 2, 100, 20);
+                PisBot(c, PcChatUi, 50 + TextWidth("The Plug", 14, true) + 6, 4);
                 if (ch == "welcome")
                     for (var i = 0; i < config.PisscordWelcome.Count && i < 7; i++)
-                        ATxt(c, PcChatUi, Clean(config.PisscordWelcome[i], 120), 14, FontRegular, TextAnchor.UpperLeft, text, 'L', 64, 24 + i * 42, 344, 38);
+                        ATxt(c, PcChatUi, Clean(config.PisscordWelcome[i], 120), 14, FontRegular, TextAnchor.UpperLeft, text, 'L', 50, 24 + i * 42, 310, 38);
                 else
                     for (var i = 0; i < config.Rules.Count && i < 6; i++)
                     {
                         var r = Split(config.Rules[i]); var y = 26 + i * 51;
-                        ATxt(c, PcChatUi, $"<color=#9BE33A>{i + 1:00}</color>  {r[0]}", 14, FontBold, TextAnchor.UpperLeft, text, 'L', 64, y, 344, 18);
-                        ATxt(c, PcChatUi, r[1], 13, FontRegular, TextAnchor.UpperLeft, muted, 'L', 64, y + 18, 344, 32);
+                        ATxt(c, PcChatUi, $"<color={TGreen}>{i + 1:00}</color>  {r[0]}", 14, FontBold, TextAnchor.UpperLeft, text, 'L', 50, y, 310, 18);
+                        ATxt(c, PcChatUi, r[1], 13, FontRegular, TextAnchor.UpperLeft, muted, 'L', 50, y + 18, 310, 32);
                     }
                 return;
             }
             var list = pcChat.Count > 0 ? pcChat.Skip(Math.Max(0, pcChat.Count - 6)).ToList()
                 : new List<PcChatMsg> { new PcChatMsg { Id = 0, Name = "The Plug", Text = "Welcome to #general. Say hi, swap tips, sort out deals. Be nice.", Time = DateTime.Now } };
-            var top = 332f - list.Count * 54f;
+            var top = 330f - list.Count * 54f;
             foreach (var m in list)
             {
-                AvatarA(c, PcChatUi, m.Id, m.Name, 'L', 16, top + 2, 36);
-                ATxt(c, PcChatUi, $"<color={ChatColour(m.Id)}>{m.Name}</color>  <size=11><color=#A99FB8>{(m.Id == 0 ? "BOT  " : "")}{m.Time:HH:mm}</color></size>", 14, FontBold, TextAnchor.UpperLeft, text, 'L', 64, top, 344, 20);
-                ATxt(c, PcChatUi, m.Text, 14, FontRegular, TextAnchor.UpperLeft, text, 'L', 64, top + 20, 344, 34);
+                AvatarA(c, PcChatUi, m.Id, m.Name, 'L', 8, top + 2, 34);
+                var nw = TextWidth(m.Name, 14, true);
+                ATxt(c, PcChatUi, m.Name, 14, FontBold, TextAnchor.UpperLeft, Hex(m.Id == 0 ? TGreen : ChatColour(m.Id)), 'L', 50, top, nw + 4, 20);
+                var tx = 50 + nw + 8;
+                if (m.Id == 0) { PisBot(c, PcChatUi, tx, top + 2); tx += 32; }
+                ATxt(c, PcChatUi, $"{m.Time:HH:mm}", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', tx, top + 3, 60, 16);
+                ATxt(c, PcChatUi, m.Text, 14, FontRegular, TextAnchor.UpperLeft, text, 'L', 50, top + 20, 310, 34);
                 top += 54f;
             }
         }
