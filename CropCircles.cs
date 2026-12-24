@@ -5815,11 +5815,25 @@ namespace Oxide.Plugins
             if (seat != null && player.GetMounted() == seat) seat.DismountPlayer(player);
         }
 
-        // /ccpc (admin): open the dealer PC without a desk, to see it.
+        // /ccpc (admin): open the dealer PC without a desk, to see it. /ccpc off and /ccpc on switch the dealer PC off and
+        // on for every desk (saved in the config as "Dealer PC: Twitch Rivals desks open the dealer PC").
         [ChatCommand("ccpc")]
         private void ChatLaptop(BasePlayer player, string command, string[] args)
         {
             if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            var arg0 = args != null && args.Length > 0 ? args[0].ToLowerInvariant() : "";
+            if (arg0 == "off" || arg0 == "on")   // /ccpc off: desks show only Rust's own screen; /ccpc on: the dealer PC again
+            {
+                config.LaptopEnabled = arg0 == "on"; SaveConfig();
+                foreach (var p in BasePlayer.activePlayerList)
+                {
+                    var seat = p.GetMounted() as ComputerStation;
+                    if (!config.LaptopEnabled) { if (laptopDesk.ContainsKey(p.userID)) { if (kushWatching.ContainsKey(p.userID) && seat != null) seat.StopControl(p); CloseLaptop(p); } }
+                    else if (seat != null && IsLaptopDesk(seat)) OpenLaptop(p, seat);
+                }
+                player.ChatMessage(config.LaptopEnabled ? "Dealer PC is on: desks open it again." : "Dealer PC is off: desks show only Rust's own screen. /ccpc on turns it back on.");
+                return;
+            }
             OpenLaptop(player, null);
         }
 
