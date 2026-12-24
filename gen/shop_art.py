@@ -20,7 +20,7 @@ def rr(c, x, y, w, h, r):
 leaf_src = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
 
 # the whole background in the welcome panel's look (582 x 721 at 1x, 6 bigger than Rust's panel all round): dark with a
-# purple glow from the top, a thin green edge, a line under the header and soft leaves. Our rows and buttons go on it.
+# purple glow from the top, a thin dark edge, a line under the header and soft leaves. Our rows and buttons go on it.
 for old in ['shop_ov_top.png', 'shop_ov_l.png', 'shop_ov_r.png', 'shop_ov_fill.png', 'shop_ov_foot.png']:
     if os.path.exists(os.path.join(D, old)): os.remove(os.path.join(D, old))
 W, H, R = 582 * 2, 721 * 2, 32
@@ -38,9 +38,9 @@ for x, y, sz, rot, a in [(-30, 640, 120, 15, .30), (20, 676, 80, -20, .22), (492
     lay.alpha_composite(tl, (x * 2 - (m.size[0] - sz * 2) // 2, y * 2 - (m.size[1] - sz * 2) // 2))
 bg.alpha_composite(lay)
 ImageDraw.Draw(bg).rectangle([16, 117 * 2, W - 17, 117 * 2 + 1], fill=(62, 52, 80, 255))   # the line under the header
-# the green edge and rounded corners (outside them clear)
+# the dark edge and rounded corners (outside them clear)
 mask = Image.new('L', bg.size, 0); ImageDraw.Draw(mask).rounded_rectangle([0, 0, W - 1, H - 1], radius=R, fill=255)
-edge = Image.new('RGBA', bg.size, (0, 0, 0, 0)); ImageDraw.Draw(edge).rounded_rectangle([0, 0, W - 1, H - 1], radius=R, outline=(126, 180, 52, 255), width=4)
+edge = Image.new('RGBA', bg.size, (0, 0, 0, 0)); ImageDraw.Draw(edge).rounded_rectangle([0, 0, W - 1, H - 1], radius=R, outline=(0x35, 0x30, 0x3D, 255), width=4)
 bg.alpha_composite(edge); bg.putalpha(mask)
 bg.save(os.path.join(D, 'shop_bg.png'))
 
