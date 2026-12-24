@@ -273,3 +273,11 @@ screen, and the plugin's layer covers all of it, on the same background as the A
 shows the logo, the shop's name and how many offers it has; each offer is a card with the item and how many you get, how
 many are left, the currency and price, the mark-up, and our own - / amount / + / BUY where Rust's are. Buying is Rust's
 own transaction. More than 7 offers scroll. Config: `Shops: the Crop Circles layer over the shop screen...`.
+
+## Vending machine skin
+
+`images/vending_skin.png` is a Workshop skin for the vending machine in the UI's look, painted on the model's own texture
+layout (`models/vending_machine.obj`; made by `gen/vending_skin.py`, checked with `gen/vending_view.py`). In Rust's main
+menu open **Workshop**, make a new Vending Machine item, load the PNG as its texture with the folder button, check it,
+then **Publish**. Put the Workshop ID in the config (`Vending machines: Workshop skin ID ...`) and every player vending
+machine gets it when placed (and the ones already out, on load). Machines with their own skin keep it.

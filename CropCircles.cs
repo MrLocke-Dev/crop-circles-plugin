@@ -270,6 +270,7 @@ namespace Oxide.Plugins
             [JsonProperty("Dealer PC: desk item name (blank keeps Rust's name)")] public string DeskItemName = "Dealers PC";
             [JsonProperty("Instant craft for everyone (crafting takes no time; workbenches and costs stay the same)")] public bool InstantCraft = true;
             [JsonProperty("Shops: the Crop Circles layer over the shop screen of vending machines and the Outpost / Bandit Camp shops")] public bool ShopsEnabled = true;
+            [JsonProperty("Vending machines: Workshop skin ID put on every player vending machine when placed (0 = off; publish images/vending_skin.png in Rust's Workshop editor first)")] public ulong VendingSkin = 0;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Pisscord: copy in-game global chat into #general")] public bool PisscordGameChat = true;
             [JsonProperty("Pisscord: #general messages kept (the whole wipe, up to this many)")] public int PisscordKept = 2000;
@@ -647,6 +648,7 @@ namespace Oxide.Plugins
         private void OnServerInitialized()
         {
             PowerAllDesks();                                   // dealer PC desks need no power
+            SkinAllVending();                                  // vending machines already out get the Crop Circles skin
             foreach (var p in BasePlayer.activePlayerList)       // desks already in inventories get the Dealers PC name too
                 foreach (var box in new[] { p.inventory.containerMain, p.inventory.containerBelt, p.inventory.containerWear })
                     if (box?.itemList != null) foreach (var it in box.itemList.ToList()) NameDeskItem(it);
@@ -2414,6 +2416,16 @@ namespace Oxide.Plugins
 
         private void PowerAllDesks() { foreach (var d in BaseNetworkable.serverEntities.OfType<ComputerStation>().ToList()) PowerDesk(d); }
         private void OnEntitySpawned(ComputerStation desk) { NextTick(() => PowerDesk(desk)); }
+
+        // the Crop Circles vending machine skin (a Workshop item): on every player vending machine when it's placed, and on
+        // the ones already out when the plugin loads; machines someone gave their own skin keep it
+        private void OnEntitySpawned(VendingMachine vm) { NextTick(() => SkinVending(vm)); }
+        private void SkinVending(VendingMachine vm)
+        {
+            if (config.VendingSkin == 0 || vm == null || vm.IsDestroyed || vm is NPCVendingMachine || vm.skinID != 0) return;
+            vm.skinID = config.VendingSkin; vm.SendNetworkUpdateImmediate();
+        }
+        private void SkinAllVending() { foreach (var vm in BaseNetworkable.serverEntities.OfType<VendingMachine>().ToList()) SkinVending(vm); }
 
         // The Twitch Rivals desk item shows as "Dealers PC" in inventories (config: "Dealer PC: desk item name"). Rust shows
         // an item's custom name in place of its own, so it's set when the item lands in any container. The placed desk's own
