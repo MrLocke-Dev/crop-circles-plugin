@@ -320,6 +320,10 @@ sleeping bag by default (`Sleeping bags: Workshop skin ...`, 0 = off).
 edges, slot surrounds, hinge and lock plates neon green, rust and rivets kept, leaves on the panels. It's Workshop item
 3862602215, on every armored door by default (`Armored doors: Workshop skin ...`, 0 = off).
 
+`images/door_double_skin.png` is the armored double door's (same script, `models/door_double_toptier.obj`): Rust's double
+door texture is the single door's with its mirror beside it, so this is the single door skin and its mirror. It isn't on
+the Workshop yet, so the plugin doesn't put it on anything yet.
+
 ## Outfit skins
 
 One Crop Circles outfit, seven pieces, made by `gen/outfit_skins.py` from Rust's own textures in `models/` (the main colour

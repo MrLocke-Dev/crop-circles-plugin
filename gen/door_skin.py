@@ -41,4 +41,8 @@ for cx, cy, size, rot in [(255, 660, 230, -8), (755, 660, 230, 8),        # big 
                           (240, 430, 110, 15), (770, 430, 110, -15),       # middle panels
                           (95, 120, 60, -20), (420, 120, 60, 20), (600, 120, 60, -20), (915, 120, 60, 20)]:   # top corners
     put(cx, cy, size, rot)
-img.convert('RGB').save(os.path.join(D, 'door_skin.png')); print('ok')
+img = img.convert('RGB'); img.save(os.path.join(D, 'door_skin.png'))
+# The armored double door's texture (models/dbl_metal_door_tier2_bc.png, 2048x1024) is this one with its mirror image beside
+# it, pixel for pixel, so its skin (images/door_double_skin.png) is this skin and its mirror: both doors match exactly.
+dbl = Image.new('RGB', (2048, 1024)); dbl.paste(img, (0, 0)); dbl.paste(img.transpose(Image.FLIP_LEFT_RIGHT), (1024, 0))
+dbl.save(os.path.join(D, 'door_double_skin.png')); print('ok')
