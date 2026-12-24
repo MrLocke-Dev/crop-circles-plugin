@@ -6433,11 +6433,11 @@ namespace Oxide.Plugins
                 var full = left.TotalDays + d > config.RpMaxBanked + 0.0001;
                 AuPic(c, name, "au_prot.png", AuM, y, 554, 98);
                 AuPic(c, name, "au_shield.png", AuM + 12, y + 12, 40, 40);
-                AuText(c, name, "RAID PROTECTION", 15, ColText, AuM + 62, y + 8, 290, 20);
-                AuText(c, name, on ? $"ON · {RpTime(left)} LEFT" : "OFF", 13, on ? ColNeon : ColMuted, AuM + 62, y + 28, 290, 18);
-                AuText(c, name, $"{f} FOUNDATIONS · {RpPrice(f, 1)} SC A DAY", 12, ColSoft, AuM + 62, y + 48, 290, 16);
-                AuText(c, name, config.RpText, 12, ColMuted, AuM + 62, y + 64, 290, 16, TextAnchor.MiddleLeft, FontRegular);
-                AuText(c, name, $"YOU HAVE {coins} SC", 12, ColMuted, AuM + 62, y + 80, 290, 14);
+                // the title with its status right after it, in one label (ON in green, OFF grey, a little smaller)
+                AuText(c, name, $"RAID PROTECTION  <size={Mathf.RoundToInt(13 * AuK)}><color={(on ? "#9BE33A" : "#A99FB8")}>{(on ? $"ON · {RpTime(left)} LEFT" : "OFF")}</color></size>", 15, ColText, AuM + 62, y + 10, 300, 20);
+                AuText(c, name, $"{f} FOUNDATIONS · {RpPrice(f, 1)} SC A DAY", 12, ColSoft, AuM + 62, y + 36, 290, 16);
+                AuText(c, name, config.RpText, 12, ColMuted, AuM + 62, y + 54, 290, 16, TextAnchor.MiddleLeft, FontRegular);
+                AuText(c, name, $"YOU HAVE {coins} SC", 12, ColMuted, AuM + 62, y + 72, 290, 14);
                 AuBtn(c, name, "au_sq.png", "-", 18, ColText, "cropcircles.cupboard days -1", rx, y + 12, 28, 28);
                 AuPic(c, name, "au_days.png", rx + 32, y + 12, 106, 28);
                 AuText(c, name, d == 1 ? "1 DAY" : $"{d} DAYS", 14, ColText, rx + 32, y + 12, 106, 28, TextAnchor.MiddleCenter);
