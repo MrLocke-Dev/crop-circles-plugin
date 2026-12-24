@@ -2784,6 +2784,7 @@ namespace Oxide.Plugins
             }
             if (fresh.Count > 0) CuiHelper.AddUi(player, fresh);
             pcShown[player.userID] = want;
+            if (startShown.Contains(player.userID)) DrawPcMenu(player);   // the search pop-up follows the logo and search bar (and stays on top)
         }
 
         // Redraws one app's window in its place (its stacking stays the same).
@@ -5503,44 +5504,46 @@ namespace Oxide.Plugins
         }
         private void DrawPcMenu(BasePlayer player)
         {
-            const float W = 340, Cell = 76;
+            // as wide as the taskbar's logo and search bar together, straight above them; apps are listed (icon and name)
+            const float W = 202, Row = 32;
             string q; pcMenuQ.TryGetValue(player.userID, out q); q = q ?? "";
             var found = q.Length == 0 ? new List<string>() : PcApps.Where(id => AppTitle(id).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-            // how tall it is: Results (only after a search), Suggested, then the foot
-            float y = 14, resultsY = 0, suggestY, footY;
-            if (q.Length > 0) { resultsY = y; y += 24 + (found.Count > 0 ? 62 : 34) + 10; }
-            suggestY = y; y += 24 + 62 + 12; footY = y;
-            var H = footY + 48;
+            float y = 12, resultsY = 0, suggestY, footY;
+            if (q.Length > 0) { resultsY = y; y += 22 + (found.Count > 0 ? found.Count * Row : 28) + 8; }
+            suggestY = y; y += 22 + PcApps.Length * Row + 8; footY = y;
+            var H = footY + 44;
+            var running = PcApps.Count(id => AppState(player, id) != PcApp.Closed);
+            var left = -(111 + running * 22) + 6;   // the logo's left edge on the taskbar
             var c = new CuiElementContainer();
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = "-170 46", OffsetMax = $"170 {F(46 + H)}" } }, LaptopUi, PcStartUi);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = $"{F(left)} 42", OffsetMax = $"{F(left + W)} {F(42 + H)}" } }, LaptopUi, PcStartUi);
             Img(c, PcStartUi, "pc_menu_top.png", 0, 0, W, 16, H);
             Img(c, PcStartUi, "pc_menu_mid.png", 0, 16, W, footY - 16, H);
-            Img(c, PcStartUi, "pc_menu_foot.png", 0, footY, W, 48, H);
-            Action<List<string>, float> row = (ids, ry) =>
+            Img(c, PcStartUi, "pc_menu_foot.png", 0, footY, W, 44, H);
+            Action<List<string>, float> list = (ids, ry) =>
             {
-                for (var i = 0; i < ids.Count && i < 4; i++)
+                for (var i = 0; i < ids.Count; i++)
                 {
-                    var x = 18 + i * Cell;
-                    AppIconEl(c, PcStartUi, ids[i], Rect(x + 22, ry + 4, 32, 32, H));
-                    Txt(c, PcStartUi, AppTitle(ids[i]), 11, FontBold, TextAnchor.MiddleCenter, ColText, x, ry + 42, Cell, 16, H);
-                    Btn(c, PcStartUi, "cropcircles.pc.menu open " + ids[i], x, ry, Cell, 62, H);
+                    var r = ry + i * Row;
+                    AppIconEl(c, PcStartUi, ids[i], Rect(14, r + 4, 24, 24, H));
+                    Txt(c, PcStartUi, AppTitle(ids[i]), 12, FontBold, TextAnchor.MiddleLeft, ColText, 46, r, W - 56, Row, H);
+                    Btn(c, PcStartUi, "cropcircles.pc.menu open " + ids[i], 6, r, W - 12, Row, H);
                 }
             };
             if (q.Length > 0)
             {
-                Txt(c, PcStartUi, "Results", 13, FontBold, TextAnchor.MiddleLeft, ColText, 16, resultsY, 200, 18, H);
-                Txt(c, PcStartUi, "Clear", 12, FontBold, TextAnchor.MiddleRight, ColNeon, 264, resultsY, 60, 18, H);
-                Btn(c, PcStartUi, "cropcircles.pc.menu clear", 264, resultsY, 60, 18, H);
-                if (found.Count > 0) row(found, resultsY + 24);
-                else Txt(c, PcStartUi, $"No apps match \"{q}\"", 12, FontRegular, TextAnchor.MiddleLeft, ColMuted, 16, resultsY + 24, 308, 34, H);
+                Txt(c, PcStartUi, "Results", 12, FontBold, TextAnchor.MiddleLeft, ColMuted, 14, resultsY, 120, 18, H);
+                Txt(c, PcStartUi, "Clear", 11, FontBold, TextAnchor.MiddleRight, ColNeon, 140, resultsY, 50, 18, H);
+                Btn(c, PcStartUi, "cropcircles.pc.menu clear", 140, resultsY, 50, 18, H);
+                if (found.Count > 0) list(found, resultsY + 22);
+                else Txt(c, PcStartUi, "No apps match", 12, FontRegular, TextAnchor.MiddleLeft, ColMuted, 14, resultsY + 22, W - 28, 28, H);
             }
-            Txt(c, PcStartUi, "Suggested", 13, FontBold, TextAnchor.MiddleLeft, ColText, 16, suggestY, 200, 18, H);
-            row(PcApps.ToList(), suggestY + 24);
+            Txt(c, PcStartUi, "Suggested", 12, FontBold, TextAnchor.MiddleLeft, ColMuted, 14, suggestY, 120, 18, H);
+            list(PcApps.ToList(), suggestY + 22);
             // the foot: you, and the power button (Shut down)
-            Img(c, PcStartUi, "pc_avatar_small.png", 16, footY + 11, 26, 26, H);
-            Txt(c, PcStartUi, Clean(player.displayName, 24), 13, FontBold, TextAnchor.MiddleLeft, ColText, 50, footY, 220, 48, H);
-            Img(c, PcStartUi, "pc_power.png", 300, footY + 12, 24, 24, H);
-            Btn(c, PcStartUi, "cropcircles.pc.close", 294, footY + 6, 36, 36, H);
+            Img(c, PcStartUi, "pc_avatar_small.png", 12, footY + 11, 22, 22, H);
+            Txt(c, PcStartUi, Clean(player.displayName, 16), 12, FontBold, TextAnchor.MiddleLeft, ColText, 40, footY, 120, 44, H);
+            Img(c, PcStartUi, "pc_power.png", 170, footY + 12, 20, 20, H);
+            Btn(c, PcStartUi, "cropcircles.pc.close", 164, footY + 6, 32, 32, H);
             CuiHelper.DestroyUi(player, PcStartUi);
             CuiHelper.AddUi(player, c);
         }
@@ -5559,9 +5562,10 @@ namespace Oxide.Plugins
                 case "search":   // the search bar: start typing (and show the pop-up)
                     if (pcMenuEdit.Contains(player.userID)) return;
                     pcMenuEdit.Add(player.userID);
-                    DrawPcApp(player);   // the taskbar, now with the box to type in
-                    break;
-                case "clear": if (!open) return; pcMenuQ.Remove(player.userID); DrawPcApp(player); break;
+                    startShown.Add(player.userID);
+                    DrawPcApp(player);   // the taskbar, now with the box to type in (and the pop-up)
+                    return;
+                case "clear": if (!open) return; pcMenuQ.Remove(player.userID); DrawPcApp(player); return;
                 case "open":
                 {
                     var id = arg.GetString(1);
@@ -5586,9 +5590,8 @@ namespace Oxide.Plugins
             var q = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args), 30);
             pcMenuEdit.Remove(player.userID);
             if (q.Length > 0) pcMenuQ[player.userID] = q; else pcMenuQ.Remove(player.userID);
-            DrawPcApp(player);
             startShown.Add(player.userID);
-            DrawPcMenu(player);
+            DrawPcApp(player);   // the taskbar shows what you typed; the pop-up shows the results
         }
 
         // Silk Road's market: "Shop by category" on the left (Wanted, Clones for sale, Your buds, then the strains you

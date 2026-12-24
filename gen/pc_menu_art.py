@@ -1,6 +1,6 @@
 # The Dealer PC's taskbar search and app menu (like Windows), at 2x. Solid surfaces, only rounded corners clear.
 #   pc_search.png          160x28   the taskbar's search bar (with the magnifier)   pc_search_on.png  while typing
-#   pc_menu_top / _mid / _foot  340 wide: the search pop-up's top cap (16), stretching middle (8) and foot (48)
+#   pc_menu_top / _mid / _foot  202 wide (logo + search bar): the pop-up's top cap (16), stretching middle (8) and foot (44)
 #   pc_power.png           32x32    the power button (Shut down)
 import cairocffi as cairo, os, math
 D = os.path.join(os.path.dirname(__file__), '..', 'images')
@@ -22,7 +22,7 @@ pill('pc_search_on.png', 160, 28, 0x2A2433, 0x9BE33A, 16)   # while typing
 
 # the pop-up, in three pieces so it can be as tall as what's in it without stretching its corners:
 # a top cap, a middle that stretches, and the foot (your name and the power button) under a line
-W = 680
+W = 404   # 202 wide: the logo and the search bar together
 def piece(name, h, top, bottom, fill):
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, h); c = cairo.Context(s)
     R = 24; y0 = 0 if top else -R * 2; y1 = h if bottom else h + R * 2
@@ -32,7 +32,7 @@ def piece(name, h, top, bottom, fill):
     s.write_to_png(os.path.join(D, name))
 piece('pc_menu_top.png', 32, True, False, 0x201B29)
 piece('pc_menu_mid.png', 16, False, False, 0x201B29)
-piece('pc_menu_foot.png', 96, False, True, 0x1A1622)
+piece('pc_menu_foot.png', 88, False, True, 0x1A1622)
 
 S = 64
 s = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S); c = cairo.Context(s)

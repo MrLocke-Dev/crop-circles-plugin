@@ -252,5 +252,6 @@ Each blueprint's real craft time is put back when the plugin unloads.
 ## Dealer PC search
 
 Next to the logo on the taskbar there's a search bar, like Windows: click it, type, and press Enter. A small pop-up
-above the taskbar shows the Results for what you typed and, under them, Suggested apps; click one to open it. At the
+straight above the logo and search bar (as wide as both together) shows the Results for what you typed and, under them,
+Suggested apps; click one to open it. At the
 bottom of the pop-up are your name and a power button (Shut down). The logo opens or closes the pop-up too.
