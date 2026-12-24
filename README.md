@@ -321,8 +321,8 @@ edges, slot surrounds, hinge and lock plates neon green, rust and rivets kept, l
 3862602215, on every armored door by default (`Armored doors: Workshop skin ...`, 0 = off).
 
 `images/door_double_skin.png` is the armored double door's (same script, `models/door_double_toptier.obj`): Rust's double
-door texture is the single door's with its mirror beside it, so this is the single door skin and its mirror. It isn't on
-the Workshop yet, so the plugin doesn't put it on anything yet.
+door texture is the single door's with its mirror beside it, so this is the single door skin and its mirror. It's
+Workshop item 3862603478, on every armored double door by default (`Armored double doors: Workshop skin ...`, 0 = off).
 
 ## Outfit skins
 
