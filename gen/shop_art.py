@@ -19,29 +19,24 @@ def rr(c, x, y, w, h, r):
     c.arc(x + r, y + h - r, r, math.pi / 2, math.pi); c.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2); c.close_path()
 leaf_src = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
 
-# the whole background in the welcome panel's look (582 x 721 at 1x, 6 bigger than Rust's panel all round): dark with a
-# purple glow from the top, a thin dark edge, a line under the header and soft leaves. Our rows and buttons go on it.
+# the whole background, made exactly like the Auto Upgrade panel's frame (gen/cupboard_art.py): solid #14111A, a 2-wide
+# #35303D edge, 16 corners, and the same four faint leaves (top right, one by the title, both bottom corners), plus the
+# same kind of line under the header. 582 x 721 at 1x: 6 bigger than Rust's panel all round. Our rows and buttons go on it.
 for old in ['shop_ov_top.png', 'shop_ov_l.png', 'shop_ov_r.png', 'shop_ov_fill.png', 'shop_ov_foot.png']:
     if os.path.exists(os.path.join(D, old)): os.remove(os.path.join(D, old))
-W, H, R = 582 * 2, 721 * 2, 32
-yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-d = np.sqrt(((xx - W / 2) / (W * 0.75)) ** 2 + ((yy + H * 0.08) / (H * 0.62)) ** 2)   # glow from just above the top middle
-t = np.clip(1 - d, 0, 1) ** 1.4
-base, glow = np.array([18, 14, 24], np.float32), np.array([52, 35, 77], np.float32)
-img = (base[None, None, :] * (1 - t[..., None]) + glow[None, None, :] * t[..., None]).astype(np.uint8)
-bg = Image.fromarray(np.dstack([img, np.full((H, W), 255, np.uint8)]), 'RGBA')
-lay = Image.new('RGBA', bg.size, (0, 0, 0, 0))
-for x, y, sz, rot, a in [(-30, 640, 120, 15, .30), (20, 676, 80, -20, .22), (492, 640, 120, -15, .30), (470, 680, 70, 25, .20),
-                         (470, -20, 96, 200, .18), (130, 380, 60, 35, .07), (430, 300, 54, -25, .06)]:
+W, H = 582 * 2, 721 * 2
+s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
+rr(c, 0, 0, W, H, 32); rgb(c, 0x35303D); c.fill(); rr(c, 4, 4, W - 8, H - 8, 28); rgb(c, 0x14111A); c.fill()
+s.write_to_png('/tmp/shop_bg.png'); bg = Image.open('/tmp/shop_bg.png').convert('RGBA')
+LEAVES = [(518, -18, 92, 200, .20), (296, 6, 60, 20, .08), (-18, 645, 96, 15, .22), (506, 645, 96, -15, .22)]   # as on the cupboard
+glow = Image.new('RGBA', bg.size, (0, 0, 0, 0))
+for x, y, sz, rot, a in LEAVES:
     m = leaf_src.split()[3].resize((sz * 2, sz * 2), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True).point(lambda v: int(v * a))
-    tl = Image.new('RGBA', m.size, (110, 190, 50, 255)); tl.putalpha(m)
-    lay.alpha_composite(tl, (x * 2 - (m.size[0] - sz * 2) // 2, y * 2 - (m.size[1] - sz * 2) // 2))
-bg.alpha_composite(lay)
-ImageDraw.Draw(bg).rectangle([16, 117 * 2, W - 17, 117 * 2 + 1], fill=(62, 52, 80, 255))   # the line under the header
-# the dark edge and rounded corners (outside them clear)
-mask = Image.new('L', bg.size, 0); ImageDraw.Draw(mask).rounded_rectangle([0, 0, W - 1, H - 1], radius=R, fill=255)
-edge = Image.new('RGBA', bg.size, (0, 0, 0, 0)); ImageDraw.Draw(edge).rounded_rectangle([0, 0, W - 1, H - 1], radius=R, outline=(0x35, 0x30, 0x3D, 255), width=4)
-bg.alpha_composite(edge); bg.putalpha(mask)
+    t = Image.new('RGBA', m.size, (155, 227, 58, 255)); t.putalpha(m)
+    glow.alpha_composite(t, (x * 2 - (m.size[0] - sz * 2) // 2, y * 2 - (m.size[1] - sz * 2) // 2))
+inner = Image.new('L', bg.size, 0); ImageDraw.Draw(inner).rounded_rectangle([4, 4, W - 5, H - 5], radius=28, fill=255)
+glow.putalpha(Image.fromarray(np.minimum(np.array(glow.split()[3]), np.array(inner)))); bg.alpha_composite(glow)
+ImageDraw.Draw(bg).rectangle([4, 117 * 2, W - 5, 117 * 2 + 1], fill=(0x35, 0x30, 0x3D, 255))   # the line under the header (as the cupboard's)
 bg.save(os.path.join(D, 'shop_bg.png'))
 
 # each row's card (558x80), and our own buttons in the places of Rust's (- , amount, +, BUY), which they cover:

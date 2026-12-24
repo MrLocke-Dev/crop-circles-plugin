@@ -6529,7 +6529,7 @@ namespace Oxide.Plugins
         #region Shops (vending machines and monument shops)
 
         // A layer over Rust's own shop screen, like the cupboard panel: opening a vending machine (a player's, or the shops at
-        // Outpost and Bandit Camp) opens Rust's screen as usual, and over all of it goes ours, in the welcome panel's look:
+        // Outpost and Bandit Camp) opens Rust's screen as usual, and over all of it goes ours, on the Auto Upgrade panel's background:
         // the header (logo, shop name, column names), and a card per offer (the item, how many you get, how many are left,
         // the currency and price, the mark-up) with our own - / amount / + / BUY where Rust's are. Buying is Rust's own
         // transaction. More than 7 offers scroll. Machine owners keep Rust's own screen.
@@ -6557,7 +6557,7 @@ namespace Oxide.Plugins
             var c = new CuiElementContainer();
             c.Add(new CuiElement { Parent = "Overlay", Name = ShopUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((ShPX - 960) * AuK)} {F((1080 - ShPY - ShPH) * AuK)}", OffsetMax = $"{F((ShPX + ShPW - 960) * AuK)} {F((1080 - ShPY) * AuK)}" } } });
             const float fade = 0.1f;
-            // the background, in the welcome panel's look, over all of Rust's shop screen
+            // the background (the same as the Auto Upgrade panel's), over all of Rust's shop screen
             AuPic(c, ShopUi, "shop_bg.png", -ShE, -ShE, ShPW + 2 * ShE, ShPH + 2 * ShE, fade);
             // the header: logo, the shop's name, how many offers, and the column names
             var npc = machine is NPCVendingMachine;
