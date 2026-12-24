@@ -258,10 +258,10 @@ namespace Oxide.Plugins
             [JsonProperty("Robbinhood: the scam converter website is on (it gives your SC to random players)")] public bool RobbinEnabled = true;
             [JsonProperty("Robbinhood: advertised rate (x the real ScrapCoin sell price)")] public float RobbinRate = 2f;
             [JsonProperty("High Stakes: the crash game app is on (bets in SC)")] public bool HsEnabled = true;
-            [JsonProperty("High Stakes: house edge (%): the share of every bet the house keeps on average (0 = fair)")] public float HsHouseEdge = 5f;
+            [JsonProperty("High Stakes: house edge (%): the share of every bet the house keeps on average (0 = fair)")] public float HsHouseEdge = 1f;
             [JsonProperty("High Stakes: smallest bet (SC)")] public long HsMinBet = 1;
             [JsonProperty("High Stakes: biggest bet (SC)")] public long HsMaxBet = 1000;
-            [JsonProperty("High Stakes: seconds to place bets before each round")] public float HsBetSeconds = 10f;
+            [JsonProperty("High Stakes: seconds to place bets before each round")] public float HsBetSeconds = 5f;
             [JsonProperty("High Stakes: highest multiplier (a round that gets there pays everyone still in)")] public double HsMaxMultiplier = 100;
             [JsonProperty("Time To Kill: the contracts website is on (pay SC to put a bounty on a player)")] public bool HitmanEnabled = true;
             [JsonProperty("Time To Kill: smallest reward (SC)")] public int HitmanMinReward = 10;
@@ -3666,7 +3666,7 @@ namespace Oxide.Plugins
         // One shared round for everyone at a Dealers PC. Bets go in (in SC) during the countdown, then a multiplier climbs
         // from 1.00x until it crashes. Cash out before the crash to win bet x multiplier; still in at the crash, you lose
         // the bet. The crash point is drawn so that P(reaching m) = (1 - edge)/m (config "High Stakes: house edge"), so
-        // every way of playing pays back (100 - edge)% on average; at a 5% edge, 1 round in 20 crashes at 1.00x. A round that reaches the max pays everyone still in at the max. Bets aren't saved: if the
+        // every way of playing pays back (100 - edge)% on average; at the default 1% edge (like Stake and Bustabit), 1 round in 100 crashes at 1.00x. A round that reaches the max pays everyone still in at the max. Bets aren't saved: if the
         // plugin unloads mid-round, every bet still in goes back.
         private enum HsPhase { Betting, Flying, Crashed }
         private class HsBet { public string Name; public long Amount; public double Auto; public double Out; }
