@@ -567,6 +567,7 @@ namespace Oxide.Plugins
             LoadData();
             coin = Interface.Oxide.DataFileSystem.ReadObject<CoinData>(Name + "_ScrapCoin") ?? new CoinData();
             tube = Interface.Oxide.DataFileSystem.ReadObject<TubeData>(Name + "_GrowTube") ?? new TubeData();
+            LoadPcState();
         }
 
         // Every hemp plant on the map. Plants have no hit shape on the server, so they can't be found by looking around.
@@ -616,6 +617,7 @@ namespace Oxide.Plugins
         private void Unload()
         {
             HsRefundAll();
+            SavePcState();
             SaveCoin();
             SaveTube();
             if (budDef != null && budStackBefore > 0) budDef.stackable = budStackBefore;
@@ -640,7 +642,7 @@ namespace Oxide.Plugins
             SaveData();
         }
 
-        private void OnServerSave() { SaveData(); SaveTube(); }
+        private void OnServerSave() { SaveData(); SaveTube(); SavePcState(); }
 
         private void OnPlayerConnected(BasePlayer player)
         {
@@ -2317,9 +2319,9 @@ namespace Oxide.Plugins
             laptopDesk[player.userID] = desk;
             PowerDesk(desk);   // switched on as you sit down
             if (player.IsAdmin && config.LaptopNoPower) DeskReport(desk);
-            pcApps.Remove(player.userID);
-            pcZ.Remove(player.userID);
-            tokeView.Remove(player.userID);
+            // the PC comes back as you left it (windows, Toke's page, Pisscord's channel); only half-done things reset
+            TokeView tv0; if (tokeView.TryGetValue(player.userID, out tv0)) { tv0.Menu = false; tv0.Edit = ""; }
+            TubeView tu0; if (tubeView.TryGetValue(player.userID, out tu0)) tu0.Edit = false;
             startShown.Remove(player.userID);
 
             // The whole screen becomes a computer monitor like Rust's own Computer Station screen (pc_screen.png is
@@ -2358,6 +2360,43 @@ namespace Oxide.Plugins
         // A window has minimise (-) and close (X). The taskbar shows every running app: click to bring it up, or to
         // minimise the one in front. The start button has Shut down (gets you up).
         private enum PcApp { Closed, Open, Minimised }
+
+        // Each player's PC as they left it: which windows are open or minimised and in what order, Toke Browser's page
+        // and history, the Pisscord channel and Toke's scam marking. Kept in data/CropCircles_PcState.json, so it also
+        // comes back after a restart.
+        private class PcState { public Dictionary<string, PcApp> Apps = new Dictionary<string, PcApp>(); public List<string> Z = new List<string>(); public TokeView Toke; public string Chan; public bool Scams; }
+        private void SavePcState()
+        {
+            var all = new Dictionary<ulong, PcState>();
+            foreach (var id in pcApps.Keys.Concat(tokeView.Keys).Concat(pcChan.Keys).Concat(tokeMarkScams).Distinct())
+            {
+                Dictionary<string, PcApp> apps; List<string> z; TokeView tv; string ch;
+                all[id] = new PcState
+                {
+                    Apps = pcApps.TryGetValue(id, out apps) ? new Dictionary<string, PcApp>(apps) : new Dictionary<string, PcApp>(),
+                    Z = pcZ.TryGetValue(id, out z) ? z.ToList() : new List<string>(),
+                    Toke = tokeView.TryGetValue(id, out tv) ? tv : null,
+                    Chan = pcChan.TryGetValue(id, out ch) ? ch : null,
+                    Scams = tokeMarkScams.Contains(id)
+                };
+            }
+            Interface.Oxide.DataFileSystem.WriteObject(Name + "_PcState", all);
+        }
+        private void LoadPcState()
+        {
+            Dictionary<ulong, PcState> all = null;
+            try { all = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, PcState>>(Name + "_PcState"); } catch { }
+            if (all == null) return;
+            foreach (var kv in all)
+            {
+                var st = kv.Value; if (st == null) continue;
+                var apps = (st.Apps ?? new Dictionary<string, PcApp>()).Where(a => Array.IndexOf(PcApps, a.Key) >= 0).ToDictionary(a => a.Key, a => a.Value);
+                if (apps.Count > 0) { pcApps[kv.Key] = apps; pcZ[kv.Key] = (st.Z ?? new List<string>()).Where(apps.ContainsKey).ToList(); }
+                if (st.Toke != null) { st.Toke.Menu = false; st.Toke.Edit = ""; tokeView[kv.Key] = st.Toke; }
+                if (!string.IsNullOrEmpty(st.Chan)) pcChan[kv.Key] = st.Chan;
+                if (st.Scams) tokeMarkScams.Add(kv.Key);
+            }
+        }
         private readonly Dictionary<ulong, Dictionary<string, PcApp>> pcApps = new Dictionary<ulong, Dictionary<string, PcApp>>();
         private readonly Dictionary<ulong, List<string>> pcZ = new Dictionary<ulong, List<string>>();   // back to front
         private const string PcStartUi = "CropCircles.Laptop.Start";
@@ -5446,8 +5485,7 @@ namespace Oxide.Plugins
         private void CloseLaptop(BasePlayer player)
         {
             if (player == null || !laptopDesk.Remove(player.userID)) return;
-            pcApps.Remove(player.userID);
-            pcZ.Remove(player.userID);
+            SavePcState();   // open windows stay open for next time
             iconClick.Remove(player.userID);
             iconClickId.Remove(player.userID);
             pcChatLast.Remove(player.userID);
