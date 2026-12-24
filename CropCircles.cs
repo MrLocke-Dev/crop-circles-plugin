@@ -272,7 +272,7 @@ namespace Oxide.Plugins
             [JsonProperty("Shops: the Crop Circles layer over the shop screen of vending machines and the Outpost / Bandit Camp shops")] public bool ShopsEnabled = true;
             [JsonProperty("Vending machines: Workshop skin on every vending machine, players' and the monuments' (Outpost, Bandit Camp...) (0 = off)")] public ulong VendingSkin = 3862543593;
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
-            [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off; publish images/small_box_skin.png in Rust's Workshop editor and put its ID here)")] public ulong SmallBoxSkin = 0;
+            [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Pisscord: copy in-game global chat into #general")] public bool PisscordGameChat = true;
             [JsonProperty("Pisscord: #general messages kept (the whole wipe, up to this many)")] public int PisscordKept = 2000;

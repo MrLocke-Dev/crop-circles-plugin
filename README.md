@@ -297,4 +297,4 @@ every large wood box by default (`Large wood boxes: Workshop skin ...` in the co
 `images/small_box_skin.png` is the Workshop skin for the small wood storage box, made the same way (`gen/small_box_skin.py`
 on `models/box_wooden.obj` + `models/wooden_box_bc.png`): Rust's own texture with the wood recoloured purple; this box has
 no iron, so the green goes on the planks' worn edges (found from Rust's normal map, `models/wooden_box_nrm.png`). Leaves on
-the planks. Publish it as a Wood Storage Box item and put its ID in the config (`Wood storage boxes: Workshop skin ...`, 0 = off).
+the planks. It's published as Workshop item **3862561242**, and the plugin puts it on every small wood storage box by default (`Wood storage boxes: Workshop skin ...` in the config, 0 = off).
