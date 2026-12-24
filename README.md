@@ -351,3 +351,10 @@ texture: the roller drum, its end caps, the brackets and the two riveted steel b
 plank, rails, gaps, rope, hinges, graffiti) one flat purple, the double door's panel colour; rust kept; weed leaves on the
 slats. Upload it in Rust's Workshop
 editor. It's Workshop item 3862607270, and the plugin puts it on every garage door by default (config key `Garage doors: Workshop skin on every garage door`, 0 = off).
+
+### Sheet metal door skin
+
+`images/metal_door_skin.png` (512 × 1024, like Rust's) is made by `gen/metal_door_skin.py` from Rust's own sheet metal
+door texture: the riveted straps, the frame bars, the lock box and the handle and lock parts neon green; everything else
+one flat purple, the double door's panel colour; the strongest rust patches kept; weed leaves on the plates. Upload it in
+Rust's Workshop editor. Once it has a Workshop ID, the plugin can put it on every sheet metal door by default.
