@@ -257,6 +257,11 @@ namespace Oxide.Plugins
             [JsonProperty("Armory: buy orders pay this much of the item's price (0.5 = half)")] public float ArPay = 0.5f;
             [JsonProperty("Robbinhood: the scam converter website is on (it gives your SC to random players)")] public bool RobbinEnabled = true;
             [JsonProperty("Robbinhood: advertised rate (x the real ScrapCoin sell price)")] public float RobbinRate = 2f;
+            [JsonProperty("High Stakes: the crash game app is on (bets in SC, no house edge)")] public bool HsEnabled = true;
+            [JsonProperty("High Stakes: smallest bet (SC)")] public long HsMinBet = 1;
+            [JsonProperty("High Stakes: biggest bet (SC)")] public long HsMaxBet = 1000;
+            [JsonProperty("High Stakes: seconds to place bets before each round")] public float HsBetSeconds = 10f;
+            [JsonProperty("High Stakes: highest multiplier (a round that gets there pays everyone still in)")] public double HsMaxMultiplier = 100;
             [JsonProperty("Time To Kill: the contracts website is on (pay SC to put a bounty on a player)")] public bool HitmanEnabled = true;
             [JsonProperty("Time To Kill: smallest reward (SC)")] public int HitmanMinReward = 10;
             [JsonProperty("Time To Kill: hours a contract lasts (then the SC goes back)")] public float HitmanHours = 24f;
@@ -589,6 +594,7 @@ namespace Oxide.Plugins
             srTimer = timer.Every(60f, ArTopUp);   // Armory's buy orders come and go
             deskPowerTimer = timer.Every(10f, PowerAllDesks);
             hitTimer = timer.Every(60f, ExpireContracts);     // Time To Kill contracts run out
+            HsStartTimer();                                    // High Stakes rounds
             CoinStart();
             foreach (var e in BaseNetworkable.serverEntities)
             {
@@ -608,6 +614,7 @@ namespace Oxide.Plugins
 
         private void Unload()
         {
+            HsRefundAll();
             SaveCoin();
             SaveTube();
             if (budDef != null && budStackBefore > 0) budDef.stackable = budStackBefore;
@@ -800,7 +807,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "pc_server.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "pc_server.png", "app_stakes.png", "hs_graph.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2325,7 +2332,7 @@ namespace Oxide.Plugins
             var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
 
             // desktop icons, top left
-            const float IconsH = 5 * 78f;
+            float IconsH = PcApps.Length * 78f;
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass0} {GlassTop}", AnchorMax = $"{Glass0} {GlassTop}", OffsetMin = $"14 {F(-14 - IconsH)}", OffsetMax = "94 -14" } }, LaptopUi, LaptopUi + ".Icons");
             for (var i = 0; i < PcApps.Length; i++)   // double-click an icon to open its app
             {
@@ -2355,10 +2362,10 @@ namespace Oxide.Plugins
         private const string PcStartUi = "CropCircles.Laptop.Start";
 
         // The apps on the desktop, in icon order.
-        private static readonly string[] PcApps = { "wallet", "chat", "tube", "maps", "dealer" };
+        private static readonly string[] PcApps = { "wallet", "chat", "tube", "maps", "stakes", "dealer" };
         // "dealer" is Toke Browser (a Tor Browser parody), which opens the Dealer.net website.
-        private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : "Toke Browser";
-        private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png" : "app_toke.png";
+        private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : id == "stakes" ? "High Stakes" : "Toke Browser";
+        private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png" : id == "stakes" ? "app_stakes.png" : "app_toke.png";
         private string DealerFavicon() => "site_silkroad.png";   // Silk Road's camel
         // An app's icon (ScrapCoin's gold scrap is in its picture).
         private void AppIconEl(CuiElementContainer c, string parent, string id, CuiRectTransformComponent rect) =>
@@ -2456,6 +2463,7 @@ namespace Oxide.Plugins
             else if (app == "tube") DrawTubeApp(c, player);
             else if (app == "maps") DrawMapsApp(c, player);
             else if (app == "chat") DrawChatApp(c, player);
+            else if (app == "stakes") DrawStakesApp(c, player);
             else
             {
                 // Toke Browser (a Tor Browser parody): toolbar (back, forward, reload, home, address), then the page:
@@ -3653,6 +3661,294 @@ namespace Oxide.Plugins
         private void APanel(CuiElementContainer c, string parent, string hex, char side, float x, float y, float w, float h) =>
             c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { Color = Hex(hex) }, RectA(side, x, y, w, h) } });
 
+        // ---------------- High Stakes (crash) ----------------
+        // One shared round for everyone at a Dealers PC. Bets go in (in SC) during the countdown, then a multiplier climbs
+        // from 1.00x until it crashes. Cash out before the crash to win bet x multiplier; still in at the crash, you lose
+        // the bet. The crash point is drawn so that P(reaching m) = 1/m, so every way of playing pays back 100% on average:
+        // no house edge. A round that reaches the max pays everyone still in at the max. Bets aren't saved: if the
+        // plugin unloads mid-round, every bet still in goes back.
+        private enum HsPhase { Betting, Flying, Crashed }
+        private class HsBet { public string Name; public long Amount; public double Auto; public double Out; }
+        private class HsView { public long Bet = 10; public double Auto; }
+        private HsPhase hsPhase = HsPhase.Betting;
+        private float hsStart;                 // when the phase began (realtimeSinceStartup)
+        private double hsCrash = 1, hsShown = 1;  // the round's crash point; the multiplier it reached
+        private bool hsMaxed;
+        private readonly Dictionary<ulong, HsBet> hsBets = new Dictionary<ulong, HsBet>();
+        private readonly Dictionary<ulong, HsView> hsView = new Dictionary<ulong, HsView>();
+        private readonly List<double> hsHistory = new List<double>();
+        private Timer hsTimer;
+        private const string HsLiveUi = "CropCircles.Laptop.StakesLive";
+        private const double HsGrowth = 0.07;   // multiplier = e^(0.07 x seconds): 2x after ~10 s, 10x after ~33 s
+        private HsView HsOf(BasePlayer p) { HsView v; if (!hsView.TryGetValue(p.userID, out v)) hsView[p.userID] = v = new HsView(); return v; }
+        private double HsNow() => hsPhase == HsPhase.Flying ? Math.Min(Math.Exp(HsGrowth * (Time.realtimeSinceStartup - hsStart)), hsCrash) : hsShown;
+        private static string HsX(double m) => (Math.Floor(m * 100) / 100).ToString("0.00", CultureInfo.InvariantCulture) + "x";
+        private IEnumerable<BasePlayer> HsViewers() => BasePlayer.activePlayerList.Where(p => p != null && AppOpen(p, "stakes"));
+
+        private void HsStartTimer() { hsTimer?.Destroy(); hsStart = Time.realtimeSinceStartup; hsTimer = timer.Every(0.25f, HsTick); }
+
+        private void HsPay(ulong id, long n)
+        {
+            if (n <= 0) return;
+            var p = BasePlayer.FindByID(id);
+            if (p != null) GiveCoins(p, n);
+            else { long had; coin.Holdings.TryGetValue(id, out had); coin.Holdings[id] = had + n; SaveCoin(); }
+        }
+
+        private void HsCashOut(ulong id, HsBet b, double at)
+        {
+            b.Out = at;
+            HsPay(id, (long)Math.Round(b.Amount * at));
+        }
+
+        private void HsTick()
+        {
+            var now = Time.realtimeSinceStartup; var changed = false;
+            if (hsPhase == HsPhase.Betting)
+            {
+                if (now - hsStart >= Mathf.Max(3f, config.HsBetSeconds))
+                {
+                    if (hsBets.Count == 0 && !HsViewers().Any()) { hsStart = now; return; }   // nobody's here: wait
+                    var u = UnityEngine.Random.value; if (u >= 1f) u = 0.999999f;
+                    var raw = 1.0 / (1.0 - u);                       // P(raw >= m) = 1/m
+                    var cap = Math.Max(2, config.HsMaxMultiplier);
+                    hsMaxed = raw >= cap; hsCrash = Math.Min(raw, cap);
+                    hsPhase = HsPhase.Flying; hsStart = now; changed = true;
+                }
+            }
+            else if (hsPhase == HsPhase.Flying)
+            {
+                var m = HsNow();
+                foreach (var kv in hsBets)   // auto cash outs pay at exactly their target
+                    if (kv.Value.Out == 0 && kv.Value.Auto > 0 && kv.Value.Auto <= m && kv.Value.Auto <= hsCrash && (kv.Value.Auto < hsCrash || hsMaxed)) HsCashOut(kv.Key, kv.Value, kv.Value.Auto);
+                if (m >= hsCrash)
+                {
+                    hsShown = hsCrash;
+                    if (hsMaxed) foreach (var kv in hsBets) if (kv.Value.Out == 0) HsCashOut(kv.Key, kv.Value, hsCrash);
+                    hsHistory.Add(hsCrash); if (hsHistory.Count > 8) hsHistory.RemoveAt(0);
+                    hsPhase = HsPhase.Crashed; hsStart = now; changed = true;
+                }
+            }
+            else if (now - hsStart >= 4f)
+            {
+                hsBets.Clear(); hsShown = 1; hsMaxed = false;
+                hsPhase = HsPhase.Betting; hsStart = now; changed = true;
+            }
+            foreach (var p in HsViewers())
+            {
+                if (changed) { DrawPcWindow(p, "stakes"); continue; }
+                if (hsPhase == HsPhase.Crashed) continue;
+                CuiHelper.DestroyUi(p, HsLiveUi);
+                var c = new CuiElementContainer(); DrawHsLive(c, p); CuiHelper.AddUi(p, c);
+            }
+        }
+
+        private void HsBtn(CuiElementContainer c, string cmd, float x, float y, float w, float h) =>
+            c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.hs " + cmd, Color = "0 0 0 0" }, RectA('L', x, y, w, h) } });
+
+        private void DrawStakesApp(CuiElementContainer c, BasePlayer player)
+        {
+            const string ink = "#F3EFFA", grey = "#A99FB8", line = "#35303D";
+            var v = HsOf(player);
+            AppIconEl(c, page, "stakes", RectA('L', 0, 4, 30, 30));
+            ATxt(c, page, "High Stakes", 26, FontMarker, TextAnchor.MiddleLeft, Hex(ink), 'L', 38, 0, 300, 38);
+            // the last rounds' crash points: green from 2x up
+            for (var k = 0; k < hsHistory.Count; k++)
+            {
+                var h = hsHistory[hsHistory.Count - 1 - k]; var x = k * 57.5f;
+                TPill(c, TChip, 'L', x, 44, 52, 22);
+                TT(c, HsX(h), 11, true, TextAnchor.MiddleCenter, h >= 2 ? TGreen : "#FF5C5C", 'L', x, 44, 52, 22);
+            }
+            AImg(c, page, "hs_graph.png", 'L', 0, 74, 460, 262);
+            APanel(c, page, line, 'L', 0, 346, 460, 1);
+            TT(c, "How it works", 16, true, TextAnchor.MiddleLeft, ink, 'L', 0, 352, 460, 24);
+            TT(c, "Bet before the round starts. The multiplier climbs from 1.00x until it crashes. Cash out before then to win your bet times the multiplier. If it crashes first, you lose your bet. No house edge.",
+                12, false, TextAnchor.UpperLeft, grey, 'L', 0, 378, 460, 58);
+
+            // the bet card, with your SC balance above it
+            const float bx = 484f;
+            AImg(c, page, "balance_wide.png", 'L', bx, 6, 300, 32);
+            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', bx + 14, 6, 80, 32);
+            ATxt(c, page, $"{CoinsOf(player)} SC", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'L', bx + 96, 6, 192, 32);
+            AImg(c, page, "coin_card.png", 'L', bx, 44, 300, 392);
+            TT(c, "Your bet", 15, true, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 54, 120, 32);
+            APanel(c, page, TGreen, 'L', bx + 20, 86, TextWidth("Your bet", 15, true), 2);
+            APanel(c, page, line, 'L', bx + 1, 92, 298, 1);
+            Action<string, float> box = (text, y) =>
+            {
+                APanel(c, page, line, 'L', bx + 150, y, 130, 30);
+                APanel(c, page, "#14111A", 'L', bx + 151, y + 1, 128, 28);
+                TT(c, text, 13, true, TextAnchor.MiddleRight, ink, 'L', bx + 156, y, 116, 30);
+            };
+            Action<string, string, float, float, float, bool> chip = (label, cmd, x, y, w, on) =>
+            {
+                TPill(c, on ? ink : TChip, 'L', x, y, w, 26);
+                TT(c, label, 12, true, TextAnchor.MiddleCenter, on ? TDark : ink, 'L', x, y, w, 26);
+                HsBtn(c, cmd, x, y, w, 26);
+            };
+            TT(c, "Bet", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 104, 130, 30);
+            box($"{v.Bet} SC", 104);
+            var amt = new[] { new[] { "+1", "add 1" }, new[] { "+10", "add 10" }, new[] { "+100", "add 100" }, new[] { "Max", "max" } };
+            for (var k = 0; k < 4; k++) chip(amt[k][0], amt[k][1], bx + 20 + k * 67f, 142, 59, false);
+            var amt2 = new[] { new[] { "Half", "half" }, new[] { "Double", "double" }, new[] { "Clear", "clear" } };
+            for (var k = 0; k < 3; k++) chip(amt2[k][0], amt2[k][1], bx + 20 + k * 67f, 174, 59, false);
+            TT(c, "Auto cash out", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 210, 130, 30);
+            box(v.Auto > 0 ? HsX(v.Auto) : "Off", 210);
+            var autos = new[] { new[] { "Off", "0" }, new[] { "1.5x", "1.5" }, new[] { "2x", "2" }, new[] { "5x", "5" } };
+            for (var k = 0; k < 4; k++) chip(autos[k][0], "auto " + autos[k][1], bx + 20 + k * 67f, 248, 59, Math.Abs(v.Auto - double.Parse(autos[k][1], CultureInfo.InvariantCulture)) < 0.001);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, page, HsLiveUi);
+            var was = page; page = HsLiveUi;
+            DrawHsLiveInner(c, player);
+            page = was;
+        }
+
+        // the parts that move: the graph, the big number, the button and who's in
+        private void DrawHsLive(CuiElementContainer c, BasePlayer player)
+        {
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, PcContent("stakes"), HsLiveUi);
+            var was = page; page = HsLiveUi;
+            DrawHsLiveInner(c, player);
+            page = was;
+        }
+
+        private void DrawHsLiveInner(CuiElementContainer c, BasePlayer player)
+        {
+            const string ink = "#F3EFFA", grey = "#A99FB8", red = "#FF5C5C";
+            const float bx = 484f;
+            var v = HsOf(player); var m = HsNow(); HsBet mine; hsBets.TryGetValue(player.userID, out mine);
+            // graph: 1x at the bottom; it zooms out as the round goes on
+            const float gx = 44f, gy = 92f, gw = 404f, gh = 226f;
+            if (hsPhase != HsPhase.Betting)
+            {
+                var secs = Math.Log(Math.Max(1, m)) / HsGrowth;
+                var span = Math.Max(8, secs); var top = Math.Max(2, m);
+                var lines = new[] { 1.0, 1 + (top - 1) / 2, top };
+                foreach (var lv in lines)
+                {
+                    var y = gy + gh - (float)((lv - 1) / (top - 1)) * gh;
+                    APanel(c, page, "#2A2433", 'L', gx, y, gw, 1);
+                    TT(c, HsX(lv), 10, false, TextAnchor.MiddleRight, grey, 'L', 0, y - 8, 40, 16);
+                }
+                var col = hsPhase == HsPhase.Crashed && !hsMaxed ? red : TGreen;
+                const int dots = 50; float lx = gx, ly = gy + gh;
+                for (var i = 0; i <= dots; i++)
+                {
+                    var t = secs * i / dots; var val = Math.Exp(HsGrowth * t);
+                    lx = gx + (float)(t / span) * gw; ly = gy + gh - (float)((val - 1) / (top - 1)) * gh;
+                    TTint(c, "tube_dot.png", col, 'L', lx - 3, ly - 3, 6, 6);
+                }
+                TTint(c, "tube_dot.png", col, 'L', lx - 5, ly - 5, 10, 10);
+            }
+            // the big number and the line under it
+            string big, sub; var bigCol = ink; var subCol = grey; var bigSize = 44;
+            if (hsPhase == HsPhase.Betting)
+            {
+                var left = Mathf.CeilToInt(Mathf.Max(3f, config.HsBetSeconds) - (Time.realtimeSinceStartup - hsStart));
+                big = $"{Mathf.Max(0, left)}s"; sub = "Next round starting. Place your bets.";
+            }
+            else if (hsPhase == HsPhase.Flying)
+            {
+                big = HsX(m); sub = mine != null && mine.Out > 0 ? $"You cashed out at {HsX(mine.Out)}: +{(long)Math.Round(mine.Amount * mine.Out)} SC" : "Cash out before it crashes.";
+                if (mine != null && mine.Out > 0) subCol = TGreen;
+            }
+            else
+            {
+                big = hsMaxed ? $"Max {HsX(hsCrash)}" : $"Crashed at {HsX(hsCrash)}"; bigCol = hsMaxed ? TGreen : red; bigSize = 34;
+                if (mine == null) sub = "Next round in a few seconds.";
+                else if (mine.Out > 0) { sub = $"You cashed out at {HsX(mine.Out)}: +{(long)Math.Round(mine.Amount * mine.Out)} SC"; subCol = TGreen; }
+                else { sub = $"You lost {mine.Amount} SC."; subCol = red; }
+            }
+            TT(c, big, bigSize, true, TextAnchor.MiddleCenter, bigCol, 'L', gx, 140, gw, 60);
+            TT(c, sub, 14, false, TextAnchor.MiddleCenter, subCol, 'L', gx, 200, gw, 24);
+
+            // the button
+            string label; var ok = false; var cmd = "";
+            var balance = CoinsOf(player);
+            if (!config.HsEnabled) label = "High Stakes is closed";
+            else if (hsPhase == HsPhase.Betting)
+            {
+                if (mine != null) { label = $"Cancel bet ({mine.Amount} SC)"; ok = true; cmd = "cancel"; }
+                else if (v.Bet < config.HsMinBet) label = $"Min bet {config.HsMinBet} SC";
+                else if (v.Bet > config.HsMaxBet) label = $"Max bet {config.HsMaxBet} SC";
+                else if (balance < v.Bet) label = "Not enough SC";
+                else { label = $"Place bet ({v.Bet} SC)"; ok = true; cmd = "bet"; }
+            }
+            else if (hsPhase == HsPhase.Flying && mine != null && mine.Out == 0) { label = $"Cash out {(long)Math.Round(mine.Amount * m)} SC"; ok = true; cmd = "cashout"; }
+            else if (mine != null && mine.Out > 0) label = $"Cashed out at {HsX(mine.Out)}";
+            else label = hsPhase == HsPhase.Flying ? "Round in progress" : "Next round soon";
+            var cancel = cmd == "cancel";
+            TPill(c, ok && !cancel ? TGreen : TChip, 'L', bx + 20, 286, 260, 38);
+            TT(c, label, 15, true, TextAnchor.MiddleCenter, ok && !cancel ? "#12200A" : cancel ? ink : grey, 'L', bx + 20, 286, 260, 38);
+            if (ok) HsBtn(c, cmd, bx + 20, 286, 260, 38);
+
+            // who's in this round
+            TT(c, $"In this round: {hsBets.Count}", 12, true, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 334, 260, 20);
+            var rows = hsBets.Values.OrderByDescending(b => b.Amount).ToList();
+            var show = rows.Count > 4 ? 3 : rows.Count;
+            for (var i = 0; i < show; i++)
+            {
+                var b = rows[i]; var y = 356 + i * 20f;
+                TT(c, b.Name, 12, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, y, 120, 20);
+                TT(c, $"{b.Amount} SC", 12, true, TextAnchor.MiddleRight, ink, 'L', bx + 140, y, 70, 20);
+                var st = b.Out > 0 ? HsX(b.Out) : hsPhase == HsPhase.Crashed ? "Lost" : "-";
+                TT(c, st, 12, true, TextAnchor.MiddleRight, b.Out > 0 ? TGreen : hsPhase == HsPhase.Crashed ? red : grey, 'L', bx + 210, y, 70, 20);
+            }
+            if (show < rows.Count) TT(c, $"+{rows.Count - show} more", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 356 + show * 20f, 260, 20);
+        }
+
+        [ConsoleCommand("cropcircles.hs")]
+        private void CmdHs(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !AppOpen(player, "stakes") || !config.HsEnabled) return;
+            var v = HsOf(player); var act = arg.GetString(0); var id = player.userID;
+            HsBet mine; hsBets.TryGetValue(id, out mine);
+            switch (act)
+            {
+                case "add": v.Bet = Math.Min(config.HsMaxBet, v.Bet + Math.Max(0, arg.GetInt(1))); break;
+                case "max": v.Bet = Math.Max(0, Math.Min(config.HsMaxBet, CoinsOf(player))); break;
+                case "half": v.Bet = v.Bet / 2; break;
+                case "double": v.Bet = Math.Min(config.HsMaxBet, v.Bet * 2); break;
+                case "clear": v.Bet = 0; break;
+                case "auto":
+                {
+                    double a; if (!double.TryParse(arg.GetString(1), NumberStyles.Float, CultureInfo.InvariantCulture, out a)) return;
+                    v.Auto = a >= 1.01 ? a : 0;
+                    if (mine != null && hsPhase == HsPhase.Betting) mine.Auto = v.Auto;   // a bet placed already takes the new setting
+                    break;
+                }
+                case "bet":
+                    if (hsPhase != HsPhase.Betting || mine != null || v.Bet < config.HsMinBet || v.Bet > config.HsMaxBet) return;
+                    if (!TakeCoins(player, v.Bet)) return;
+                    hsBets[id] = new HsBet { Name = Clean(player.displayName, 16), Amount = v.Bet, Auto = v.Auto };
+                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "stakes");   // everyone sees who's in
+                    break;
+                case "cancel":
+                    if (hsPhase != HsPhase.Betting || mine == null) return;
+                    hsBets.Remove(id); GiveCoins(player, mine.Amount);
+                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "stakes");
+                    break;
+                case "cashout":
+                {
+                    if (hsPhase != HsPhase.Flying || mine == null || mine.Out > 0) return;
+                    var m = HsNow();
+                    if (m >= hsCrash && !hsMaxed) return;   // too late
+                    HsCashOut(id, mine, m);
+                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "stakes");
+                    break;
+                }
+                default: return;
+            }
+            DrawPcWindow(player, "stakes");
+        }
+
+        // If the plugin unloads mid-round, everyone still in gets their bet back.
+        private void HsRefundAll()
+        {
+            foreach (var kv in hsBets) if (kv.Value.Out == 0 && hsPhase != HsPhase.Crashed) HsPay(kv.Key, kv.Value.Amount);
+            hsBets.Clear();
+        }
+
         // ---------------- ScrapCoin ----------------
         // A coin whose price in scrap drifts up and down over the wipe, with one random 1-hour spike every day.
         // Players buy coins with scrap and sell them back (a small fee each way). Kept in data/CropCircles_ScrapCoin.json.
@@ -4792,7 +5088,7 @@ namespace Oxide.Plugins
             // the outline is four thin lines straight on the icon area (a panel over the icon would swallow the second click)
             var c = new CuiElementContainer();
             var col = "0.47 0.43 0.55 1";
-            var top = 5 * 78f - idx * 78f; var bot = top - 66f;   // the clicked icon's box, from the bottom of the icon column
+            var top = PcApps.Length * 78f - idx * 78f; var bot = top - 66f;   // the clicked icon's box, from the bottom of the icon column
             var lines = new[] { new[] { $"0 {F(top - 1)}", $"80 {F(top)}" }, new[] { $"0 {F(bot)}", $"80 {F(bot + 1)}" }, new[] { $"0 {F(bot)}", $"1 {F(top)}" }, new[] { $"79 {F(bot)}", $"80 {F(top)}" } };
             for (var i = 0; i < 4; i++)
                 c.Add(new CuiPanel { Image = { Color = col }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = lines[i][0], OffsetMax = lines[i][1] } }, LaptopUi + ".Icons", PcSelUi + i);
