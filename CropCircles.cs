@@ -2336,6 +2336,22 @@ namespace Oxide.Plugins
             });
             var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
 
+            DrawDesktopIcons(c);
+
+            CuiHelper.AddUi(player, c);
+            DrawPcApp(player);
+            RevealLater(player, LaptopUi, () => LaptopOpen(player));
+        }
+
+        // ---- the PC works like a desktop: double-click an app's icon to open it. Several apps can be open at once,
+        // each in its own window (they open centred); clicking a window behind brings it to the front.
+        // A window has minimise (-) and close (X). The taskbar shows every running app: click to bring it up, or to
+        // minimise the one in front. The start button has Shut down (gets you up).
+        private enum PcApp { Closed, Open, Minimised }
+
+        // The desktop's icons (top left) and the clock (bottom right), on LaptopUi
+        private void DrawDesktopIcons(CuiElementContainer c)
+        {
             // desktop icons, top left
             float IconsH = PcApps.Length * 78f;
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass0} {GlassTop}", AnchorMax = $"{Glass0} {GlassTop}", OffsetMin = $"14 {F(-14 - IconsH)}", OffsetMax = "94 -14" } }, LaptopUi, LaptopUi + ".Icons");
@@ -2351,17 +2367,7 @@ namespace Oxide.Plugins
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"{Glass1} {GlassBottom}", AnchorMax = $"{Glass1} {GlassBottom}", OffsetMin = "-120 0", OffsetMax = "-14 36" } }, LaptopUi, LaptopUi + ".Clock");
             var now = DateTime.Now;
             Txt(c, LaptopUi + ".Clock", $"{now:HH:mm}\n<size=10><color=#A99FB8>{now:dd/MM/yyyy}</color></size>", 12, FontBold, TextAnchor.MiddleRight, ColText, 0, 0, 106, 36, 36);
-
-            CuiHelper.AddUi(player, c);
-            DrawPcApp(player);
-            RevealLater(player, LaptopUi, () => LaptopOpen(player));
         }
-
-        // ---- the PC works like a desktop: double-click an app's icon to open it. Several apps can be open at once,
-        // each in its own window (they open centred); clicking a window behind brings it to the front.
-        // A window has minimise (-) and close (X). The taskbar shows every running app: click to bring it up, or to
-        // minimise the one in front. The start button has Shut down (gets you up).
-        private enum PcApp { Closed, Open, Minimised }
 
         // Each player's PC as they left it: which windows are open or minimised and in what order, Toke Browser's page
         // and history, the Pisscord channel and Toke's scam marking. Kept in data/CropCircles_PcState.json, so it also
@@ -2467,6 +2473,7 @@ namespace Oxide.Plugins
             foreach (var id in PcZ(player).ToList())
             {
                 if (AppState(player, id) != PcApp.Open) continue;
+                if (kushWatching.ContainsKey(player.userID) && id != "kush") continue;   // a camera is playing: only Kush
                 const float dx = 0f, dy = 0f;   // every window opens centred
                 c.Add(new CuiElement { Parent = LaptopUi, Name = PcSlot(id), Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-406 + dx)} {F(-231.5f + dy)}", OffsetMax = $"{F(406 + dx)} {F(264.5f + dy)}" } } });
                 DrawWindow(c, player, id, id == front);
@@ -4152,9 +4159,8 @@ namespace Oxide.Plugins
             pic("kush_scr_bottom.png", -640, -360, 640, y0);
             pic("kush_scr_left.png", -640, y0, x0, y1);
             pic("kush_scr_right.png", x1, y0, 640, y1);
-            c.Add(new CuiElement { Parent = LaptopUi, Name = PcSlot("kush"), Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-406 -231.5", OffsetMax = "406 264.5" } } });
-            DrawWindow(c, player, "kush", true);
-            CuiHelper.AddUi(player, c);
+            DrawDesktopIcons(c);            CuiHelper.AddUi(player, c);
+            DrawPcApp(player);   // the taskbar and the Kush window
         }
 
         // Kush's window frame with the hole: the window picture in four pieces round it
@@ -5330,6 +5336,7 @@ namespace Oxide.Plugins
             if (iconClick.TryGetValue(player.userID, out last) && now - last <= 0.8f && iconClickId.TryGetValue(player.userID, out lastId) && lastId == id)
             {
                 iconClick.Remove(player.userID);
+                if (kushWatching.ContainsKey(player.userID)) KushStop(player);   // opening another app stops the camera
                 SetApp(player, id, PcApp.Open);   // opens it, brings it back, or brings it to the front
                 CuiHelper.DestroyUi(player, PcStartUi);
                 startShown.Remove(player.userID);
