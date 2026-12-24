@@ -197,3 +197,7 @@ Pictures: `images/app_wallet.png`, `app_tube.png`, `app_maps.png`, `app_chat.png
 Harvesting a plant also gives cloth: half the grams of buds (a 150 g Blue Dream harvest gives 75 cloth), set by `Buds: cloth per gram of buds harvested`.
 
 Config: `Buds: …` settings (on/off, base item, name, keep cloth, cloth per gram, scale by health, stack size, Home Grown icon and yield, sell prices, seconds between sales) and, per strain, `Buds inventory icon file` and `Buds yield per healthy plant (grams)`.
+
+**Kits** (a tab on the info panel, also `/kits` or `/kit`): up to 4 kits from the config's `Kits` list, two by two. Each card shows the first item's icon, the name, how often it can be claimed, a description, every item with its amount, then Ready / Ready in 3h 12m / VIP only and a CLAIM button. The plugin gives the items itself (no kits plugin needed); anything that doesn't fit drops at your feet. A kit's `Permission` (blank = everyone, must start with `cropcircles.`) limits who can claim it: the default VIP kit needs `cropcircles.vip`. Claims are saved in `data/CropCircles_Kits.json`, and a new wipe makes every kit ready again. Default kits: Starter (1h), Grower, Daily and VIP (24h). Art: `gen/kits_art.py` (`icon_kits.png`, `kit_card.png`).
+
+The strain label over plants hides while the info panel or the dealer PC is open. Every app on the PC shows the same SC balance (the ScrapCoin app's BALANCE box shows SC, with scrap under Cash), and when your SC changes every open window that shows it is redrawn.

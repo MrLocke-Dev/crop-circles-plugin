@@ -46,8 +46,8 @@ namespace Oxide.Plugins
         private const float PanelW = 1040f, PanelH = 600f, ContentW = 784f, ContentH = 436f;
 
         // (no Shop tab: clones are bought, and buds sold, on Silk Road at a dealer PC)
-        private static readonly string[] Tabs = { "home", "rules", "grow", "wipe", "cmds" };
-        private static readonly string[] TabLabels = { "HOME", "RULES", "GROW GUIDE", "WIPE INFO", "COMMANDS" };
+        private static readonly string[] Tabs = { "home", "kits", "rules", "grow", "wipe", "cmds" };
+        private static readonly string[] TabLabels = { "HOME", "KITS", "RULES", "GROW GUIDE", "WIPE INFO", "COMMANDS" };
         private static readonly PlantProperties.State[] TestStages =
         {
             PlantProperties.State.Seedling, PlantProperties.State.Sapling, PlantProperties.State.Mature,
@@ -86,6 +86,16 @@ namespace Oxide.Plugins
         #endregion
 
         #region Configuration
+
+        // A kit on the info panel's Kits page: the plugin gives the items itself (no kits plugin needed).
+        private class KitItem { public string Item; public int Amount = 1; }
+        private class KitDef
+        {
+            public string Key, Name, Description;
+            [JsonProperty("Cooldown (hours)")] public float CooldownHours;
+            [JsonProperty("Permission (blank = everyone; must start with cropcircles.)")] public string Permission = "";
+            public List<KitItem> Items = new List<KitItem>();
+        }
 
         private class Strain
         {
@@ -178,10 +188,21 @@ namespace Oxide.Plugins
                 "Admin decisions are final|Appeals go through Discord tickets, not global chat."
             };
 
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Kits (claimed on the info panel's Kits page; up to 4 are shown)")] public List<KitDef> Kits = new List<KitDef>
+            {
+                new KitDef { Key = "starter", Name = "Starter", Description = "Basic tools and food to get you going.", CooldownHours = 1, Items = new List<KitItem> {
+                    new KitItem { Item = "stonehatchet" }, new KitItem { Item = "stone.pickaxe" }, new KitItem { Item = "torch" }, new KitItem { Item = "bandage", Amount = 5 }, new KitItem { Item = "can.beans", Amount = 2 } } },
+                new KitDef { Key = "grower", Name = "Grower", Description = "Everything for your first grow.", CooldownHours = 24, Items = new List<KitItem> {
+                    new KitItem { Item = "planter.large" }, new KitItem { Item = "planter.small", Amount = 2 }, new KitItem { Item = "waterjug" }, new KitItem { Item = "seed.hemp", Amount = 5 } } },
+                new KitDef { Key = "daily", Name = "Daily", Description = "Free resources once a day.", CooldownHours = 24, Items = new List<KitItem> {
+                    new KitItem { Item = "scrap", Amount = 50 }, new KitItem { Item = "wood", Amount = 1000 }, new KitItem { Item = "stones", Amount = 1000 }, new KitItem { Item = "metal.fragments", Amount = 250 } } },
+                new KitDef { Key = "vip", Name = "VIP", Description = "For supporters. Thanks for keeping the server running.", CooldownHours = 24, Permission = "cropcircles.vip", Items = new List<KitItem> {
+                    new KitItem { Item = "pistol.semiauto" }, new KitItem { Item = "ammo.pistol", Amount = 64 }, new KitItem { Item = "coffeecan.helmet" }, new KitItem { Item = "roadsign.jacket" }, new KitItem { Item = "largemedkit", Amount = 2 } } },
+            };
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Commands (command|description)")] public List<string> Commands = new List<string>
             {
                 "/info|Reopen this panel", "/rules|Jump to the rules",
-                "/grow|Jump to the grow guide", "/wipe|Next wipe time in chat", "[/kit]|[Your kits plugin]",
+                "/grow|Jump to the grow guide", "/wipe|Next wipe time in chat", "/kits|Claim your kits",
                 "[/tpr]|[Your teleport plugin]", "[/home]|[Your homes plugin]"
             };
 
@@ -564,6 +585,10 @@ namespace Oxide.Plugins
         private void Init()
         {
             permission.RegisterPermission(PermAdmin, this);
+            foreach (var k in config.Kits ?? new List<KitDef>())   // each kit's permission (only cropcircles.* can be registered here)
+                if (k != null && !string.IsNullOrEmpty(k.Permission) && k.Permission.StartsWith("cropcircles.", StringComparison.OrdinalIgnoreCase) && !permission.PermissionExists(k.Permission, this))
+                    permission.RegisterPermission(k.Permission, this);
+            kitClaims = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, Dictionary<string, DateTime>>>(Name + "_Kits") ?? new Dictionary<ulong, Dictionary<string, DateTime>>();
             LoadData();
             coin = Interface.Oxide.DataFileSystem.ReadObject<CoinData>(Name + "_ScrapCoin") ?? new CoinData();
             tube = Interface.Oxide.DataFileSystem.ReadObject<TubeData>(Name + "_GrowTube") ?? new TubeData();
@@ -812,7 +837,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -1512,7 +1537,8 @@ namespace Oxide.Plugins
                 ulong target = 0;
                 Strain strain = null;
                 GrowableEntity plant = null;
-                if (config.AimLabel && (strainPlants.Count > 0 || config.HomeGrownLabel) && !player.IsSleeping() && !player.IsDead() && !HeldHidesLabel(player))
+                if (config.AimLabel && (strainPlants.Count > 0 || config.HomeGrownLabel) && !player.IsSleeping() && !player.IsDead() && !HeldHidesLabel(player)
+                    && !openTab.ContainsKey(player.userID) && !LaptopOpen(player))   // hidden while the info panel or the dealer PC is open
                 {
                     plant = PlantUnderCrosshair(player, showing);
                     string key;
@@ -2058,6 +2084,7 @@ namespace Oxide.Plugins
                     case "grow": DrawGrow(c); break;
                     case "wipe": DrawWipe(c); break;
                     case "cmds": DrawCommands(c); break;
+                    case "kits": DrawKits(c, player); break;
                     default: DrawHome(c, player); break;
                 }
             }
@@ -4028,6 +4055,8 @@ namespace Oxide.Plugins
         {
             coin = new CoinData();
             SaveCoin();
+            kitClaims = new Dictionary<ulong, Dictionary<string, DateTime>>();   // a new wipe: every kit's ready again
+            SaveKits();
         }
 
         private void SaveCoin() { if (coin != null) Interface.Oxide.DataFileSystem.WriteObject(Name + "_ScrapCoin", coin); }
@@ -4084,7 +4113,19 @@ namespace Oxide.Plugins
             RedrawWallet(player);
             return true;
         }
-        private void RedrawWallet(BasePlayer player) { if (AppOpen(player, "wallet")) NextTick(() => { if (player != null && player.IsConnected && AppOpen(player, "wallet")) DrawPcWindow(player, "wallet"); }); }
+        // Your SC changed: every open window that shows it (the ScrapCoin app and Toke Browser's sites) is redrawn, once.
+        private readonly HashSet<ulong> coinRedraw = new HashSet<ulong>();
+        private void RedrawWallet(BasePlayer player)
+        {
+            if (player == null || !LaptopOpen(player) || !coinRedraw.Add(player.userID)) return;
+            NextTick(() =>
+            {
+                coinRedraw.Remove(player.userID);
+                if (player == null || !player.IsConnected) return;
+                if (AppOpen(player, "wallet")) DrawPcWindow(player, "wallet");
+                if (AppOpen(player, "dealer") && !TokeOf(player).Menu && TokeOf(player).Edit == "") DrawPcWindow(player, "dealer");   // (not while typing in it)
+            });
+        }
         private void GiveCoins(BasePlayer player, long n)
         {
             if (n <= 0) return;
@@ -4172,7 +4213,7 @@ namespace Oxide.Plugins
             const float bx = 484f;
             AImg(c, page, "balance_wide.png", 'L', bx, 6, 300, 32);
             ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', bx + 14, 6, 80, 32);
-            ATxt(c, page, $"{GetBalance(player)} {cur}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'L', bx + 96, 6, 192, 32);
+            ATxt(c, page, $"{CoinsOf(player)} SC", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'L', bx + 96, 6, 192, 32);   // your SC, the same balance every app shows (scrap is under Cash)
             AImg(c, page, "coin_card.png", 'L', bx, 44, 300, 392);
             var modes = new[] { new[] { "buy", "Buy SC" }, new[] { "sell", "Sell SC" } };
             for (var k = 0; k < 2; k++)
@@ -5831,6 +5872,72 @@ namespace Oxide.Plugins
             }
         }
 
+        // ---------------- Kits ----------------
+        // Up to 4 kits from the config, two by two: the first item's icon, name, cooldown, description, every item with
+        // its amount, then Ready / Ready in 3h 12m / VIP only and CLAIM. Claims are kept in data/CropCircles_Kits.json
+        // and a new wipe makes every kit ready again.
+        private Dictionary<ulong, Dictionary<string, DateTime>> kitClaims = new Dictionary<ulong, Dictionary<string, DateTime>>();
+        private void SaveKits() => Interface.Oxide.DataFileSystem.WriteObject(Name + "_Kits", kitClaims);
+        private bool KitAllowed(BasePlayer p, KitDef k) => string.IsNullOrEmpty(k.Permission) || permission.UserHasPermission(p.UserIDString, k.Permission);
+        private TimeSpan KitWait(BasePlayer p, KitDef k)
+        {
+            Dictionary<string, DateTime> mine; DateTime last;
+            if (k.CooldownHours <= 0 || !kitClaims.TryGetValue(p.userID, out mine) || !mine.TryGetValue(k.Key, out last)) return TimeSpan.Zero;
+            var left = last.AddHours(k.CooldownHours) - DateTime.UtcNow;
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+        }
+        private static string KitEvery(float h) => h <= 0 ? "No cooldown" : h < 1 ? $"Every {Mathf.RoundToInt(h * 60)}m" : $"Every {h.ToString("0.#", CultureInfo.InvariantCulture)}h";
+        private static string KitLeft(TimeSpan t) => t.TotalHours >= 1 ? $"Ready in {(int)t.TotalHours}h {t.Minutes}m" : $"Ready in {Math.Max(1, (int)Math.Ceiling(t.TotalMinutes))}m";
+
+        private void DrawKits(CuiElementContainer c, BasePlayer player)
+        {
+            Heading(c, "Kits");
+            var kits = (config.Kits ?? new List<KitDef>()).Where(k => k != null && !string.IsNullOrEmpty(k.Key)).Take(4).ToList();
+            if (kits.Count == 0) { Txt(c, page, "No kits on this server.", 14, FontRegular, TextAnchor.MiddleLeft, ColMuted, 0, 56, 400, 30, ContentH); return; }
+            for (var i = 0; i < kits.Count; i++)
+            {
+                var k = kits[i]; var x = (i % 2) * 400f; var y = 52f + (i / 2) * 184f;
+                Img(c, page, "kit_card.png", x, y, 384, 170, ContentH);
+                var first = k.Items.Count > 0 ? ItemManager.FindItemDefinition(k.Items[0].Item) : null;
+                if (first != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = first.itemid }, Rect(x + 16, y + 14, 48, 48, ContentH) } });
+                Txt(c, page, k.Name ?? k.Key, 18, FontBold, TextAnchor.MiddleLeft, ColText, x + 76, y + 12, 180, 26, ContentH);
+                Txt(c, page, KitEvery(k.CooldownHours), 12, FontRegular, TextAnchor.MiddleRight, ColMuted, x + 236, y + 12, 132, 26, ContentH);
+                Txt(c, page, k.Description ?? "", 12, FontRegular, TextAnchor.UpperLeft, ColSoft, x + 76, y + 40, 292, 32, ContentH);
+                for (var j = 0; j < k.Items.Count && j < 8; j++)   // every item, with its amount
+                {
+                    var def = ItemManager.FindItemDefinition(k.Items[j].Item); var ix = x + 16 + j * 44f;
+                    Img(c, page, "cmd.png", ix, y + 78, 38, 38, ContentH);
+                    if (def != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, Rect(ix + 4, y + 82, 30, 30, ContentH) } });
+                    if (k.Items[j].Amount > 1) Txt(c, page, "x" + k.Items[j].Amount, 9, FontBold, TextAnchor.LowerRight, ColText, ix, y + 78, 36, 37, ContentH);
+                }
+                var allowed = KitAllowed(player, k); var wait = KitWait(player, k); var ready = allowed && wait == TimeSpan.Zero;
+                Txt(c, page, !allowed ? "VIP only" : ready ? "Ready" : KitLeft(wait), 13, FontBold, TextAnchor.MiddleLeft, !allowed ? "1 0.54 0.54 1" : ready ? ColNeon : ColMuted, x + 16, y + 128, 240, 32, ContentH);
+                Img(c, page, ready ? "buy.png" : "buy_off.png", x + 268, y + 128, 100, 32, ContentH);
+                Txt(c, page, "CLAIM", 13, FontBold, TextAnchor.MiddleCenter, ready ? "0.07 0.13 0.04 1" : ColMuted, x + 268, y + 128, 100, 32, ContentH);
+                if (ready) Btn(c, page, "cropcircles.kit " + k.Key, x + 268, y + 128, 100, 32, ContentH);
+            }
+        }
+
+        [ConsoleCommand("cropcircles.kit")]
+        private void CmdKit(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null) return;
+            var k = (config.Kits ?? new List<KitDef>()).FirstOrDefault(x => x != null && x.Key == arg.GetString(0));
+            if (k == null || !KitAllowed(player, k) || KitWait(player, k) > TimeSpan.Zero) return;
+            foreach (var it in k.Items)
+            {
+                var item = it == null ? null : ItemManager.CreateByName(it.Item, Math.Max(1, it.Amount));
+                if (item == null) continue;
+                if (!player.inventory.GiveItem(item)) item.Drop(player.GetDropPosition(), player.GetDropVelocity());   // full: it drops at your feet
+            }
+            Dictionary<string, DateTime> mine;
+            if (!kitClaims.TryGetValue(player.userID, out mine)) kitClaims[player.userID] = mine = new Dictionary<string, DateTime>();
+            mine[k.Key] = DateTime.UtcNow; SaveKits();
+            player.ChatMessage($"You claimed the {k.Name} kit.");
+            string tab; if (openTab.TryGetValue(player.userID, out tab) && tab == "kits") DrawNavAndContent(player, "kits");
+        }
+
         [ConsoleCommand("cropcircles.ui.tab")]
         private void CmdTab(ConsoleSystem.Arg arg)
         {
@@ -5856,6 +5963,8 @@ namespace Oxide.Plugins
 
         [ChatCommand("info")] private void ChatInfo(BasePlayer player, string command, string[] args) => ToggleWelcome(player, "home");
         [ChatCommand("shop")] private void ChatShop(BasePlayer player, string command, string[] args) => player.ChatMessage("Clones are on <color=#9BE33A>Silk Road</color> now: sit at a dealer PC and open Toke Browser.");
+        [ChatCommand("kits")] private void ChatKits(BasePlayer player, string command, string[] args) => OpenWelcome(player, "kits");
+        [ChatCommand("kit")] private void ChatKit(BasePlayer player, string command, string[] args) => OpenWelcome(player, "kits");
         [ChatCommand("rules")] private void ChatRules(BasePlayer player, string command, string[] args) => OpenWelcome(player, "rules");
         [ChatCommand("grow")] private void ChatGrow(BasePlayer player, string command, string[] args) => OpenWelcome(player, "grow");
 
