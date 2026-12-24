@@ -661,6 +661,8 @@ namespace Oxide.Plugins
 
         private void OnPlayerDisconnected(BasePlayer player)
         {
+            if (kushStreams.Remove(player.userID)) NextTick(() => KushRedrawViewers(null));   // their stream ends
+            kushWatching.Remove(player.userID); kushVia.Remove(player.userID); kushEdit.Remove(player.userID);
             aimShowing.Remove(player.userID);
             aimMisses.Remove(player.userID);
             shownThisSession.Remove(player.userID);
@@ -2268,9 +2270,11 @@ namespace Oxide.Plugins
         // look-at text comes from the game and can't be changed.
         private bool IsDeskItem(Item item)
         {
-            var dep = item?.info?.GetComponent<ItemModDeploy>();
-            var path = dep?.entityPrefab?.resourcePath;
-            return path != null && config.LaptopPrefabs != null && config.LaptopPrefabs.Any(p => !string.IsNullOrEmpty(p) && path.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0);
+            var info = item?.info; if (info == null) return false;
+            var shortName = (info.shortname ?? "").Replace(".", "").Replace("_", "").Replace("-", "");
+            var english = info.displayName != null ? info.displayName.english ?? "" : "";
+            return (config.LaptopPrefabs != null && config.LaptopPrefabs.Any(p => !string.IsNullOrEmpty(p) && shortName.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0))
+                || english.IndexOf("Twitch Rivals", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private bool NameDeskItem(Item item)
@@ -4012,6 +4016,17 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, string> kushWatching = new Dictionary<ulong, string>();   // who's watching which camera
         private readonly Dictionary<string, string> kushPlace = new Dictionary<string, string>();    // camera id -> monument name
         private readonly Dictionary<ulong, ulong> kushVia = new Dictionary<ulong, ulong>();          // whose stream you joined (0: picked it yourself)
+        private readonly Dictionary<ulong, string> kushStreams = new Dictionary<ulong, string>();    // players streaming: the camera id they went live with
+        private readonly HashSet<ulong> kushEdit = new HashSet<ulong>();                              // typing a camera id to go live
+        private readonly Dictionary<ulong, string> kushNote = new Dictionary<ulong, string>();
+
+        // any camera by its id (a monument's, or one a player put up), if it's still there
+        private IRemoteControllable KushCam(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            var rc = RemoteControlEntity.FindByID(id);
+            return rc != null && rc.GetEnt() is CCTV_RC && !rc.GetEnt().IsDestroyed ? rc : null;
+        }
         private Timer kushTimer;
         private const string KGreen = "#53FC18", KBg = "#0F1112", KSide = "#16191B", KCard = "#1E2224", KRed = "#E5322D";
         // the player (the hole), in Kush's page: x, y from the top-left, w, h
@@ -4022,14 +4037,16 @@ namespace Oxide.Plugins
             RemoteControlEntity.allControllables.Where(rc => rc != null && !string.IsNullOrEmpty(rc.GetIdentifier()) && rc.GetEnt() is CCTV_RC && !rc.GetEnt().IsDestroyed && ((CCTV_RC)rc.GetEnt()).IsStatic())
                 .OrderBy(rc => KushPlace(rc)).ThenBy(rc => rc.GetIdentifier()).ToList();
 
+        private MonumentInfo[] kushMonuments;   // the map's monuments, found once
         // the monument a camera is at: the nearest one on the map
         private string KushPlace(IRemoteControllable rc)
         {
             string name; var id = rc.GetIdentifier();
             if (kushPlace.TryGetValue(id, out name)) return name;
+            if (!(rc.GetEnt() is CCTV_RC) || !((CCTV_RC)rc.GetEnt()).IsStatic()) return "Player camera";   // never where it is
             var pos = rc.GetEnt().transform.position; var best = float.MaxValue; name = "Out on the map";
-            if (TerrainMeta.Path != null && TerrainMeta.Path.Monuments != null)
-                foreach (var m in TerrainMeta.Path.Monuments)
+            if (kushMonuments == null) kushMonuments = UnityEngine.Object.FindObjectsOfType<MonumentInfo>();
+            foreach (var m in kushMonuments)
                 {
                     if (m == null) continue;
                     var d = Vector3.Distance(m.transform.position, pos);
@@ -4057,7 +4074,38 @@ namespace Oxide.Plugins
             // top bar
             AImg(c, page, "app_kush.png", 'L', 10, 8, 28, 28);
             ATxt(c, page, "KUSH", 22, FontBold, TextAnchor.MiddleLeft, Hex(KGreen), 'L', 46, 0, 120, 44);
-            TT(c, $"{cams.Count} cameras live", 12, false, TextAnchor.MiddleRight, grey, 'L', 584, 0, 186, 44);
+            // Start streaming: type a camera id, Enter goes live (End stream while you're live)
+            string note; kushNote.TryGetValue(player.userID, out note);
+            if (kushStreams.ContainsKey(player.userID))
+            {
+                TT(c, note ?? $"{cams.Count} cameras live", 12, false, TextAnchor.MiddleRight, note != null ? "#FF6B6B" : grey, 'L', 300, 0, 320, 44);
+                TPill(c, KRed, 'L', 632, 8, 140, 28);
+                TT(c, "End stream", 13, true, TextAnchor.MiddleCenter, "#FFFFFF", 'L', 632, 8, 140, 28);
+                KBtn(c, page, "endstream", 'L', 632, 8, 140, 28);
+            }
+            else if (kushEdit.Contains(player.userID))
+            {
+                TT(c, "Camera ID, then Enter", 12, false, TextAnchor.MiddleRight, grey, 'L', 300, 0, 172, 44);
+                APanel(c, page, "#2E3438", 'L', 480, 8, 292, 28);
+                APanel(c, page, KCard, 'L', 481, 9, 290, 26);
+                c.Add(new CuiElement
+                {
+                    Parent = page, Name = CuiHelper.GetGuid(),
+                    Components =
+                    {
+                        new CuiInputFieldComponent { Command = "cropcircles.kush golive", FontSize = 13, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex(ink), CharsLimit = 32, Autofocus = true },
+                        new CuiNeedsKeyboardComponent(),
+                        RectA('L', 490, 8, 276, 28)
+                    }
+                });
+            }
+            else
+            {
+                TT(c, note ?? $"{cams.Count} cameras live", 12, false, TextAnchor.MiddleRight, note != null ? "#FF6B6B" : grey, 'L', 300, 0, 320, 44);
+                TPill(c, KGreen, 'L', 632, 8, 140, 28);
+                TT(c, "Start streaming", 13, true, TextAnchor.MiddleCenter, "#0B0E0F", 'L', 632, 8, 140, 28);
+                KBtn(c, page, "startstream", 'L', 632, 8, 140, 28);
+            }
             APanel(c, page, "#24292C", 'L', 0, 44, 784, 1);
             // sidebar: every live camera
             APanel(c, page, KSide, 'L', 0, 45, 170, 391);
@@ -4070,7 +4118,7 @@ namespace Oxide.Plugins
             TT(c, $"{cams.Count} cameras", 10, false, TextAnchor.MiddleLeft, grey, 'L', 42, 90, 90, 14);
             TTint(c, "tube_dot.png", KRed, 'L', 150, 79, 8, 8);
             KBtn(c, page, "server", 'L', 4, 72, 162, 34);
-            var streamers = kushWatching.Where(kv => BasePlayer.FindByID(kv.Key) != null).OrderBy(kv => BasePlayer.FindByID(kv.Key).displayName).ToList();
+            var streamers = kushStreams.Where(kv => BasePlayer.FindByID(kv.Key) != null).OrderBy(kv => BasePlayer.FindByID(kv.Key).displayName).ToList();
             var side = streamers.Count > 9 ? 8 : streamers.Count;
             for (var i = 0; i < side; i++)
             {
@@ -4085,7 +4133,7 @@ namespace Oxide.Plugins
             if (side < streamers.Count) TT(c, $"+{streamers.Count - side} more", 11, false, TextAnchor.MiddleLeft, grey, 'L', 42, 108 + side * 34f, 120, 20);
             if (now != null)   // the camera playing: a thin green edge round the hole, then what it is under it
             {
-                var rc = cams.FirstOrDefault(r => r.GetIdentifier() == now);
+                var rc = KushCam(now);
                 APanel(c, page, KGreen, 'L', KHoleX - 2, KHoleY - 2, KHoleW + 4, 2); APanel(c, page, KGreen, 'L', KHoleX - 2, KHoleY + KHoleH, KHoleW + 4, 2);
                 APanel(c, page, KGreen, 'L', KHoleX - 2, KHoleY, 2, KHoleH); APanel(c, page, KGreen, 'L', KHoleX + KHoleW, KHoleY, 2, KHoleH);
                 APanel(c, page, KRed, 'L', KHoleX, 396, 38, 18);
@@ -4209,6 +4257,8 @@ namespace Oxide.Plugins
         // a feed that stops by itself (out of range, camera gone) puts the PC back
         private void KushCheck()
         {
+            foreach (var kv in kushStreams.ToList())
+                if (BasePlayer.FindByID(kv.Key) == null || KushCam(kv.Value) == null) { kushStreams.Remove(kv.Key); KushRedrawViewers(null); }
             foreach (var kv in kushWatching.ToList())
             {
                 var p = BasePlayer.FindByID(kv.Key); BaseEntity desk;
@@ -4225,24 +4275,64 @@ namespace Oxide.Plugins
             if (player == null) return;
             var act = arg.GetString(0);
             if (act == "stop" || act == "server") { if (kushWatching.ContainsKey(player.userID)) KushStop(player); else if (AppOpen(player, "kush")) DrawPcWindow(player, "kush"); return; }
-            if ((act != "watch" && act != "user") || !AppOpen(player, "kush")) return;
-            var id = arg.GetString(1); ulong via = 0;
-            if (act == "user")   // a player's stream: the camera they're watching
+            if (!AppOpen(player, "kush")) return;
+            switch (act)
             {
-                via = arg.GetULong(1); string theirs;
-                if (!kushWatching.TryGetValue(via, out theirs)) { DrawPcWindow(player, "kush"); return; }
-                id = theirs; if (via == player.userID) via = 0;
+                case "startstream": kushEdit.Add(player.userID); DrawPcWindow(player, "kush"); return;
+                case "golive":   // typed a camera id (Enter), or clicked away (empty)
+                {
+                    kushEdit.Remove(player.userID);
+                    var typed = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args.Skip(1)), 32).Trim();
+                    if (typed.Length == 0) { DrawPcWindow(player, "kush"); return; }
+                    var rc = KushCam(typed) ?? KushCam(typed.ToUpperInvariant());
+                    if (rc == null) { KushSay(player, $"No camera called {typed}."); return; }
+                    kushStreams[player.userID] = rc.GetIdentifier();
+                    KushWatch(player, rc, 0);   // you watch your own stream
+                    KushRedrawViewers(player);
+                    return;
+                }
+                case "endstream":
+                    kushStreams.Remove(player.userID);
+                    DrawPcWindow(player, "kush");
+                    KushRedrawViewers(player);
+                    return;
+                case "watch":   // a server camera from the grid
+                {
+                    var rc = KushCams().FirstOrDefault(r => r.GetIdentifier() == arg.GetString(1));
+                    if (rc != null) KushWatch(player, rc, 0);
+                    return;
+                }
+                case "user":   // a player's stream
+                {
+                    var via = arg.GetULong(1); string cam;
+                    var rc = kushStreams.TryGetValue(via, out cam) ? KushCam(cam) : null;
+                    if (rc == null) { DrawPcWindow(player, "kush"); return; }
+                    KushWatch(player, rc, via == player.userID ? 0 : via);
+                    return;
+                }
             }
-            var rc = KushCams().FirstOrDefault(r => r.GetIdentifier() == id);
+        }
+
+        private void KushWatch(BasePlayer player, IRemoteControllable rc, ulong via)
+        {
             BaseEntity desk; laptopDesk.TryGetValue(player.userID, out desk);
             var station = desk as ComputerStation;
-            if (rc == null || station == null || player.GetMounted() != station) { player.ChatMessage("Sit at a Dealers PC to watch cameras."); return; }
+            if (station == null || player.GetMounted() != station) { player.ChatMessage("Sit at a Dealers PC to watch cameras."); return; }
             if (!KushStartView(player, station, rc)) return;
-            kushWatching[player.userID] = id;
+            kushWatching[player.userID] = rc.GetIdentifier();
             kushVia[player.userID] = via;
             KushRedraw(player);   // Kush with a hole: Rust's camera view shows through it
             if (kushTimer == null) kushTimer = timer.Every(1f, KushCheck);
-            foreach (var p in BasePlayer.activePlayerList) if (p != player && AppOpen(p, "kush")) DrawPcWindow(p, "kush");
+            KushRedrawViewers(player);
+        }
+
+        private void KushRedrawViewers(BasePlayer except) { foreach (var p in BasePlayer.activePlayerList) if (p != except && AppOpen(p, "kush")) DrawPcWindow(p, "kush"); }
+
+        private void KushSay(BasePlayer player, string note)
+        {
+            kushNote[player.userID] = note;
+            DrawPcWindow(player, "kush");
+            timer.Once(4f, () => { string n; if (kushNote.TryGetValue(player.userID, out n) && n == note) { kushNote.Remove(player.userID); if (player.IsConnected && AppOpen(player, "kush")) DrawPcWindow(player, "kush"); } });
         }
 
         // ---------------- ScrapCoin ----------------
@@ -5702,6 +5792,7 @@ namespace Oxide.Plugins
         {
             if (player == null || !laptopDesk.Remove(player.userID)) return;
             kushWatching.Remove(player.userID);   // getting up ends the camera view too (Rust stops it as you stand)
+            kushEdit.Remove(player.userID);
             SavePcState();   // open windows stay open for next time
             iconClick.Remove(player.userID);
             iconClickId.Remove(player.userID);
