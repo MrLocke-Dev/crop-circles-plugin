@@ -6,7 +6,7 @@
 #   shop_ov_l / _r    12x8     the edges beside the rows (stretched)
 #   shop_ov_fill.png  582x8    the empty space under the last row (stretched)
 #   shop_ov_foot.png  582x24   the bottom, rounded, a leaf in each corner
-#   shop_ov_row.png   280x80   our card over the left of each row (the item and its price); its right side meets Rust's buttons
+#   shop_row_*.png             each row's card, in pieces round Rust's buttons (below)
 import cairocffi as cairo, os, math
 from PIL import Image, ImageDraw
 import numpy as np
@@ -25,7 +25,7 @@ s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
 rr(c, 0, 0, W, H, R); rgb(c, 0x35303D); c.fill(); rr(c, 4, 4, W - 8, H - 8, R - 4); rgb(c, 0x14111A); c.fill()
 s.write_to_png('/tmp/shop_ov.png'); full = Image.open('/tmp/shop_ov.png').convert('RGBA')
 glow = Image.new('RGBA', full.size, (0, 0, 0, 0))
-for x, y, sz, rot, a in [(512, -16, 84, 200, .20), (300, 8, 50, 20, .07), (-20, 664, 76, 15, .20), (526, 664, 76, -15, .20)]:
+for x, y, sz, rot, a in [(512, -16, 84, 200, .20), (-20, 664, 76, 15, .20), (526, 664, 76, -15, .20)]:
     m = leaf_src.split()[3].resize((sz * 2, sz * 2), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True).point(lambda v: int(v * a))
     t = Image.new('RGBA', m.size, (155, 227, 58, 255)); t.putalpha(m)
     glow.alpha_composite(t, (x * 2 - (m.size[0] - sz * 2) // 2, y * 2 - (m.size[1] - sz * 2) // 2))
@@ -39,8 +39,16 @@ crop((570, 300, 582, 304)).save(os.path.join(D, 'shop_ov_r.png'))
 crop((0, 300, 582, 304)).save(os.path.join(D, 'shop_ov_fill.png'))
 crop((0, 697, 582, 721)).save(os.path.join(D, 'shop_ov_foot.png'))
 
-# the card over the left of a row: rounded on the left, square on the right where Rust's buttons begin
-s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 560, 160); c = cairo.Context(s)
-rr(c, 0, 0, 600, 160, 16); rgb(c, 0x35303D); c.fill(); rr(c, 2, 2, 600, 156, 14); rgb(c, 0x201B29); c.fill()
-s.write_to_png(os.path.join(D, 'shop_ov_row.png'))
+# each row's card: one card the width of the row (558x80), cut into six pieces round Rust's four buttons (- , amount, +,
+# BUY), so the buttons sit in it like the cupboard's slots sit in its frame and nothing lies over them:
+#   shop_row_l.png 286x80 (the item and price)   shop_row_t / _b 272x19 (above / below the buttons)
+#   shop_row_g1 3x42 (between amount and +)   shop_row_g2 5x42 (between + and BUY)   shop_row_r 11x42 (right of BUY)
+s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1116, 160); c = cairo.Context(s)
+rr(c, 0, 0, 1116, 160, 16); rgb(c, 0x35303D); c.fill(); rr(c, 2, 2, 1112, 156, 14); rgb(c, 0x201B29); c.fill()
+s.write_to_png('/tmp/shop_row.png'); row = Image.open('/tmp/shop_row.png').convert('RGBA')
+for old in ['shop_ov_row.png']:
+    if os.path.exists(os.path.join(D, old)): os.remove(os.path.join(D, old))
+for name, box in {'shop_row_l.png': (0, 0, 286, 80), 'shop_row_t.png': (286, 0, 558, 19), 'shop_row_b.png': (286, 61, 558, 80),
+                  'shop_row_g1.png': (414, 19, 417, 61), 'shop_row_g2.png': (459, 19, 464, 61), 'shop_row_r.png': (547, 19, 558, 61)}.items():
+    row.crop(tuple(v * 2 for v in box)).save(os.path.join(D, name))
 print('ok')

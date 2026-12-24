@@ -884,7 +884,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_ov_top.png", "shop_ov_l.png", "shop_ov_r.png", "shop_ov_fill.png", "shop_ov_foot.png", "shop_ov_row.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_ov_top.png", "shop_ov_l.png", "shop_ov_r.png", "shop_ov_fill.png", "shop_ov_foot.png", "shop_row_l.png", "shop_row_t.png", "shop_row_b.png", "shop_row_g1.png", "shop_row_g2.png", "shop_row_r.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -6589,7 +6589,7 @@ namespace Oxide.Plugins
             if (shopTimer == null) shopTimer = timer.Every(0.5f, ShopTick);
         }
 
-        // our card over the left of each of Rust's rows (only sent if it looks different from what the player has)
+        // our card over each of Rust's rows, round its buttons (only sent if it looks different from what the player has)
         private void ShopDrawRows(BasePlayer player, CuiElementContainer into = null)
         {
             VendingMachine machine; if (!shopOpen.TryGetValue(player.userID, out machine) || machine == null || machine.IsDestroyed) return;
@@ -6601,7 +6601,13 @@ namespace Oxide.Plugins
                     var o = orders[k]; float y = ShRow0 + ShRowStep * k;
                     var item = ItemManager.FindItemDefinition(o.itemToSellID); var cur = ItemManager.FindItemDefinition(o.currencyID);
                     var stock = ShopStock(machine, o); var price = VendingMachine.GetTotalPriceForOrder(o);
-                    AuPic(c, name, "shop_ov_row.png", ShE, y, ShCardW, ShRowH);
+                    // the row's card, in pieces round Rust's - / amount / + / BUY (they sit in it like the cupboard's slots)
+                    AuPic(c, name, "shop_row_l.png", ShE, y, 286, ShRowH);
+                    AuPic(c, name, "shop_row_t.png", 292, y, 272, 19);
+                    AuPic(c, name, "shop_row_b.png", 292, y + 61, 272, 19);
+                    AuPic(c, name, "shop_row_g1.png", 420, y + 19, 3, 42);
+                    AuPic(c, name, "shop_row_g2.png", 465, y + 19, 5, 42);
+                    AuPic(c, name, "shop_row_r.png", 553, y + 19, 11, 42);
                     if (item != null)
                     {
                         AuIcon(c, name, o.itemToSellIsBP ? ItemManager.blueprintBaseDef.itemid : item.itemid, 20, y + 17, 46, 46, stock > 0 ? 1f : 0.4f);
