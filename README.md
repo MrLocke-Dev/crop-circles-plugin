@@ -359,3 +359,10 @@ door texture, laid out like the armored door: a thick neon green frame round the
 else, the lock box too, one flat purple, the double door's panel colour; small rust spots kept; two small weed leaves in
 the top corners, a medium one mid-door and a big one low down. It's Workshop item 3862609420, and the plugin puts it on every sheet metal door by default
 (config key `Sheet metal doors: Workshop skin on every sheet metal door`, 0 = off).
+
+### Sheet metal double door skin
+
+`images/metal_door_double_skin.png` (1024 × 1024, like Rust's) is made by `gen/metal_door_double_skin.py`. Rust's sheet
+metal double door texture is the single door's with its mirror image beside it, so this skin is the sheet metal door
+skin and its mirror, and both doors match exactly, like the armored double door. Upload it in Rust's Workshop editor.
+Once it has a Workshop ID, the plugin can put it on every sheet metal double door by default.
