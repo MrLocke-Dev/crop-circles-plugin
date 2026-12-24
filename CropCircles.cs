@@ -257,7 +257,8 @@ namespace Oxide.Plugins
             [JsonProperty("Armory: buy orders pay this much of the item's price (0.5 = half)")] public float ArPay = 0.5f;
             [JsonProperty("Robbinhood: the scam converter website is on (it gives your SC to random players)")] public bool RobbinEnabled = true;
             [JsonProperty("Robbinhood: advertised rate (x the real ScrapCoin sell price)")] public float RobbinRate = 2f;
-            [JsonProperty("High Stakes: the crash game app is on (bets in SC, no house edge)")] public bool HsEnabled = true;
+            [JsonProperty("High Stakes: the crash game app is on (bets in SC)")] public bool HsEnabled = true;
+            [JsonProperty("High Stakes: house edge (%): the share of every bet the house keeps on average (0 = fair)")] public float HsHouseEdge = 5f;
             [JsonProperty("High Stakes: smallest bet (SC)")] public long HsMinBet = 1;
             [JsonProperty("High Stakes: biggest bet (SC)")] public long HsMaxBet = 1000;
             [JsonProperty("High Stakes: seconds to place bets before each round")] public float HsBetSeconds = 10f;
@@ -3664,8 +3665,8 @@ namespace Oxide.Plugins
         // ---------------- High Stakes (crash) ----------------
         // One shared round for everyone at a Dealers PC. Bets go in (in SC) during the countdown, then a multiplier climbs
         // from 1.00x until it crashes. Cash out before the crash to win bet x multiplier; still in at the crash, you lose
-        // the bet. The crash point is drawn so that P(reaching m) = 1/m, so every way of playing pays back 100% on average:
-        // no house edge. A round that reaches the max pays everyone still in at the max. Bets aren't saved: if the
+        // the bet. The crash point is drawn so that P(reaching m) = (1 - edge)/m (config "High Stakes: house edge"), so
+        // every way of playing pays back (100 - edge)% on average; at a 5% edge, 1 round in 20 crashes at 1.00x. A round that reaches the max pays everyone still in at the max. Bets aren't saved: if the
         // plugin unloads mid-round, every bet still in goes back.
         private enum HsPhase { Betting, Flying, Crashed }
         private class HsBet { public string Name; public long Amount; public double Auto; public double Out; }
@@ -3682,6 +3683,7 @@ namespace Oxide.Plugins
         private const double HsGrowth = 0.07;   // multiplier = e^(0.07 x seconds): 2x after ~10 s, 10x after ~33 s
         private HsView HsOf(BasePlayer p) { HsView v; if (!hsView.TryGetValue(p.userID, out v)) hsView[p.userID] = v = new HsView(); return v; }
         private double HsNow() => hsPhase == HsPhase.Flying ? Math.Min(Math.Exp(HsGrowth * (Time.realtimeSinceStartup - hsStart)), hsCrash) : hsShown;
+        private string HsEdgeText() { var e = Mathf.Clamp(config.HsHouseEdge, 0f, 50f); return e <= 0 ? "No house edge." : $"House edge: {e.ToString("0.#", CultureInfo.InvariantCulture)}%."; }
         private static string HsX(double m) => (Math.Floor(m * 100) / 100).ToString("0.00", CultureInfo.InvariantCulture) + "x";
         private IEnumerable<BasePlayer> HsViewers() => BasePlayer.activePlayerList.Where(p => p != null && AppOpen(p, "stakes"));
 
@@ -3710,7 +3712,8 @@ namespace Oxide.Plugins
                 {
                     if (hsBets.Count == 0 && !HsViewers().Any()) { hsStart = now; return; }   // nobody's here: wait
                     var u = UnityEngine.Random.value; if (u >= 1f) u = 0.999999f;
-                    var raw = 1.0 / (1.0 - u);                       // P(raw >= m) = 1/m
+                    var edge = Mathf.Clamp(config.HsHouseEdge, 0f, 50f) / 100.0;
+                    var raw = Math.Max(1.0, (1.0 - edge) / (1.0 - u));   // P(raw >= m) = (1 - edge)/m; below 1 crashes at 1.00x
                     var cap = Math.Max(2, config.HsMaxMultiplier);
                     hsMaxed = raw >= cap; hsCrash = Math.Min(raw, cap);
                     hsPhase = HsPhase.Flying; hsStart = now; changed = true;
@@ -3762,7 +3765,7 @@ namespace Oxide.Plugins
             AImg(c, page, "hs_graph.png", 'L', 0, 74, 460, 262);
             APanel(c, page, line, 'L', 0, 346, 460, 1);
             TT(c, "How it works", 16, true, TextAnchor.MiddleLeft, ink, 'L', 0, 352, 460, 24);
-            TT(c, "Bet before the round starts. The multiplier climbs from 1.00x until it crashes. Cash out before then to win your bet times the multiplier. If it crashes first, you lose your bet. No house edge.",
+            TT(c, "Bet before the round starts. The multiplier climbs from 1.00x until it crashes. Cash out before then to win your bet times the multiplier. If it crashes first, you lose your bet. " + HsEdgeText(),
                 12, false, TextAnchor.UpperLeft, grey, 'L', 0, 378, 460, 58);
 
             // the bet card, with your SC balance above it
