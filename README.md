@@ -309,6 +309,6 @@ item: it's Workshop item 3862566605, on every small furnace by default (`Small f
 ## Sleeping bag skin
 
 `images/sleepingbag_skin.png` is the Workshop skin for the sleeping bag (`gen/sleepingbag_skin.py` on `models/sleepingbag.obj`
-+ `models/sleepingbag_leather_bc.png`): Rust's own texture with the brown leather recoloured purple and the sewn-on patches
-and stitching neon green, and the fur lining (the inside) neon green too. Leaves on the leather. Publish it as a Sleeping Bag item and put its
++ `models/sleepingbag_leather_bc.png`): Rust's own texture with the brown leather, patches and stitching recoloured purple
+(the only green outside is the leaves) and the fur lining (the inside) neon green. Leaves on the leather. Publish it as a Sleeping Bag item and put its
 ID in the config (`Sleeping bags: Workshop skin ...`, 0 = off).

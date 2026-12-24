@@ -1,6 +1,6 @@
 # The sleeping bag skin (images/sleepingbag_skin.png, 1024x1024 like Rust's), made the same way as the others: Rust's own
-# texture (models/sleepingbag_leather_bc.png) with its brown leather recoloured the UI's purple and its sewn-on patches
-# (and the red stitching) neon green, and the fur lining (the inside) neon green too, wear and shading kept; the grey around the pieces stays Rust's. Weed leaves on the leather.
+# texture (models/sleepingbag_leather_bc.png) with its brown leather, sewn-on patches and stitching recoloured the UI's
+# purple (the only green outside is the leaves), and the fur lining (the inside) neon green too, wear and shading kept; the grey around the pieces stays Rust's. Weed leaves on the leather.
 import os, numpy as np
 from PIL import Image
 G = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(G); D = os.path.join(R, 'images')
@@ -22,9 +22,9 @@ def paint(mask, hexcol):
     return np.clip(col * (lum / ref)[..., None], 0, 1)
 PURPLE, NEON = (0x2A, 0x24, 0x33), (0x9B, 0xE3, 0x3A)
 keep = np.clip(1 - brown - fur, 0, 1)[..., None]
-out = rgb * keep + paint(leather, PURPLE) * leather[..., None] + paint(patch, NEON) * patch[..., None] + paint(fur, NEON) * fur[..., None]
+out = rgb * keep + paint(leather, PURPLE) * leather[..., None] + paint(patch, PURPLE) * patch[..., None] + paint(fur, NEON) * fur[..., None]
 img = Image.fromarray((out * 255).astype(np.uint8)).convert('RGBA')
-leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA'); OK = leather > .5
+leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA'); OK = (leather + patch) > .5
 tint = Image.new('RGBA', leaf.size, NEON + (255,)); tint.putalpha(leaf.split()[3]); leaf = tint
 def put(cx, cy, size, rot=0, alpha=.6):
     p = leaf.resize((size, size), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True)
