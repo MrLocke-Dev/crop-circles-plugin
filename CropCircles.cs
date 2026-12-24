@@ -273,6 +273,7 @@ namespace Oxide.Plugins
             [JsonProperty("Dealer PC: start-up seconds")] public float PcBootSeconds = 2f;
             [JsonProperty("Dealer PC: start-up title")] public string PcBootTitle = "Crop Circles OS";
             [JsonProperty("Dealer PC: log-in subtitle")] public string PcLoginSubtitle = "Dealer PC";
+            [JsonProperty("Dealer PC: greeting after LOG IN (followed by the player's name)")] public string PcHello = "Hello";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Dealer PC: desk prefab names containing any of these")] public List<string> LaptopPrefabs = new List<string> { "twitchrivals" };
             [JsonProperty("Dealer PC: any player's desk works (false = only desks placed by admins)")] public bool LaptopAnyDesk = false;
             [JsonProperty("Dealer PC: buds can only be sold at a dealer PC")] public bool SellOnlyAtLaptop = true;
@@ -2560,16 +2561,30 @@ namespace Oxide.Plugins
             CuiHelper.AddUi(player, c);
         }
 
+        // LOG IN: "Hello, name" for a moment, then the desktop
         [ConsoleCommand("cropcircles.pc.login")]
         private void CmdPcLogin(ConsoleSystem.Arg arg)
         {
             var player = arg.Player();
-            if (player == null || !LaptopOpen(player) || !pcLocked.Remove(player.userID)) return;
-            Timer t; if (pcBootTimers.TryGetValue(player.userID, out t)) { t?.Destroy(); pcBootTimers.Remove(player.userID); }
+            if (player == null || !LaptopOpen(player) || !pcLocked.Contains(player.userID) || pcHello.Contains(player.userID)) return;
+            pcHello.Add(player.userID);
+            Timer t; if (pcBootTimers.TryGetValue(player.userID, out t)) t?.Destroy();
+            var c = new CuiElementContainer();
+            c.Add(new CuiElement { Parent = LaptopUi, Name = PcLoginUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcGlass() } });
+            PcMidText(c, PcLoginUi, $"{config.PcHello}, <color=#9BE33A>{Clean(player.displayName, 24)}</color>", 40, FontBold, ColText, -400, -40, 800, 52);
+            PcMidText(c, PcLoginUi, "Getting your desktop ready...", 13, FontRegular, ColMuted, -300, 16, 600, 20);
             CuiHelper.DestroyUi(player, PcLoginUi);
-            var c = new CuiElementContainer(); DrawDesktopIcons(c); CuiHelper.AddUi(player, c);
-            DrawPcApp(player);
+            CuiHelper.AddUi(player, c);
+            pcBootTimers[player.userID] = timer.Once(1.5f, () =>
+            {
+                pcBootTimers.Remove(player.userID); pcHello.Remove(player.userID);
+                if (player == null || !player.IsConnected || !LaptopOpen(player) || !pcLocked.Remove(player.userID)) return;
+                CuiHelper.DestroyUi(player, PcLoginUi);
+                var d = new CuiElementContainer(); DrawDesktopIcons(d); CuiHelper.AddUi(player, d);
+                DrawPcApp(player);
+            });
         }
+        private readonly HashSet<ulong> pcHello = new HashSet<ulong>();
 
         // ---- the PC works like a desktop: double-click an app's icon to open it. Several apps can be open at once,
         // each in its own window (they open centred); clicking a window behind brings it to the front.
@@ -5788,7 +5803,7 @@ namespace Oxide.Plugins
             pcChatLast.Remove(player.userID);
             pcChatEdit.Remove(player.userID);
             startShown.Remove(player.userID);
-            pcLocked.Remove(player.userID);
+            pcLocked.Remove(player.userID); pcHello.Remove(player.userID);
             Timer bt; if (pcBootTimers.TryGetValue(player.userID, out bt)) { bt?.Destroy(); pcBootTimers.Remove(player.userID); }
             CuiHelper.DestroyUi(player, LaptopUi);
             PcForget(player);
