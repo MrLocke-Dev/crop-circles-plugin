@@ -2092,13 +2092,14 @@ namespace Oxide.Plugins
             }, RootUi, FrameUi);
 
             Img(c, FrameUi, "frame.png", 0, 0, PanelW, PanelH, PanelH);
-            Img(c, FrameUi, "logo.png", 36, 26, 46, 46, PanelH);
-            Txt(c, FrameUi, "Crop Circles", 30, FontMarker, TextAnchor.MiddleLeft, ColNeon, 97, 22, 230, 50, PanelH);
-            Txt(c, FrameUi, "5x Monthly", 30, FontMarker, TextAnchor.MiddleLeft, ColText, 326, 22, 260, 50, PanelH);
-            Txt(c, FrameUi, "PLAYERS ONLINE", 11, FontRegular, TextAnchor.UpperRight, ColMuted, 760, 28, 192, 16, PanelH);
-            Txt(c, FrameUi, $"{BasePlayer.activePlayerList.Count} / {ConVar.Server.maxplayers}", 16, FontBold, TextAnchor.UpperRight, ColText, 760, 44, 192, 22, PanelH);
-            Img(c, FrameUi, "close.png", 962, 24, 46, 46, PanelH);
-            Btn(c, FrameUi, "cropcircles.ui.close", 962, 24, 46, 46, PanelH);
+            // 16 in from the green edge all round (the edge is 12 in from the panel's side)
+            Img(c, FrameUi, "logo.png", 28, 26, 46, 46, PanelH);
+            Txt(c, FrameUi, "Crop Circles", 30, FontMarker, TextAnchor.MiddleLeft, ColNeon, 89, 22, 230, 50, PanelH);
+            Txt(c, FrameUi, "5x Monthly", 30, FontMarker, TextAnchor.MiddleLeft, ColText, 269, 22, 260, 50, PanelH);
+            Txt(c, FrameUi, "PLAYERS ONLINE", 11, FontRegular, TextAnchor.UpperRight, ColMuted, 764, 28, 192, 16, PanelH);
+            Txt(c, FrameUi, $"{BasePlayer.activePlayerList.Count} / {ConVar.Server.maxplayers}", 16, FontBold, TextAnchor.UpperRight, ColText, 764, 44, 192, 22, PanelH);
+            Img(c, FrameUi, "close.png", 966, 24, 46, 46, PanelH);
+            Btn(c, FrameUi, "cropcircles.ui.close", 966, 24, 46, 46, PanelH);
 
             // footer: the website as plain centred text
             if (!string.IsNullOrEmpty(config.Website))
@@ -2153,7 +2154,7 @@ namespace Oxide.Plugins
             var c = new CuiElementContainer();
             var inPlace = config.SwitchTabsInPlace;
 
-            Container(c, FrameUi, NavUi, 30, 106, 184, Tabs.Length * 54, PanelH);
+            Container(c, FrameUi, NavUi, 28, 106, 184, Tabs.Length * 54, PanelH);
             var navH = Tabs.Length * 54f;
             for (var i = 0; i < Tabs.Length; i++)
             {
@@ -2171,7 +2172,7 @@ namespace Oxide.Plugins
                 }
             }
 
-            Container(c, FrameUi, ContentUi, 236, 102, ContentW, ContentH, PanelH);
+            Container(c, FrameUi, ContentUi, 228, 102, ContentW, ContentH, PanelH);
             foreach (var t in Tabs)
             {
                 if (!inPlace && t != tab) continue;
@@ -6823,9 +6824,9 @@ namespace Oxide.Plugins
             for (var i = 1; i < 6; i++) AuBox(c, AuBg, AuPanel, X0 + i * (AuS + AuSG) - AuSG, top, AuSG, y1 - top, fade);
             for (var j = 1; j < 4; j++) AuBox(c, AuBg, AuPanel, X0, top + j * (AuS + AuSG) - AuSG, x1 - X0, AuSG, fade);
             // the top bar: logo, title, subtitle
-            AuPic(c, AuBg, "logo.png", 14, 14, 46, 46, fade);
-            AuText(c, AuBg, config.AuTitle, 26, ColNeon, 72, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker, fade);
-            AuText(c, AuBg, config.AuSubtitle, 14, ColMuted, 72, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular, fade);
+            AuPic(c, AuBg, "logo.png", AuM, 14, 46, 46, fade);   // lined up with the cards' edges
+            AuText(c, AuBg, config.AuTitle, 26, ColNeon, AuM + 58, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker, fade);
+            AuText(c, AuBg, config.AuSubtitle, 14, ColMuted, AuM + 58, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular, fade);
             AuBox(c, AuBg, AuLine, 0, 74, AuPW, 1, fade);
             // behind the slots, in Rust's Under layer: Rust's inventory blur picks up what's under it, so an even dark area
             c.Add(new CuiElement { Parent = "Under", Name = AuUnder, Components = { new CuiImageComponent { Color = Hex(AuPanel) },   // just the slots' area (the frame's rounded corners stay clear)
@@ -6842,8 +6843,8 @@ namespace Oxide.Plugins
             var all = AuBlocks(tc); AuJob job; auJobs.TryGetValue(AuId(tc), out job); var disc = AuDiscount(p);
             UiSwap(p, AuBg, AuBg, AuBg + ".Base", (c, name) =>
             {
-                AuText(c, name, "BASE", 12, ColMuted, AuPW - 200, 16, 186, 16, TextAnchor.MiddleRight);
-                AuText(c, name, $"{all.Count} BLOCKS", 17, ColText, AuPW - 200, 32, 186, 24, TextAnchor.MiddleRight);
+                AuText(c, name, "BASE", 12, ColMuted, AuPW - AuM - 186, 16, 186, 16, TextAnchor.MiddleRight);
+                AuText(c, name, $"{all.Count} BLOCKS", 17, ColText, AuPW - AuM - 186, 32, 186, 24, TextAnchor.MiddleRight);
             }, into);
             for (var n = 0; n < 4; n++)
             {
@@ -6927,8 +6928,8 @@ namespace Oxide.Plugins
                 // the cupboard heading, over Rust's slots
                 string msg; auMsg.TryGetValue(AuId(tc), out msg);
                 var used = tc.inventory == null ? 0 : tc.inventory.itemList.Count(i => i.position < 24);
-                AuText(c, name, "CUPBOARD", 15, ColText, AuM + 4, 408, 200, 31);
-                AuText(c, name, msg ?? $"{used} / 24 SLOTS", msg != null ? 12 : 13, msg != null ? ColBad : ColMuted, AuPW - 340, 408, 326, 31, TextAnchor.MiddleRight);
+                AuText(c, name, "CUPBOARD", 15, ColText, AuM, 408, 200, 31);
+                AuText(c, name, msg ?? $"{used} / 24 SLOTS", msg != null ? 12 : 13, msg != null ? ColBad : ColMuted, AuPW - AuM - 326, 408, 326, 31, TextAnchor.MiddleRight);
             }, into);
         }
 
