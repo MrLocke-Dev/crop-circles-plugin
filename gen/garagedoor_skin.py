@@ -1,6 +1,6 @@
 # The garage door skin (images/garagedoor_skin.png, 2048x2048 like Rust's), made like the vending machine and the boxes:
-# Rust's own texture (models/garage_door_block_bc.png) with its painted slats (white, cream, beige, the blue sign and the
-# light blue panel), the wood plank, the bottom panel and the side rails recoloured the UI's purple, and its two riveted
+# Rust's own texture (models/garage_door_block_bc.png) with everything but the rust and the green parts one flat purple, the
+# double door's panel colour (slats, plank, rails, gaps, rope, hinges, graffiti), and its two riveted
 # steel bands neon green (like the boxes' iron bands), wear, shading and the faded graffiti kept. Rust, rope, hinges and the
 # black gaps between the slats stay Rust's. Weed leaves on the slats.
 import os, numpy as np, cv2
@@ -14,6 +14,7 @@ hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV); h, s, v = hsv[..., 0], hsv[..., 1], 
 lum = rgb @ np.array([.299, .587, .114], np.float32)
 rust = (1 - ramp(h, 28, 34)) * ramp(s, .42, .52) * ramp(v, .1, .16)        # orange rust (and the orange hub): kept
 rope = band(h, 30, 34, 52, 58) * ramp(s, .36, .44) * ramp(v, .5, .6)       # the tan rope lashings: kept
+rope[575:750, :540] = 0                                                   # the yellow sheet top left is paint, not rope
 keep = np.clip(rust + rope, 0, 1)
 gaps = 1 - ramp(v, .06, .12)                                               # the black gaps and the hinge shadows: kept
 paint = (1 - keep) * (1 - gaps)
@@ -34,11 +35,18 @@ paint = np.maximum(paint, np.maximum(roll, cap)); steel = steel * (1 - roll) * (
 slat = paint * (1 - steel) * (1 - roll) * (1 - cap)
 def col(mask, c, gain):
     ref = np.median(lum[mask > .5]); return np.clip(np.array(c, np.float32) / 255 * gain * (lum / ref)[..., None], 0, 1)
-out = rgb * (1 - paint)[..., None] + col(slat, PURPLE, 1.25) * slat[..., None] + col(steel, NEON, 1.0) * steel[..., None] + col(roll, NEON, 1.0) * roll[..., None] + col(cap, NEON, 1.0) * cap[..., None]
+# everything that isn't green or rust is one flat purple, the double door's panel colour, with only a hint of Rust's shading
+green = np.clip(steel + roll + cap, 0, 1)
+rustk = rust * (1 - green)
+flat = (1 - green) * (1 - rustk)
+DOOR = np.array([49, 42, 58], np.float32) / 255                            # the double door skin's panel purple
+shade = np.clip((lum / np.median(lum[flat > .5])) ** .25, .8, 1.15)
+out = (rgb * rustk[..., None] + col(steel, NEON, 1.0) * steel[..., None] + col(roll, NEON, 1.0) * roll[..., None]
+       + col(cap, NEON, 1.0) * cap[..., None] + DOOR * shade[..., None] * flat[..., None])
 img = Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).convert('RGBA')
 leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
 tint = Image.new('RGBA', leaf.size, NEON + (255,)); tint.putalpha(leaf.split()[3]); leaf = tint
-OK = slat > .5; OK[:, 1640:] = False; OK[:, 1782:] = False                                       # leaves on the slats, not the rails
+OK = flat > .5; OK[:, 1640:] = False; OK[:, 1782:] = False                                       # leaves on the slats, not the rails
 def put(cx, cy, size, rot=0, alpha=.6):
     p = leaf.resize((size, size), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True)
     p.putalpha(p.split()[3].point(lambda a: int(a * alpha)))
