@@ -255,3 +255,6 @@ Next to the logo on the taskbar there's a search bar, like Windows: click it, ty
 straight above the logo and search bar (as wide as both together) shows the Results for what you typed and, under them,
 Suggested apps; click one to open it. At the
 bottom of the pop-up are your name and a power button (Shut down). The logo opens or closes the pop-up too.
+
+The power button in the search pop-up (and Shut down on the log-in screen) shows a "Shutting down..." screen with the
+bar emptying (`Dealer PC: shut-down seconds`, 1.5), then gets you up from the desk.

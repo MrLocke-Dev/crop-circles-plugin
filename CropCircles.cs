@@ -271,6 +271,7 @@ namespace Oxide.Plugins
             [JsonProperty("Instant craft for everyone (crafting takes no time; workbenches and costs stay the same)")] public bool InstantCraft = true;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Dealer PC: start-up seconds")] public float PcBootSeconds = 2f;
+            [JsonProperty("Dealer PC: shut-down seconds")] public float PcShutSeconds = 1.5f;
             [JsonProperty("Dealer PC: start-up title")] public string PcBootTitle = "Crop Circles OS";
             [JsonProperty("Dealer PC: log-in subtitle")] public string PcLoginSubtitle = "Dealer PC";
             [JsonProperty("Dealer PC: greeting after LOG IN (followed by the player's name)")] public string PcHello = "Hello";
@@ -2559,7 +2560,7 @@ namespace Oxide.Plugins
             PcMidBtn(c, PcLoginUi, "cropcircles.pc.login", -85, 106, 170, 34);
             PcMidPic(c, PcLoginUi, "au_btn_off.png", 440, 244, 114, 30);
             PcMidText(c, PcLoginUi, "Shut down", 13, FontBold, ColText, 440, 244, 114, 30);
-            PcMidBtn(c, PcLoginUi, "cropcircles.pc.close", 440, 244, 114, 30);
+            PcMidBtn(c, PcLoginUi, "cropcircles.pc.shutdown", 440, 244, 114, 30);
             CuiHelper.DestroyUi(player, PcLoginUi);
             CuiHelper.AddUi(player, c);
         }
@@ -5543,7 +5544,7 @@ namespace Oxide.Plugins
             Img(c, PcStartUi, "pc_avatar_small.png", 12, footY + 11, 22, 22, H);
             Txt(c, PcStartUi, Clean(player.displayName, 16), 12, FontBold, TextAnchor.MiddleLeft, ColText, 40, footY, 120, 44, H);
             Img(c, PcStartUi, "pc_power.png", 170, footY + 12, 20, 20, H);
-            Btn(c, PcStartUi, "cropcircles.pc.close", 164, footY + 6, 32, 32, H);
+            Btn(c, PcStartUi, "cropcircles.pc.shutdown", 164, footY + 6, 32, 32, H);
             CuiHelper.DestroyUi(player, PcStartUi);
             CuiHelper.AddUi(player, c);
         }
@@ -5909,17 +5910,60 @@ namespace Oxide.Plugins
             pcChatLast.Remove(player.userID);
             pcChatEdit.Remove(player.userID);
             startShown.Remove(player.userID);
-            pcLocked.Remove(player.userID); pcHello.Remove(player.userID);
+            pcLocked.Remove(player.userID); pcHello.Remove(player.userID); pcShutting.Remove(player.userID);
             Timer bt; if (pcBootTimers.TryGetValue(player.userID, out bt)) { bt?.Destroy(); pcBootTimers.Remove(player.userID); }
             CuiHelper.DestroyUi(player, LaptopUi);
             PcForget(player);
         }
+
+        // The power button (and Shut down on the log-in screen): the shut-down screen (the dark screen, the logo,
+        // "Shutting down..." and the bar emptying), then you get up from the desk.
+        private const string PcShutUi = "CropCircles.Laptop.Shut";
+        [ConsoleCommand("cropcircles.pc.shutdown")]
+        private void CmdPcShutdown(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !LaptopOpen(player) || pcShutting.Contains(player.userID)) return;
+            pcShutting.Add(player.userID);
+            pcLocked.Add(player.userID);   // nothing else is drawn from now on
+            PcMenuClose(player);
+            Timer bt; if (pcBootTimers.TryGetValue(player.userID, out bt)) { bt?.Destroy(); pcBootTimers.Remove(player.userID); }
+            var c = new CuiElementContainer();
+            c.Add(new CuiElement { Parent = LaptopUi, Name = PcShutUi, Components = { Raw("pc_boot.png"), PcGlass() } });
+            PcMidPic(c, PcShutUi, "logo.png", -55, -110, 110, 110);
+            PcMidText(c, PcShutUi, "Shutting down...", 28, FontBold, ColText, -300, 14, 600, 36);
+            c.Add(new CuiElement { Parent = PcShutUi, Name = PcShutUi + ".Bar", Components = { new CuiImageComponent { Color = Hex("#2A2433") }, PcMid(-130, 68, 260, 6) } });
+            CuiHelper.DestroyUi(player, PcShutUi);
+            CuiHelper.AddUi(player, c);
+            var step = 4; var each = Mathf.Max(0.5f, config.PcShutSeconds) / 5f;
+            Action bar = () =>
+            {
+                var b = new CuiElementContainer();
+                b.Add(new CuiElement { Parent = PcShutUi + ".Bar", Name = PcShutUi + ".Fill", Components = { new CuiImageComponent { Color = Hex("#9BE33A") }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = $"{F(step / 4f)} 1" } } });
+                CuiHelper.DestroyUi(player, PcShutUi + ".Fill");
+                if (step > 0) CuiHelper.AddUi(player, b);
+            };
+            bar();
+            pcBootTimers[player.userID] = timer.Repeat(each, 5, () =>
+            {
+                if (player == null || !player.IsConnected || !LaptopOpen(player)) { pcShutting.Remove(player.userID); return; }
+                if (--step >= 0) { bar(); return; }
+                pcBootTimers.Remove(player.userID); pcShutting.Remove(player.userID);
+                StandUp(player);
+            });
+        }
+        private readonly HashSet<ulong> pcShutting = new HashSet<ulong>();
 
         [ConsoleCommand("cropcircles.pc.close")]
         private void CmdLaptopClose(ConsoleSystem.Arg arg)
         {
             var player = arg.Player();
             if (player == null) return;
+            StandUp(player);
+        }
+        // closes the PC and gets you up from the desk
+        private void StandUp(BasePlayer player)
+        {
             BaseEntity desk;
             laptopDesk.TryGetValue(player.userID, out desk);
             CloseLaptop(player);
