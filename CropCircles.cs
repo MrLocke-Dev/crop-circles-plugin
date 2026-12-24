@@ -678,7 +678,7 @@ namespace Oxide.Plugins
         {
             HsRefundAll();
             SavePisscord();
-            foreach (var p in BasePlayer.activePlayerList) { CuiHelper.DestroyUi(p, ShopUi); CuiHelper.DestroyUi(p, ShopUnder); }
+            foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, ShopUi);
             RestoreCraftTimes();
             AuUnload();
             if (imgLoader != null) ServerMgr.Instance.StopCoroutine(imgLoader);
@@ -738,7 +738,7 @@ namespace Oxide.Plugins
             orderCooldown.Remove(player.userID);
             srSellBtns.Remove(player.userID);
             uiMemo.Remove(player.userID); pcShown.Remove(player.userID); pcFocus.Remove(player.userID);
-            shopOpen.Remove(player.userID);
+            shopOpen.Remove(player.userID); shopQty.Remove(player.userID);
             auViewing.Remove(player.userID);
             auDays.Remove(player.userID);
         }
@@ -884,7 +884,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_ov_top.png", "shop_ov_l.png", "shop_ov_r.png", "shop_ov_fill.png", "shop_ov_foot.png", "shop_row_l.png", "shop_row_t.png", "shop_row_b.png", "shop_row_g1.png", "shop_row_g2.png", "shop_row_r.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_sq.png", "shop_qty.png", "shop_buy.png", "shop_buy_off.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -6529,14 +6529,13 @@ namespace Oxide.Plugins
         #region Shops (vending machines and monument shops)
 
         // A layer over Rust's own shop screen, like the cupboard panel: opening a vending machine (a player's, or the shops at
-        // Outpost and Bandit Camp) keeps Rust's screen, and its - / amount / + / BUY buttons work as always. Over the rest
-        // goes the plugin's look: the header (logo, shop name, column names), a card over the left of each row (the item,
-        // how many you get, the stock, the currency and price), the gaps, and the empty space under the last row (the
-        // number of offers is known when it opens, so the layer fits them). Machine owners keep Rust's own screen.
+        // Outpost and Bandit Camp) opens Rust's screen as usual, and over all of it goes ours, in the welcome panel's look:
+        // the header (logo, shop name, column names), and a card per offer (the item, how many you get, how many are left,
+        // the currency and price, the mark-up) with our own - / amount / + / BUY where Rust's are. Buying is Rust's own
+        // transaction. More than 7 offers scroll. Machine owners keep Rust's own screen.
         // Measured on Rust's 1920x1080 inventory layout: the panel is 570x709 at 1249,206; rows are 80 tall, every 83, from
-        // y 123 in the panel; the buttons start at x 292. A shop with more than 7 offers scrolls in Rust, so then only the
-        // header and the edges are drawn.
-        private const string ShopUi = "CropCircles.Shop", ShopUnder = "CropCircles.Shop.Under";
+        // y 123 in the panel; the buttons are at x 292 (-), 334 (amount), 423 (+) and 470 (BUY), 19 down a row, 42 tall.
+        private const string ShopUi = "CropCircles.Shop";
         private const float ShPX = 1249, ShPY = 206, ShPW = 570, ShPH = 709, ShRow0 = 123, ShRowH = 80, ShRowStep = 83, ShCardW = 280, ShE = 6;
         private readonly Dictionary<ulong, VendingMachine> shopOpen = new Dictionary<ulong, VendingMachine>();
         private Timer shopTimer;
@@ -6551,32 +6550,16 @@ namespace Oxide.Plugins
 
         private void ShopShow(BasePlayer player, VendingMachine machine)
         {
-            shopOpen[player.userID] = machine;
+            shopOpen[player.userID] = machine; shopQty[player.userID] = new Dictionary<int, int>();
             UiForget(player, ShopUi);
-            CuiHelper.DestroyUi(player, ShopUi); CuiHelper.DestroyUi(player, ShopUnder);
-            var n = machine.sellOrders?.sellOrders?.Count ?? 0; var fits = n <= 7;
-            var rowsEnd = n == 0 || !fits ? ShRow0 : ShRow0 + ShRowStep * n - (ShRowStep - ShRowH);
+            CuiHelper.DestroyUi(player, ShopUi);
+            var n = machine.sellOrders?.sellOrders?.Count ?? 0;
             var c = new CuiElementContainer();
-            var screen = new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((ShPX - 960) * AuK)} {F((1080 - ShPY - ShPH) * AuK)}", OffsetMax = $"{F((ShPX + ShPW - 960) * AuK)} {F((1080 - ShPY) * AuK)}" };
-            c.Add(new CuiElement { Parent = "Overlay", Name = ShopUi, Components = { screen } });
-            // behind Rust's screen (its rows are see-through): an even dark area, so its buttons sit on our colour
-            c.Add(new CuiElement { Parent = "Under", Name = ShopUnder, Components = { new CuiImageComponent { Color = Hex(AuPanel) }, new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = screen.OffsetMin, OffsetMax = screen.OffsetMax } } });
+            c.Add(new CuiElement { Parent = "Overlay", Name = ShopUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((ShPX - 960) * AuK)} {F((1080 - ShPY - ShPH) * AuK)}", OffsetMax = $"{F((ShPX + ShPW - 960) * AuK)} {F((1080 - ShPY) * AuK)}" } } });
             const float fade = 0.1f;
-            // the header, then the edges and gaps round the rows (never over Rust's buttons), then the space under the rows
-            AuPic(c, ShopUi, "shop_ov_top.png", -ShE, -ShE, ShPW + 2 * ShE, 117 + ShE, fade);
-            var bottom = ShPH + ShE; var footY = Mathf.Max(rowsEnd, bottom - 24);
-            var sideTo = fits ? rowsEnd : footY;
-            AuPic(c, ShopUi, "shop_ov_l.png", -ShE, 117, 2 * ShE, sideTo - 117, fade);
-            AuPic(c, ShopUi, "shop_ov_r.png", ShPW - ShE, 117, 2 * ShE, sideTo - 117, fade);
-            AuBox(c, ShopUi, AuPanel, ShE, 117, ShPW - 2 * ShE, ShRow0 - 117, fade);
-            if (fits)
-            {
-                for (var k = 1; k < n; k++) AuBox(c, ShopUi, AuPanel, ShE, ShRow0 + ShRowStep * k - (ShRowStep - ShRowH), ShPW - 2 * ShE, ShRowStep - ShRowH, fade);
-                if (footY > rowsEnd) AuPic(c, ShopUi, "shop_ov_fill.png", -ShE, rowsEnd, ShPW + 2 * ShE, footY - rowsEnd, fade);
-                if (n == 0) AuText(c, ShopUi, "Nothing for sale right now.", 15, ColMuted, 0, ShRow0 + 20, ShPW, 40, TextAnchor.MiddleCenter, FontRegular, fade);
-            }
-            AuPic(c, ShopUi, "shop_ov_foot.png", -ShE, footY, ShPW + 2 * ShE, bottom - footY, fade);
-            // the header: logo, the shop's name, how many offers, and the column names over Rust's rows
+            // the background, in the welcome panel's look, over all of Rust's shop screen
+            AuPic(c, ShopUi, "shop_bg.png", -ShE, -ShE, ShPW + 2 * ShE, ShPH + 2 * ShE, fade);
+            // the header: logo, the shop's name, how many offers, and the column names
             var npc = machine is NPCVendingMachine;
             AuPic(c, ShopUi, "logo.png", 16, 16, 44, 44, fade);
             AuText(c, ShopUi, Clean(string.IsNullOrEmpty(machine.shopName) ? "A Shop" : machine.shopName, 32), 22, ColNeon, 70, 12, 400, 30, TextAnchor.MiddleLeft, FontBold, fade);
@@ -6584,7 +6567,21 @@ namespace Oxide.Plugins
             AuText(c, ShopUi, "FOR SALE", 12, ColMuted, 26, 88, 120, 28, TextAnchor.MiddleLeft, FontBold, fade);
             AuText(c, ShopUi, "COST", 12, ColMuted, 152, 88, 120, 28, TextAnchor.MiddleLeft, FontBold, fade);
             AuText(c, ShopUi, "HOW MANY", 12, ColMuted, 292, 88, 172, 28, TextAnchor.MiddleCenter, FontBold, fade);
-            if (fits) ShopDrawRows(player, c);
+            if (n == 0) AuText(c, ShopUi, "Nothing for sale right now.", 15, ColMuted, 0, ShRow0 + 20, ShPW, 40, TextAnchor.MiddleCenter, FontRegular, fade);
+            // the rows, in a list under the header (it scrolls when there are more than 7, as Rust's does)
+            var listH = ShPH - ShRow0 - 8; var contentH = Mathf.Max(listH, n * ShRowStep - (ShRowStep - ShRowH));
+            var list = new CuiElement { Parent = ShopUi, Name = ShopUi + ".List" };
+            list.Components.Add(new CuiImageComponent { Color = "0 0 0 0" });
+            if (n > 7)
+                list.Components.Add(new CuiScrollViewComponent
+                {
+                    Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
+                    ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-contentH * AuK)}", OffsetMax = "0 0" },
+                    VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
+                });
+            list.Components.Add(AuR(0, ShRow0, ShPW, listH));
+            c.Add(list);
+            ShopDrawRows(player, c);
             CuiHelper.AddUi(player, c);
             if (shopTimer == null) shopTimer = timer.Every(0.5f, ShopTick);
         }
@@ -6593,21 +6590,16 @@ namespace Oxide.Plugins
         private void ShopDrawRows(BasePlayer player, CuiElementContainer into = null)
         {
             VendingMachine machine; if (!shopOpen.TryGetValue(player.userID, out machine) || machine == null || machine.IsDestroyed) return;
-            var orders = machine.sellOrders?.sellOrders; if (orders == null || orders.Count == 0 || orders.Count > 7) return;
-            UiSwap(player, ShopUi, ShopUi, ShopUi + ".Rows", (c, name) =>
+            var orders = machine.sellOrders?.sellOrders; if (orders == null || orders.Count == 0) return;
+            Dictionary<int, int> qty; shopQty.TryGetValue(player.userID, out qty);
+            UiSwap(player, ShopUi, ShopUi + ".List", ShopUi + ".Rows", (c, name) =>
             {
                 for (var k = 0; k < orders.Count; k++)
                 {
-                    var o = orders[k]; float y = ShRow0 + ShRowStep * k;
+                    var o = orders[k]; float y = ShRowStep * k;   // (in the list, which starts under the header)
                     var item = ItemManager.FindItemDefinition(o.itemToSellID); var cur = ItemManager.FindItemDefinition(o.currencyID);
                     var stock = ShopStock(machine, o); var price = VendingMachine.GetTotalPriceForOrder(o);
-                    // the row's card, in pieces round Rust's - / amount / + / BUY (they sit in it like the cupboard's slots)
-                    AuPic(c, name, "shop_row_l.png", ShE, y, 286, ShRowH);
-                    AuPic(c, name, "shop_row_t.png", 292, y, 272, 19);
-                    AuPic(c, name, "shop_row_b.png", 292, y + 61, 272, 19);
-                    AuPic(c, name, "shop_row_g1.png", 420, y + 19, 3, 42);
-                    AuPic(c, name, "shop_row_g2.png", 465, y + 19, 5, 42);
-                    AuPic(c, name, "shop_row_r.png", 553, y + 19, 11, 42);
+                    AuPic(c, name, "shop_row.png", ShE, y, ShPW - 2 * ShE, ShRowH);
                     if (item != null)
                     {
                         AuIcon(c, name, o.itemToSellIsBP ? ItemManager.blueprintBaseDef.itemid : item.itemid, 20, y + 17, 46, 46, stock > 0 ? 1f : 0.4f);
@@ -6618,7 +6610,18 @@ namespace Oxide.Plugins
                     if (cur != null) AuIcon(c, name, o.currencyIsBP ? ItemManager.blueprintBaseDef.itemid : cur.itemid, 150, y + 20, 40, 40);
                     var marked = o.priceMultiplier > 1.001f;   // the monument shops' mark-up, as Rust shows it
                     if (marked) AuText(c, name, $"+{Mathf.RoundToInt((o.priceMultiplier - 1f) * 100)}%", 11, ColBad, 196, y + 14, 80, 16);
-                    AuText(c, name, price.ToString("N0", CultureInfo.InvariantCulture), 20, ColText, 196, marked ? y + 30 : y + 25, 84, 30);
+                    var have = ShopCurrency(player, o);
+                    AuText(c, name, price.ToString("N0", CultureInfo.InvariantCulture), 20, have >= price ? ColText : ColBad, 196, marked ? y + 30 : y + 25, 84, 30);
+                    // our own - / amount / + / BUY, where Rust's are (they cover Rust's, so these are the ones you click)
+                    var most = ShopMost(player, machine, o); int q; if (qty == null || !qty.TryGetValue(k, out q)) q = 1; q = Mathf.Clamp(q, 1, Mathf.Max(1, most));
+                    float by = y + 19;
+                    AuBtn(c, name, "shop_sq.png", "-", 22, q > 1 ? ColText : ColMuted, q > 1 ? $"cropcircles.shop qty {k} -1" : null, 292, by, 42, 42);
+                    AuPic(c, name, "shop_qty.png", 334, by, 86, 42);
+                    AuText(c, name, q.ToString(), 18, ColText, 334, by, 86, 42, TextAnchor.MiddleCenter);
+                    AuBtn(c, name, "shop_sq.png", "+", 22, q < most ? ColText : ColMuted, q < most ? $"cropcircles.shop qty {k} 1" : null, 423, by, 42, 42);
+                    if (stock <= 0) AuBtn(c, name, "shop_buy_off.png", "SOLD OUT", 13, ColBad, null, 470, by, 83, 42);
+                    else if (have < price * q) AuBtn(c, name, "shop_buy_off.png", "NEED MORE", 13, ColBad, null, 470, by, 83, 42);
+                    else AuBtn(c, name, "shop_buy.png", q > 1 ? $"BUY x{q}" : "BUY", 16, ColOnGreen, $"cropcircles.shop buy {k}", 470, by, 83, 42);
                 }
             }, into);
         }
@@ -6633,11 +6636,53 @@ namespace Oxide.Plugins
             return total / o.itemToSellAmount;
         }
 
+        // how much of the order's currency the player has (Rust's rule: below half condition doesn't count), and the most they
+        // can buy at once (stock, what they can pay for, and one at a time for things with condition, as in Rust)
+        private static int ShopCurrency(BasePlayer p, ProtoBuf.VendingMachine.SellOrder o)
+        {
+            var bp = ItemManager.blueprintBaseDef.itemid;
+            IEnumerable<Item> list = o.currencyIsBP ? p.inventory.FindItemsByItemID(bp).Where(x => x.blueprintTarget == o.currencyID) : p.inventory.FindItemsByItemID(o.currencyID);
+            return list.Where(x => !x.hasCondition || (x.conditionNormalized >= 0.5f && x.maxConditionNormalized > 0.5f)).Sum(x => x.amount);
+        }
+        private static int ShopMost(BasePlayer p, VendingMachine m, ProtoBuf.VendingMachine.SellOrder o)
+        {
+            var item = ItemManager.FindItemDefinition(o.itemToSellID); var price = VendingMachine.GetTotalPriceForOrder(o);
+            var most = Mathf.Min(ShopStock(m, o), price > 0 ? ShopCurrency(p, o) / price : 1000);
+            if (item != null && item.condition.enabled && !o.itemToSellIsBP) most = Mathf.Min(most, 1);
+            return Mathf.Max(0, most);
+        }
+        private readonly Dictionary<ulong, Dictionary<int, int>> shopQty = new Dictionary<ulong, Dictionary<int, int>>();
+
+        [ConsoleCommand("cropcircles.shop")]
+        private void CmdShop(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player(); if (player == null) return;
+            VendingMachine machine; if (!shopOpen.TryGetValue(player.userID, out machine) || machine == null || machine.IsDestroyed) return;
+            var orders = machine.sellOrders?.sellOrders; var i = arg.GetInt(1, -1);
+            if (orders == null || i < 0 || i >= orders.Count) return;
+            Dictionary<int, int> qty; if (!shopQty.TryGetValue(player.userID, out qty)) shopQty[player.userID] = qty = new Dictionary<int, int>();
+            int q; if (!qty.TryGetValue(i, out q)) q = 1;
+            switch (arg.GetString(0))
+            {
+                case "qty": qty[i] = Mathf.Clamp(q + arg.GetInt(2, 0), 1, Mathf.Max(1, ShopMost(player, machine, orders[i]))); break;
+                case "buy":
+                    if (machine.DoTransaction(player, i, Mathf.Max(1, q)))   // Rust's own purchase: takes the currency, gives the item
+                    {
+                        Effect.server.Run("assets/prefabs/deployable/vendingmachine/effects/vending-machine-purchase-human.prefab", machine.transform.position);
+                        qty[i] = 1;
+                    }
+                    else player.ChatMessage("<color=#FF8A8A>That didn't go through</color>: the shop or your inventory changed. Try again.");
+                    break;
+                default: return;
+            }
+            ShopDrawRows(player);
+        }
+
         private void ShopClose(BasePlayer player)
         {
             if (player == null) return;
-            shopOpen.Remove(player.userID);
-            CuiHelper.DestroyUi(player, ShopUi); CuiHelper.DestroyUi(player, ShopUnder); UiForget(player, ShopUi);
+            shopOpen.Remove(player.userID); shopQty.Remove(player.userID);
+            CuiHelper.DestroyUi(player, ShopUi); UiForget(player, ShopUi);
         }
         // keeps the stock up to date while it's open (buying, or the owner restocking); closes if the shop screen went
         private void ShopTick()

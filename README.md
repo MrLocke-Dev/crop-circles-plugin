@@ -268,9 +268,8 @@ picture (fetched straight from Steam, no other plugin; `Steam profile pictures o
 
 ## Shop layer
 
-Opening a vending machine (customers; owners keep Rust's screen) or an Outpost / Bandit Camp shop keeps Rust's own shop
-screen and draws the plugin's look over it, like the cupboard panel. Rust's - / amount / + / BUY buttons stay uncovered,
-so buying is Rust's own. The layer covers the header (logo, shop name, column names), every row (our card, cut round Rust's four buttons so they sit in it like the cupboard's slots: the item
-and how many you get, how many are left, the currency and price, the mark-up), the gaps and the empty space under the
-last row, sized to the number of offers. Shops with more than 7 offers (they scroll in Rust) get the header and edges
-only. Config: `Shops: the Crop Circles layer over the shop screen...`.
+Opening a vending machine (customers; owners keep Rust's screen) or an Outpost / Bandit Camp shop opens Rust's own shop
+screen, and the plugin's layer covers all of it, in the welcome panel's look (purple glow, green edge, leaves). The header
+shows the logo, the shop's name and how many offers it has; each offer is a card with the item and how many you get, how
+many are left, the currency and price, the mark-up, and our own - / amount / + / BUY where Rust's are. Buying is Rust's
+own transaction. More than 7 offers scroll. Config: `Shops: the Crop Circles layer over the shop screen...`.

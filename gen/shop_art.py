@@ -6,7 +6,7 @@
 #   shop_ov_l / _r    12x8     the edges beside the rows (stretched)
 #   shop_ov_fill.png  582x8    the empty space under the last row (stretched)
 #   shop_ov_foot.png  582x24   the bottom, rounded, a leaf in each corner
-#   shop_row_*.png             each row's card, in pieces round Rust's buttons (below)
+#   shop_row.png and buttons   each row's card and our own - / amount / + / BUY (below)
 import cairocffi as cairo, os, math
 from PIL import Image, ImageDraw
 import numpy as np
@@ -19,36 +19,43 @@ def rr(c, x, y, w, h, r):
     c.arc(x + r, y + h - r, r, math.pi / 2, math.pi); c.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2); c.close_path()
 leaf_src = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
 
-# one tall panel (582 x 721 at 1x), then cut into pieces
-W, H, R = 582 * 2, 721 * 2, 32
-s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
-rr(c, 0, 0, W, H, R); rgb(c, 0x35303D); c.fill(); rr(c, 4, 4, W - 8, H - 8, R - 4); rgb(c, 0x14111A); c.fill()
-s.write_to_png('/tmp/shop_ov.png'); full = Image.open('/tmp/shop_ov.png').convert('RGBA')
-glow = Image.new('RGBA', full.size, (0, 0, 0, 0))
-for x, y, sz, rot, a in [(512, -16, 84, 200, .20), (-20, 664, 76, 15, .20), (526, 664, 76, -15, .20)]:
-    m = leaf_src.split()[3].resize((sz * 2, sz * 2), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True).point(lambda v: int(v * a))
-    t = Image.new('RGBA', m.size, (155, 227, 58, 255)); t.putalpha(m)
-    glow.alpha_composite(t, (x * 2 - (m.size[0] - sz * 2) // 2, y * 2 - (m.size[1] - sz * 2) // 2))
-inner = Image.new('L', full.size, 0); ImageDraw.Draw(inner).rounded_rectangle([4, 4, W - 5, H - 5], radius=R - 4, fill=255)
-glow.putalpha(Image.fromarray(np.minimum(np.array(glow.split()[3]), np.array(inner)))); full.alpha_composite(glow)
-ImageDraw.Draw(full).rectangle([4, 122 * 2 - 2, W - 5, 122 * 2 - 1], fill=(0x35, 0x30, 0x3D, 255))   # a line under the header
-crop = lambda box: full.crop(tuple(v * 2 for v in box))
-crop((0, 0, 582, 123)).save(os.path.join(D, 'shop_ov_top.png'))
-crop((0, 300, 12, 304)).save(os.path.join(D, 'shop_ov_l.png'))
-crop((570, 300, 582, 304)).save(os.path.join(D, 'shop_ov_r.png'))
-crop((0, 300, 582, 304)).save(os.path.join(D, 'shop_ov_fill.png'))
-crop((0, 697, 582, 721)).save(os.path.join(D, 'shop_ov_foot.png'))
-
-# each row's card: one card the width of the row (558x80), cut into six pieces round Rust's four buttons (- , amount, +,
-# BUY), so the buttons sit in it like the cupboard's slots sit in its frame and nothing lies over them:
-#   shop_row_l.png 286x80 (the item and price)   shop_row_t / _b 272x19 (above / below the buttons)
-#   shop_row_g1 3x42 (between amount and +)   shop_row_g2 5x42 (between + and BUY)   shop_row_r 11x42 (right of BUY)
-s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1116, 160); c = cairo.Context(s)
-rr(c, 0, 0, 1116, 160, 16); rgb(c, 0x35303D); c.fill(); rr(c, 2, 2, 1112, 156, 14); rgb(c, 0x201B29); c.fill()
-s.write_to_png('/tmp/shop_row.png'); row = Image.open('/tmp/shop_row.png').convert('RGBA')
-for old in ['shop_ov_row.png']:
+# the whole background in the welcome panel's look (582 x 721 at 1x, 6 bigger than Rust's panel all round): dark with a
+# purple glow from the top, a thin green edge, a line under the header and soft leaves. Our rows and buttons go on it.
+for old in ['shop_ov_top.png', 'shop_ov_l.png', 'shop_ov_r.png', 'shop_ov_fill.png', 'shop_ov_foot.png']:
     if os.path.exists(os.path.join(D, old)): os.remove(os.path.join(D, old))
-for name, box in {'shop_row_l.png': (0, 0, 286, 80), 'shop_row_t.png': (286, 0, 558, 19), 'shop_row_b.png': (286, 61, 558, 80),
-                  'shop_row_g1.png': (414, 19, 417, 61), 'shop_row_g2.png': (459, 19, 464, 61), 'shop_row_r.png': (547, 19, 558, 61)}.items():
-    row.crop(tuple(v * 2 for v in box)).save(os.path.join(D, name))
+W, H, R = 582 * 2, 721 * 2, 32
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+d = np.sqrt(((xx - W / 2) / (W * 0.75)) ** 2 + ((yy + H * 0.08) / (H * 0.62)) ** 2)   # glow from just above the top middle
+t = np.clip(1 - d, 0, 1) ** 1.4
+base, glow = np.array([18, 14, 24], np.float32), np.array([52, 35, 77], np.float32)
+img = (base[None, None, :] * (1 - t[..., None]) + glow[None, None, :] * t[..., None]).astype(np.uint8)
+bg = Image.fromarray(np.dstack([img, np.full((H, W), 255, np.uint8)]), 'RGBA')
+lay = Image.new('RGBA', bg.size, (0, 0, 0, 0))
+for x, y, sz, rot, a in [(-30, 640, 120, 15, .30), (20, 676, 80, -20, .22), (492, 640, 120, -15, .30), (470, 680, 70, 25, .20),
+                         (470, -20, 96, 200, .18), (130, 380, 60, 35, .07), (430, 300, 54, -25, .06)]:
+    m = leaf_src.split()[3].resize((sz * 2, sz * 2), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True).point(lambda v: int(v * a))
+    tl = Image.new('RGBA', m.size, (110, 190, 50, 255)); tl.putalpha(m)
+    lay.alpha_composite(tl, (x * 2 - (m.size[0] - sz * 2) // 2, y * 2 - (m.size[1] - sz * 2) // 2))
+bg.alpha_composite(lay)
+ImageDraw.Draw(bg).rectangle([16, 117 * 2, W - 17, 117 * 2 + 1], fill=(62, 52, 80, 255))   # the line under the header
+# the green edge and rounded corners (outside them clear)
+mask = Image.new('L', bg.size, 0); ImageDraw.Draw(mask).rounded_rectangle([0, 0, W - 1, H - 1], radius=R, fill=255)
+edge = Image.new('RGBA', bg.size, (0, 0, 0, 0)); ImageDraw.Draw(edge).rounded_rectangle([0, 0, W - 1, H - 1], radius=R, outline=(126, 180, 52, 255), width=4)
+bg.alpha_composite(edge); bg.putalpha(mask)
+bg.save(os.path.join(D, 'shop_bg.png'))
+
+# each row's card (558x80), and our own buttons in the places of Rust's (- , amount, +, BUY), which they cover:
+#   shop_row.png 558x80   shop_sq.png 42x42 (- and +)   shop_qty.png 86x42 (the amount)   shop_buy.png / shop_buy_off.png 83x42
+for old in ['shop_ov_row.png', 'shop_row_l.png', 'shop_row_t.png', 'shop_row_b.png', 'shop_row_g1.png', 'shop_row_g2.png', 'shop_row_r.png']:
+    if os.path.exists(os.path.join(D, old)): os.remove(os.path.join(D, old))
+def card(name, w, h, r, fill, edge=None):
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w * 2, h * 2); c = cairo.Context(s)
+    if edge is None: rr(c, 0, 0, w * 2, h * 2, r * 2); rgb(c, fill); c.fill()
+    else: rr(c, 0, 0, w * 2, h * 2, r * 2); rgb(c, edge); c.fill(); rr(c, 2, 2, w * 2 - 4, h * 2 - 4, r * 2 - 2); rgb(c, fill); c.fill()
+    s.write_to_png(os.path.join(D, name))
+card('shop_row.png', 558, 80, 8, 0x201B29, 0x35303D)
+card('shop_sq.png', 42, 42, 8, 0x2A2433, 0x35303D)
+card('shop_qty.png', 86, 42, 8, 0x14111A, 0x35303D)
+card('shop_buy.png', 83, 42, 8, 0x9BE33A)
+card('shop_buy_off.png', 83, 42, 8, 0x2A2433, 0x35303D)
 print('ok')
