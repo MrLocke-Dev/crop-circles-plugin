@@ -154,7 +154,7 @@ namespace Oxide.Plugins
         {
             [JsonProperty("Config version (do not edit)")] public int ConfigVersion = 0; // missing in old files -> 0, so upgrades run (current: 9)
             [JsonProperty("Image base URL (folder holding the PNGs, ending in /)")] public string ImageBaseUrl = "https://raw.githubusercontent.com/MrLocke-Dev/crop-circles-plugin/main/images/";
-            [JsonProperty("Use ImageLibrary if installed")] public bool UseImageLibrary = true;
+            [JsonProperty("Use ImageLibrary if installed (only for pictures this plugin couldn't download itself)")] public bool UseImageLibrary = true;
             [JsonProperty("Open welcome panel on every connect")] public bool OpenOnConnect = true;
             [JsonProperty("Preload panel pictures when a player joins")] public bool PreloadImages = true;
             [JsonProperty("Switch tabs by showing/hiding (no redraw)")] public bool SwitchTabsInPlace = true;
@@ -651,6 +651,7 @@ namespace Oxide.Plugins
             foreach (var s in config.Strains) encodedGenes[s.Key] = EncodeGenes(s.Genes);
             RegisterImages();
             LoadIcons();
+            LoadPanelImages();
             SetBudStackSize();
             // give ImageLibrary a moment to have its copies ready, then preload for everyone already online
             timer.Once(5f, () => { foreach (var p in BasePlayer.activePlayerList) PreloadImages(p); });
@@ -663,6 +664,7 @@ namespace Oxide.Plugins
         {
             HsRefundAll();
             AuUnload();
+            if (imgLoader != null) ServerMgr.Instance.StopCoroutine(imgLoader);
             SavePcState();
             SaveCoin();
             SaveTube();
@@ -695,9 +697,11 @@ namespace Oxide.Plugins
             timer.Once(2f, () => PreloadImages(player));
         }
 
+        private readonly HashSet<ulong> wokeThisSession = new HashSet<ulong>();
         private void OnPlayerSleepEnded(BasePlayer player)
         {
-            PreloadImages(player);
+            // once per visit, when they're surely in the game (UI sent while they're still loading in can be lost)
+            if (player != null && wokeThisSession.Add(player.userID)) PreloadImages(player, true); else PreloadImages(player);
             if (!config.OpenOnConnect || player == null || shownThisSession.Contains(player.userID)) return;
             shownThisSession.Add(player.userID);
             OpenWelcome(player, "home");
@@ -709,6 +713,7 @@ namespace Oxide.Plugins
             aimMisses.Remove(player.userID);
             shownThisSession.Remove(player.userID);
             preloaded.Remove(player.userID);
+            wokeThisSession.Remove(player.userID);
             openTab.Remove(player.userID);
             laptopDesk.Remove(player.userID);
             buyCooldown.Remove(player.userID);
@@ -870,6 +875,62 @@ namespace Oxide.Plugins
             for (var n = 0; n < 6; n++) files.Add($"vid_{n}.png");   // and video thumbnails
             if (!string.IsNullOrEmpty(config.HomeGrownImage)) files.Add(config.HomeGrownImage);
             return files;
+        }
+
+        // ---- Panel pictures, served by this server ----
+        // Every panel picture is downloaded once by the server (from the image base URL) and stored in the server's own
+        // file storage, the way Rust serves pictures. Players' games then fetch them over the game connection and keep
+        // them, instead of each game downloading every picture from the web, which is slow and starts over each time.
+        // A copy of each picture is kept in oxide/data/CropCircles_Images, so after a restart they're ready at once; the
+        // web copies are checked in the background and any that changed are swapped in.
+        private readonly Dictionary<string, uint> imgCrc = new Dictionary<string, uint>();   // file name -> stored picture
+        private readonly Dictionary<string, int> imgSize = new Dictionary<string, int>();
+        private Coroutine imgLoader;
+        private string ImgCacheDir => System.IO.Path.Combine(Interface.Oxide.DataDirectory, Name + "_Images");
+
+        private void LoadPanelImages()
+        {
+            var files = AllImageFiles().Distinct().ToList();
+            try
+            {   // the copies kept from last time: ready straight away
+                System.IO.Directory.CreateDirectory(ImgCacheDir);
+                foreach (var f in files)
+                {
+                    var path = System.IO.Path.Combine(ImgCacheDir, f);
+                    if (!System.IO.File.Exists(path)) continue;
+                    var bytes = System.IO.File.ReadAllBytes(path);
+                    var crc = bytes.Length > 0 ? StorePng(bytes) : 0;
+                    if (crc != 0) { imgCrc[f] = crc; imgSize[f] = bytes.Length; }
+                }
+            }
+            catch (Exception ex) { PrintWarning("Reading the saved pictures: " + ex.Message); }
+            if (imgCrc.Count > 0) Puts($"{imgCrc.Count} panel pictures ready from the saved copies.");
+            if (imgLoader != null) ServerMgr.Instance.StopCoroutine(imgLoader);
+            imgLoader = ServerMgr.Instance.StartCoroutine(DownloadPanelImages(files));
+        }
+
+        private System.Collections.IEnumerator DownloadPanelImages(List<string> files)
+        {
+            int got = 0, changed = 0, failed = 0;
+            foreach (var f in files)
+            {
+                using (var www = UnityEngine.Networking.UnityWebRequest.Get(ImageUrl(f)))
+                {
+                    yield return www.SendWebRequest();
+                    if (www.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { failed++; continue; }
+                    var bytes = www.downloadHandler.data;
+                    if (bytes == null || bytes.Length == 0) { failed++; continue; }
+                    got++;
+                    var crc = StorePng(bytes);
+                    if (crc == 0) continue;
+                    uint had; if (imgCrc.TryGetValue(f, out had) && had == crc) continue;   // the same picture as the saved copy
+                    imgCrc[f] = crc; imgSize[f] = bytes.Length; changed++;
+                    try { System.IO.File.WriteAllBytes(System.IO.Path.Combine(ImgCacheDir, f), bytes); } catch { }
+                }
+            }
+            imgLoader = null;
+            Puts($"Panel pictures: {imgCrc.Count} served by this server ({got} checked online, {changed} new or changed{(failed > 0 ? $", {failed} couldn't be downloaded" : "")}).");
+            if (changed > 0) foreach (var p in BasePlayer.activePlayerList) PreloadImages(p, true);   // everyone gets the new ones now
         }
 
         // ---- Inventory icons ----
@@ -1088,6 +1149,7 @@ namespace Oxide.Plugins
         private CuiRawImageComponent Raw(string file, string color = "1 1 1 1")
         {
             var raw = new CuiRawImageComponent { Color = color };
+            uint crc; if (imgCrc.TryGetValue(file, out crc)) { raw.Png = crc.ToString(); return raw; }   // served by this server
             if (config.UseImageLibrary && ImageLibrary != null)
             {
                 var id = ImageLibrary.Call("GetImage", "cc_" + file) as string;
@@ -2189,10 +2251,14 @@ namespace Oxide.Plugins
             CuiHelper.AddUi(player, c);
         }
 
-        private void PreloadImages(BasePlayer player)
+        // Every picture the plugin uses (and the clone icons), drawn 1 pixel big and invisible off the screen when the player
+        // joins. They stay there until the player leaves, so the player's game keeps them all loaded and every panel shows
+        // its pictures straight away. force: draw them again (new pictures came in, or the player has just woken up).
+        private void PreloadImages(BasePlayer player, bool force = false)
         {
+            if (player == null || !player.IsConnected) return;
             PreloadIcons(player);
-            if (!config.PreloadImages || player == null || !player.IsConnected || preloaded.Contains(player.userID)) return;
+            if (!config.PreloadImages || (preloaded.Contains(player.userID) && !force)) return;
             preloaded.Add(player.userID);
             CuiHelper.DestroyUi(player, PreloadUi);
             var c = new CuiElementContainer();

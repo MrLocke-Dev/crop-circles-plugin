@@ -228,3 +228,11 @@ same aren't sent again:
 - **Kits:** claiming one redraws only the Kits page.
 - **Cupboard panel:** each card, the block count, upkeep, raid protection and the heading are separate parts, so an
   upgrade in progress only redraws its own card (and whatever else actually changed).
+
+## Pictures
+
+The server downloads every panel picture once (from `Image base URL`) and serves it to players itself, the way Rust
+serves pictures. Players' games no longer fetch each picture from the web. A copy of each is kept in
+`oxide/data/CropCircles_Images`, so after a restart they're ready straight away; the web copies are checked in the
+background and changed ones are swapped in. When a player joins (and again once they've woken up), every picture is
+drawn invisibly off-screen and left there until they leave, so their game keeps all of them loaded.

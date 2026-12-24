@@ -47,11 +47,28 @@ print('ok')
 # The panel's frame: one rounded panel (586x828, 6 bigger than the panel all round, 16 corners, 2 #35303D edge, #14111A
 # fill), cut into four pieces round Rust's cupboard slots so none of them lies over a slot (pictures block dragging):
 #   au_frame_top.png 586x445, au_frame_bot.png 586x17, au_frame_l.png / au_frame_r.png 17x366
-from PIL import Image
+from PIL import Image, ImageDraw
 W, H = 586 * 2, 828 * 2
 s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
 rr(c, 0, 0, W, H, 32); rgb(c, 0x35303D); c.fill(); rr(c, 4, 4, W - 8, H - 8, 28); rgb(c, 0x14111A); c.fill()
-s.write_to_png('/tmp/au_frame.png'); f = Image.open('/tmp/au_frame.png')
+s.write_to_png('/tmp/au_frame.png'); f = Image.open('/tmp/au_frame.png').convert('RGBA')
+# faint weed leaves on the panel, like the welcome panel: a few scattered, brighter clusters in the corners. They're
+# blended onto the solid fill (still no see-through), then the rounded edge is drawn again over them.
+leaf_src = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
+LEAVES = [   # x, y, size, turn, strength (1x, on the 586x828 frame)
+    (296, 4, 70, 20, .10), (424, 24, 44, -35, .08), (522, -18, 92, 200, .22), (552, 34, 58, 160, .15), (-22, 34, 70, 75, .13),
+    (244, 404, 46, 30, .10), (470, 400, 40, -20, .09), (120, 412, 36, 60, .08),
+    (-18, 752, 96, 15, .26), (24, 784, 60, -25, .20), (510, 752, 96, -15, .26), (480, 786, 58, 30, .20),
+    (-28, 590, 64, 80, .14), (556, 556, 64, -60, .14)]
+glow = Image.new('RGBA', f.size, (0, 0, 0, 0))
+for x, y, sz, rot, a in LEAVES:
+    m = leaf_src.split()[3].resize((sz * 2, sz * 2), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True)
+    m = m.point(lambda v: int(v * a))
+    t = Image.new('RGBA', m.size, (155, 227, 58, 255)); t.putalpha(m)
+    glow.alpha_composite(t, (x * 2 - (m.size[0] - sz * 2) // 2, y * 2 - (m.size[1] - sz * 2) // 2))
+inner = Image.new('L', f.size, 0); ImageDraw.Draw(inner).rounded_rectangle([4, 4, W - 5, H - 5], radius=28, fill=255)
+glow.putalpha(Image.fromarray(__import__('numpy').minimum(__import__('numpy').array(glow.split()[3]), __import__('numpy').array(inner))))
+f.alpha_composite(glow)
 for name, box in {'au_frame_top.png': (0, 0, 586, 445), 'au_frame_bot.png': (0, 811, 586, 828),
                   'au_frame_l.png': (0, 445, 17, 811), 'au_frame_r.png': (569, 445, 586, 811)}.items():
     f.crop(tuple(v * 2 for v in box)).save(os.path.join(D, name))
