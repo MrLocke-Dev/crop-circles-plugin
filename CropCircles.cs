@@ -2437,6 +2437,8 @@ namespace Oxide.Plugins
         {
             if (player == null || entity == null) return;
             if (!IsLaptopDesk(entity)) return;
+            // straight away, so Rust's own computer screen never shows (the next tick only if the seat isn't set yet)
+            if (player.GetMounted() == entity) { OpenLaptop(player, entity); return; }
             NextTick(() => { if (player != null && player.IsConnected && player.GetMounted() == entity) OpenLaptop(player, entity); });
         }
 
@@ -2474,7 +2476,7 @@ namespace Oxide.Plugins
             c.Add(new CuiElement
             {
                 Parent = "Overlay", Name = LaptopUi,
-                Components = { Raw("pc_screen.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = HiddenOffset, OffsetMax = HiddenOffset }, new CuiNeedsCursorComponent() }
+                Components = { Raw("pc_screen.png", "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 0", OffsetMax = "0 0" }, new CuiNeedsCursorComponent() }
             });
             var budIcon = config.Strains.Where(st => st != null && !string.IsNullOrEmpty(st.BudIcon)).Select(st => st.BudIcon).FirstOrDefault() ?? "buds_og_kush.png";
 
@@ -2491,7 +2493,8 @@ namespace Oxide.Plugins
                 CuiHelper.AddUi(player, c);
                 DrawPcApp(player);
             }
-            RevealLater(player, LaptopUi, () => LaptopOpen(player));
+            // shown at once (not built off screen first): its pictures are served by this server and kept loaded, and the
+            // start-up screen has to cover Rust's own computer screen the moment you sit down
         }
 
         // ---- start-up and log-in: each time you sit down the PC starts up (a dark screen, the logo and a loading bar),
