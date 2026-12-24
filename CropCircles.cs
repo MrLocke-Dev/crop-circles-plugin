@@ -2284,6 +2284,19 @@ namespace Oxide.Plugins
             return true;
         }
 
+        // a Twitch Rivals desk (by its prefab), whether or not the dealer PC is on
+        private bool IsDealerDeskPrefab(BaseEntity ent) =>
+            ent is ComputerStation && ent.PrefabName != null && config.LaptopPrefabs != null && config.LaptopPrefabs.Any(p => !string.IsNullOrEmpty(p) && ent.PrefabName.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0);
+
+        // With the dealer PC off (/ccpc off), nobody can sit at a desk: Rust opens its own computer screen by itself
+        // when you sit at one, so not sitting down is the only way it doesn't come up.
+        private object CanMountEntity(BasePlayer player, BaseMountable entity)
+        {
+            if (player == null || entity == null || config.LaptopEnabled || !IsDealerDeskPrefab(entity)) return null;
+            player.ChatMessage("This desk is switched off.");
+            return false;
+        }
+
         private bool IsLaptopDesk(BaseEntity ent)
         {
             if (!config.LaptopEnabled || !(ent is ComputerStation) || ent.PrefabName == null) return false;
@@ -5828,10 +5841,14 @@ namespace Oxide.Plugins
                 foreach (var p in BasePlayer.activePlayerList)
                 {
                     var seat = p.GetMounted() as ComputerStation;
-                    if (!config.LaptopEnabled) { if (laptopDesk.ContainsKey(p.userID)) { if (kushWatching.ContainsKey(p.userID) && seat != null) seat.StopControl(p); CloseLaptop(p); } }
+                    if (!config.LaptopEnabled)   // close the PC and stand anyone at a desk up (they can't sit back down)
+                    {
+                        if (laptopDesk.ContainsKey(p.userID)) { if (kushWatching.ContainsKey(p.userID) && seat != null) seat.StopControl(p); CloseLaptop(p); }
+                        if (seat != null && IsDealerDeskPrefab(seat)) seat.DismountPlayer(p);
+                    }
                     else if (seat != null && IsLaptopDesk(seat)) OpenLaptop(p, seat);
                 }
-                player.ChatMessage(config.LaptopEnabled ? "Dealer PC is on: desks open it again." : "Dealer PC is off: desks show only Rust's own screen. /ccpc on turns it back on.");
+                player.ChatMessage(config.LaptopEnabled ? "Dealer PC is on: desks open it again." : "Dealer PC is off: nobody can sit at the desks. /ccpc on turns it back on.");
                 return;
             }
             OpenLaptop(player, null);
