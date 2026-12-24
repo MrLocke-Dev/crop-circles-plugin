@@ -276,7 +276,7 @@ own transaction. More than 7 offers scroll. Config: `Shops: the Crop Circles lay
 
 ## Vending machine skin
 
-`images/vending_skin.png` is a Workshop skin for the vending machine in the UI's look, painted on the model's own texture
+`images/vending_skin.png` is a Workshop skin for the vending machine in the UI's colours and leaves (no logos), painted on the model's own texture
 layout (`models/vending_machine.obj`; made by `gen/vending_skin.py`, checked with `gen/vending_view.py`). In Rust's main
 menu open **Workshop**, make a new Vending Machine item, load the PNG as its texture with the folder button, check it,
 then **Publish**. Put the Workshop ID in the config (`Vending machines: Workshop skin ID ...`) and every player vending

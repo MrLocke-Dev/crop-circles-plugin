@@ -1,6 +1,6 @@
 # The vending machine skin (images/vending_skin.png, 2048x2048), painted on the model's own texture layout
 # (models/vending_machine.obj): the panels' dark body and edges, neon green round the screen, buttons and tray,
-# the logo and faint leaves, like the Crop Circles UI. Load it in Rust's Workshop editor as the diffuse texture.
+# and faint leaves, like the Crop Circles UI (no logos or text). Load it in Rust's Workshop editor as the diffuse texture.
 import os, sys, numpy as np, cairocffi as cairo
 from PIL import Image, ImageDraw, ImageFont
 G = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(G); D = os.path.join(R, 'images'); sys.path.insert(0, G)
@@ -27,7 +27,7 @@ for (vi, ti), o in zip(F, O):
 s.write_to_png('/tmp/vending_base.png'); img = Image.open('/tmp/vending_base.png').convert('RGBA')
 
 # 2. decals, placed in metres on each side and mapped into the texture (u = a*x + b, v = c*y + d, from the model)
-leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA'); logo = Image.open(os.path.join(D, 'logo.png')).convert('RGBA')
+leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
 font = ImageFont.truetype('/usr/share/fonts/truetype/google-fonts/ofl/roboto/Roboto[wdth,wght].ttf', 10)
 SIDES = {   # (u per metre, u at 0, v per metre, v at 0, the panel's range across, the panel's range up)
     'front': (0.2555, 0.4106, 0.2406, 0.0134, (-0.58, 0.58), (0.06, 2.10)),
@@ -86,12 +86,5 @@ for side, a, b, size, rot, al in [('front', 0.50, 2.02, 0.30, 200, .22),
                                   ('right', -0.28, 2.05, 0.32, 160, .22), ('right', 0.36, 0.12, 0.30, -15, .22),
                                   ('top', 0.50, 0.30, 0.30, 200, .20), ('top', -0.50, -0.25, 0.28, 15, .20)]:
     put(side, LEAF, a, b, size, al, rot)
-# the front: the logo, big, in the free space under the screen
-put('front', logo, 0.24, 1.03, 0.56)
-# both sides: the logo big, the name and "5x Monthly" under it
-for side, mid in [('left', 0.04), ('right', 0.04)]:
-    put(side, logo, mid, 1.62, 0.48)
-    text(side, 'CROP CIRCLES', mid, 1.25, 0.10, NEON)
-    text(side, '5x Monthly', mid, 1.13, 0.06, (0xA9, 0x9F, 0xB8))
 img.convert('RGB').save(os.path.join(D, 'vending_skin.png'))
 print('ok')
