@@ -4206,8 +4206,8 @@ namespace Oxide.Plugins
                 c.Add(new CuiElement { Parent = LaptopUi, Name = CuiHelper.GetGuid(), Components = { Raw(file, "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(l)} {F(b)}", OffsetMax = $"{F(r)} {F(t)}" } } });
             pic("kush_scr_top.png", -640, y1, 640, 360);
             pic("kush_scr_bottom.png", -640, -360, 640, y0);
-            pic("kush_scr_left.png", -640, y0, x0, y1);
-            pic("kush_scr_right.png", x1, y0, 640, y1);
+            pic("kush_scr_left.png", -640, -360, x0, 360);   // the sides run full height over the top and bottom pieces: no joins
+            pic("kush_scr_right.png", x1, -360, 640, 360);
             DrawDesktopIcons(c);            CuiHelper.AddUi(player, c);
             DrawPcApp(player);   // the taskbar and the Kush window
         }
@@ -4218,8 +4218,8 @@ namespace Oxide.Plugins
             var hx = 14 + KHoleX; var hy = 46 + KHoleY;
             Img(c, frame, "kush_win_top.png", 0, 0, 812, hy, 496);
             Img(c, frame, "kush_win_bottom.png", 0, hy + KHoleH, 812, 496 - hy - KHoleH, 496);
-            Img(c, frame, "kush_win_left.png", 0, hy, hx, KHoleH, 496);
-            Img(c, frame, "kush_win_right.png", hx + KHoleW, hy, 812 - hx - KHoleW, KHoleH, 496);
+            Img(c, frame, "kush_win_left.png", 0, 0, hx, 496, 496);
+            Img(c, frame, "kush_win_right.png", hx + KHoleW, 0, 812 - hx - KHoleW, 496, 496);
         }
 
         // Points the desk's Computer Station at the camera, the way picking it in Rust's own camera screen does.
