@@ -321,6 +321,7 @@ recoloured purple, wear and shading kept, rust, laces, soles and buckles left as
 `outfit_chestplate_skin.png` (metal chest plate), `outfit_boots_skin.png`, `outfit_kilt_skin.png` (roadsign kilt) and
 `outfit_gloves_skin.png` (roadsign gloves). Each has a check render beside Rust's original (`outfit_<piece>_compare.png`).
 They aren't on the Workshop yet, so the plugin doesn't put them on anything yet.
+`images/outfit_character.png` (`gen/outfit_view.py`) shows all seven worn together on a player, front, side, back and three-quarter, above Rust's originals.
 
 ## Monument teleport
 
