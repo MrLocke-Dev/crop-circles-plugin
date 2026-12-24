@@ -289,6 +289,5 @@ as a new Workshop item and put its ID in the config.
 `images/box_skin.png` is the Workshop skin for the large wood box, made the same way as the vending machine's
 (`gen/box_skin.py` on `models/box_wooden_large.obj` + `models/large_wood_storage_bc.png`, checked with `gen/skin_view.py`):
 Rust's own texture with only the wood recoloured purple and the black iron bands neon green; the rust spots, rope and
-nails stay Rust's, and the panels get weed leaves. Publish it in Rust's Workshop editor (a new Large Wood Box item, load
-the PNG as its texture), then put the ID in the config (`Large wood boxes: Workshop skin ...`, 0 = off) and every large
-wood box gets it. A box a player gave their own skin keeps it.
+nails stay Rust's, and the panels get weed leaves. It's published as Workshop item **3862548694**, and the plugin puts it on
+every large wood box by default (`Large wood boxes: Workshop skin ...` in the config, 0 = off). A box a player gave their own skin keeps it.

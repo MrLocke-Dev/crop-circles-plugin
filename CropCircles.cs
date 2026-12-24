@@ -271,7 +271,7 @@ namespace Oxide.Plugins
             [JsonProperty("Instant craft for everyone (crafting takes no time; workbenches and costs stay the same)")] public bool InstantCraft = true;
             [JsonProperty("Shops: the Crop Circles layer over the shop screen of vending machines and the Outpost / Bandit Camp shops")] public bool ShopsEnabled = true;
             [JsonProperty("Vending machines: Workshop skin on every vending machine, players' and the monuments' (Outpost, Bandit Camp...) (0 = off)")] public ulong VendingSkin = 3862543593;
-            [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off; publish images/box_skin.png in Rust's Workshop editor and put its ID here)")] public ulong BoxSkin = 0;
+            [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Pisscord: copy in-game global chat into #general")] public bool PisscordGameChat = true;
             [JsonProperty("Pisscord: #general messages kept (the whole wipe, up to this many)")] public int PisscordKept = 2000;
@@ -2431,7 +2431,7 @@ namespace Oxide.Plugins
         }
         private void SkinAllVending() { foreach (var vm in BaseNetworkable.serverEntities.OfType<VendingMachine>().ToList()) SkinVending(vm); }
 
-        // the Crop Circles large wood box skin (images/box_skin.png, once published to the Workshop): on every large wood box
+        // the Crop Circles large wood box skin (Workshop item 3862548694, made from images/box_skin.png): on every large wood box
         // when it's placed, and on the ones already out when the plugin loads; a box a player gave their own skin keeps it
         private void OnEntitySpawned(BoxStorage box) { NextTick(() => SkinBox(box)); }
         private void SkinBox(BoxStorage box)
