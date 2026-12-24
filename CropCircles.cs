@@ -860,7 +860,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -6345,9 +6345,12 @@ namespace Oxide.Plugins
             c.Add(new CuiElement { Parent = "Overlay", Name = AuBg, Components = { screen } });
             // the panel down to the slots, then the frame round them (edges and the gaps between slots, never the slots)
             float top = AuSY - AuPY, X0 = AuSX - AuPX, x1 = X0 + 6 * AuS + 5 * AuSG, y1 = top + 4 * AuS + 3 * AuSG;
-            AuBox(c, AuBg, AuPanel, 0, 0, AuPW, top, fade);
-            AuBox(c, AuBg, AuPanel, 0, top, X0, y1 - top, fade); AuBox(c, AuBg, AuPanel, x1, top, AuPW - x1, y1 - top, fade);
-            AuBox(c, AuBg, AuPanel, 0, y1, AuPW, AuPH - y1, fade);
+            // the rounded frame: 6 wider than the panel all round, cut into four pieces so none lies over a slot
+            const float E = 6;
+            AuPic(c, AuBg, "au_frame_top.png", -E, -E, AuPW + 2 * E, top + E, fade);
+            AuPic(c, AuBg, "au_frame_l.png", -E, top, X0 + E, y1 - top, fade);
+            AuPic(c, AuBg, "au_frame_r.png", x1, top, AuPW - x1 + E, y1 - top, fade);
+            AuPic(c, AuBg, "au_frame_bot.png", -E, y1, AuPW + 2 * E, AuPH - y1 + E, fade);
             for (var i = 1; i < 6; i++) AuBox(c, AuBg, AuPanel, X0 + i * (AuS + AuSG) - AuSG, top, AuSG, y1 - top, fade);
             for (var j = 1; j < 4; j++) AuBox(c, AuBg, AuPanel, X0, top + j * (AuS + AuSG) - AuSG, x1 - X0, AuSG, fade);
             // the top bar: logo, title, subtitle
@@ -6356,7 +6359,8 @@ namespace Oxide.Plugins
             AuText(c, AuBg, config.AuSubtitle, 14, ColMuted, 72, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular, fade);
             AuBox(c, AuBg, AuLine, 0, 74, AuPW, 1, fade);
             // behind the slots, in Rust's Under layer: Rust's inventory blur picks up what's under it, so an even dark area
-            c.Add(new CuiElement { Parent = "Under", Name = AuUnder, Components = { new CuiImageComponent { Color = Hex(AuPanel) }, screen } });
+            c.Add(new CuiElement { Parent = "Under", Name = AuUnder, Components = { new CuiImageComponent { Color = Hex(AuPanel) },   // just the slots' area (the frame's rounded corners stay clear)
+                new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((AuSX - 960) * AuK)} {F((1080 - AuPY - y1) * AuK)}", OffsetMax = $"{F((AuPX + x1 - 960) * AuK)} {F((1080 - AuSY) * AuK)}" } } });
             AuDraw(p, tc, c);   // the cards go in the same message, so everything appears together
             CuiHelper.AddUi(p, c);
         }

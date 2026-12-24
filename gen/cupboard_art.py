@@ -44,3 +44,15 @@ c.move_to(40, 24); c.curve_to(54, 34, 54, 50, 40, 58); c.curve_to(26, 50, 26, 34
 c.set_line_width(3); rgb(c, 0x201B29); c.move_to(40, 30); c.line_to(40, 56); c.stroke()
 s.write_to_png(os.path.join(D, 'au_shield.png'))
 print('ok')
+# The panel's frame: one rounded panel (586x828, 6 bigger than the panel all round, 16 corners, 2 #35303D edge, #14111A
+# fill), cut into four pieces round Rust's cupboard slots so none of them lies over a slot (pictures block dragging):
+#   au_frame_top.png 586x445, au_frame_bot.png 586x17, au_frame_l.png / au_frame_r.png 17x366
+from PIL import Image
+W, H = 586 * 2, 828 * 2
+s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
+rr(c, 0, 0, W, H, 32); rgb(c, 0x35303D); c.fill(); rr(c, 4, 4, W - 8, H - 8, 28); rgb(c, 0x14111A); c.fill()
+s.write_to_png('/tmp/au_frame.png'); f = Image.open('/tmp/au_frame.png')
+for name, box in {'au_frame_top.png': (0, 0, 586, 445), 'au_frame_bot.png': (0, 811, 586, 828),
+                  'au_frame_l.png': (0, 445, 17, 811), 'au_frame_r.png': (569, 445, 586, 811)}.items():
+    f.crop(tuple(v * 2 for v in box)).save(os.path.join(D, name))
+print('frame ok')
