@@ -808,7 +808,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "pc_server.png", "app_stakes.png", "hs_graph.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_maps.png", "app_chat.png", "pc_server.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -2363,10 +2363,10 @@ namespace Oxide.Plugins
         private const string PcStartUi = "CropCircles.Laptop.Start";
 
         // The apps on the desktop, in icon order.
-        private static readonly string[] PcApps = { "wallet", "chat", "tube", "maps", "stakes", "dealer" };
+        private static readonly string[] PcApps = { "wallet", "chat", "tube", "maps", "dealer" };
         // "dealer" is Toke Browser (a Tor Browser parody), which opens the Dealer.net website.
-        private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : id == "stakes" ? "High Stakes" : "Toke Browser";
-        private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png" : id == "stakes" ? "app_stakes.png" : "app_toke.png";
+        private string AppTitle(string id) => id == "wallet" ? "ScrapCoin" : id == "tube" ? "GrowTube" : id == "maps" ? "Weedle Maps" : id == "chat" ? "Pisscord" : "Toke Browser";
+        private string AppIcon(string id) => id == "wallet" ? "app_wallet.png" : id == "tube" ? "app_tube.png" : id == "maps" ? "app_maps.png" : id == "chat" ? "app_chat.png" : "app_toke.png";
         private string DealerFavicon() => "site_silkroad.png";   // Silk Road's camel
         // An app's icon (ScrapCoin's gold scrap is in its picture).
         private void AppIconEl(CuiElementContainer c, string parent, string id, CuiRectTransformComponent rect) =>
@@ -2464,7 +2464,6 @@ namespace Oxide.Plugins
             else if (app == "tube") DrawTubeApp(c, player);
             else if (app == "maps") DrawMapsApp(c, player);
             else if (app == "chat") DrawChatApp(c, player);
-            else if (app == "stakes") DrawStakesApp(c, player);
             else
             {
                 // Toke Browser (a Tor Browser parody): toolbar (back, forward, reload, home, address), then the page:
@@ -2482,9 +2481,9 @@ namespace Oxide.Plugins
                 TokeBtn(c, "go home", 'L', 84, 6, 28, 28);
                 AImg(c, page, scamHere ? "addr_bar_scam.png" : "addr_bar.png", 'L', 118, 5, 570, 30);
                 if (scamHere) TT(c, "Potential scam", 12, true, TextAnchor.MiddleRight, "#FF5A5A", 'L', 540, 6, 136, 28);
-                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : tv.Page == "hitman" ? "site_hitman.png" : SeizedIndex(tv.Page) >= 0 ? $"seized_{SeizedIndex(tv.Page)}.png" : "app_toke.png", 'L', 132, 12, 16, 16);
+                AImg(c, page, tv.Page == "dealer" ? DealerFavicon() : tv.Page == "guns" ? "site_armory.png" : tv.Page == "robbin" ? "site_robbin.png" : tv.Page == "hitman" ? "site_hitman.png" : tv.Page == "stakes" ? "site_stakes.png" : SeizedIndex(tv.Page) >= 0 ? $"seized_{SeizedIndex(tv.Page)}.png" : "app_toke.png", 'L', 132, 12, 16, 16);
                 // the address bar can be typed in: an address goes there, anything else is searched
-                var addr = tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "hitman" ? "timetokill.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : SeizedIndex(tv.Page) >= 0 ? SeizedSites[SeizedIndex(tv.Page)][1] : "about:toke";
+                var addr = tv.Page == "dealer" ? "silkroad.onion" : tv.Page == "guns" ? "armory.onion" : tv.Page == "robbin" ? "robbinhood.onion" : tv.Page == "hitman" ? "timetokill.onion" : tv.Page == "stakes" ? "highstakes.onion" : tv.Page == "search" ? $"duckduckdank.onion/?q={tv.Query}" : SeizedIndex(tv.Page) >= 0 ? SeizedSites[SeizedIndex(tv.Page)][1] : "about:toke";
                 if (tv.Edit == "addr")   // clicked: an empty box with the cursor in it (Enter goes, clicking away puts the address back)
                     c.Add(new CuiElement
                     {
@@ -2513,13 +2512,14 @@ namespace Oxide.Plugins
                 }
                 else
                 {
-                    var area = CuiHelper.GetGuid();
+                    var area = tv.Page == "stakes" ? HsAreaUi : CuiHelper.GetGuid();   // High Stakes redraws its moving parts in here
                     c.Add(new CuiElement { Parent = page, Name = area, Components = { new CuiImageComponent { Color = "0 0 0 0" }, RectA('S', 0, 41, 0, 395) } });
                     page = area;
                     if (tv.Page == "search") DrawTokeSearch(c, tv, MarkScams(player));
                     else if (tv.Page == "guns" && config.GunsEnabled) DrawGunSite(c, player);
                     else if (tv.Page == "robbin" && config.RobbinEnabled) DrawRobbinSite(c, player);
                     else if (tv.Page == "hitman" && config.HitmanEnabled) DrawHitmanSite(c, player);
+                    else if (tv.Page == "stakes" && config.HsEnabled) DrawStakesSite(c, player);
                     else if (SeizedIndex(tv.Page) >= 0) DrawSeized(c, SeizedIndex(tv.Page));
                     else DrawTokeHome(c, player);
                 }
@@ -2565,6 +2565,7 @@ namespace Oxide.Plugins
             if (config.GunsEnabled) favs.Add(new[] { "guns", "site_armory.png", "armory.onion" });
             if (config.RobbinEnabled) favs.Add(new[] { "robbin", "site_robbin.png", "robbinhood.onion" });
             if (config.HitmanEnabled) favs.Add(new[] { "hitman", "site_hitman.png", "timetokill.onion" });
+            if (config.HsEnabled) favs.Add(new[] { "stakes", "site_stakes.png", "highstakes.onion" });
             TT(c, "Favourites", 13, true, TextAnchor.MiddleLeft, TText, 'C', 0, 226, Mathf.Max(420f, favs.Count * 132f - 12f), 20);   // lined up with the row
             for (var i = 0; i < favs.Count; i++)
             {
@@ -2584,6 +2585,7 @@ namespace Oxide.Plugins
             { "guns", new[] { "armory", "armoury", "gun", "guns", "weapon", "weapons", "rifle", "pistol", "ak", "smg", "shotgun", "ammo", "bullet", "mp5", "lr", "bolt", "thompson", "revolver" } },
             { "robbin", new[] { "robbinhood", "robinhood", "robin", "robbin", "coin", "coins", "crypto", "convert", "sc", "scrapcoin", "bitcoin", "trade", "cash", "money", "scrap" } },
             { "hitman", new[] { "time", "kill", "timetokill", "hit", "hitman", "bounty", "contract", "contracts", "assassin", "murder" } },
+            { "stakes", new[] { "high", "stakes", "highstakes", "crash", "gamble", "gambling", "bet", "bets", "betting", "casino", "multiplier", "luck", "win" } },
         };
         // Seized sites (name, address, description, search words, title): long-gone darknet markets and made-up ones, with made-up onion addresses (the real format, pointing nowhere;
         // from gen/seized_sites.py). They turn up in searches; opening one shows the FIB's seizure page.
@@ -2703,6 +2705,7 @@ namespace Oxide.Plugins
             if (config.GunsEnabled) all.Add(new[] { "guns", "site_armory.png", "armory.onion", "Armory: guns and ammo", "Pay in ScrapCoin. It goes straight to your inventory." });
             if (config.RobbinEnabled) all.Add(new[] { "robbin", "site_robbin.png", "robbinhood.onion", "Robbinhood: convert ScrapCoin to scrap", $"Commission-free crypto. We pay {rate}x for your SC." });
             if (config.HitmanEnabled) all.Add(new[] { "hitman", "site_hitman.png", "timetokill.onion", "Time To Kill: contracts on players", "Put a price on someone's head. Paid in ScrapCoin." });
+            if (config.HsEnabled) all.Add(new[] { "stakes", "site_stakes.png", "highstakes.onion", "High Stakes: crash", "Bet ScrapCoin and cash out before it crashes." });
             for (var i = 0; i < SeizedSites.Length; i++)
                 all.Add(new[] { "seized:" + i, $"seized_{i}.png", SeizedSites[i][1], SeizedSites[i][0] + ": " + SeizedSites[i][4], SeizedSites[i][2] });
             return all;
@@ -2938,6 +2941,7 @@ namespace Oxide.Plugins
                     return l;
                 }
                 case "robbin": return new[] { "Convert SC", "Rates", "FAQ", "Support" }.Select(l => new[] { l, "go robbin" }).ToList();
+                case "stakes": return new[] { "Play crash", "How it works", "Last rounds" }.Select(l => new[] { l, "go stakes" }).ToList();
                 default: return new[] { "Open contracts", "Place a contract", "Rules" }.Select(l => new[] { l, "go hitman" }).ToList();
             }
         }
@@ -3585,7 +3589,7 @@ namespace Oxide.Plugins
             var v = TokeOf(player);
             switch (arg.GetString(0))
             {
-                case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer" && !(to == "guns" && config.GunsEnabled) && !(to == "robbin" && config.RobbinEnabled) && !(to == "hitman" && config.HitmanEnabled) && SeizedIndex(to) < 0) return; TokeGo(v, to); break; }
+                case "go": { var to = arg.GetString(1); if (to != "home" && to != "dealer" && !(to == "guns" && config.GunsEnabled) && !(to == "robbin" && config.RobbinEnabled) && !(to == "hitman" && config.HitmanEnabled) && !(to == "stakes" && config.HsEnabled) && SeizedIndex(to) < 0) return; TokeGo(v, to); break; }
                 case "back": if (v.Back.Count == 0) return; v.Menu = false; v.Edit = ""; v.Fwd.Add(v.Page); v.Page = v.Back[v.Back.Count - 1]; v.Back.RemoveAt(v.Back.Count - 1); break;
                 case "fwd": if (v.Fwd.Count == 0) return; v.Menu = false; v.Edit = ""; v.Back.Add(v.Page); v.Page = v.Fwd[v.Fwd.Count - 1]; v.Fwd.RemoveAt(v.Fwd.Count - 1); break;
                 case "find":   // typed in a search box
@@ -3663,7 +3667,7 @@ namespace Oxide.Plugins
             c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { Color = Hex(hex) }, RectA(side, x, y, w, h) } });
 
         // ---------------- High Stakes (crash) ----------------
-        // One shared round for everyone at a Dealers PC. Bets go in (in SC) during the countdown, then a multiplier climbs
+        // highstakes.onion, a favourite in Toke Browser. One shared round for everyone at a Dealers PC. Bets go in (in SC) during the countdown, then a multiplier climbs
         // from 1.00x until it crashes. Cash out before the crash to win bet x multiplier; still in at the crash, you lose
         // the bet. The crash point is drawn so that P(reaching m) = (1 - edge)/m (config "High Stakes: house edge"), so
         // every way of playing pays back (100 - edge)% on average; at the default 1% edge (like Stake and Bustabit), 1 round in 100 crashes at 1.00x. A round that reaches the max pays everyone still in at the max. Bets aren't saved: if the
@@ -3685,7 +3689,9 @@ namespace Oxide.Plugins
         private double HsNow() => hsPhase == HsPhase.Flying ? Math.Min(Math.Exp(HsGrowth * (Time.realtimeSinceStartup - hsStart)), hsCrash) : hsShown;
         private string HsEdgeText() { var e = Mathf.Clamp(config.HsHouseEdge, 0f, 50f); return e <= 0 ? "No house edge." : $"House edge: {e.ToString("0.#", CultureInfo.InvariantCulture)}%."; }
         private static string HsX(double m) => (Math.Floor(m * 100) / 100).ToString("0.00", CultureInfo.InvariantCulture) + "x";
-        private IEnumerable<BasePlayer> HsViewers() => BasePlayer.activePlayerList.Where(p => p != null && AppOpen(p, "stakes"));
+        private const string HsAreaUi = "CropCircles.Laptop.StakesArea";
+        private bool HsWatching(BasePlayer p) => p != null && config.HsEnabled && AppOpen(p, "dealer") && TokeOf(p).Page == "stakes" && !TokeOf(p).Menu;
+        private IEnumerable<BasePlayer> HsViewers() => BasePlayer.activePlayerList.Where(HsWatching);
 
         private void HsStartTimer() { hsTimer?.Destroy(); hsStart = Time.realtimeSinceStartup; hsTimer = timer.Every(0.25f, HsTick); }
 
@@ -3739,7 +3745,7 @@ namespace Oxide.Plugins
             }
             foreach (var p in HsViewers())
             {
-                if (changed) { DrawPcWindow(p, "stakes"); continue; }
+                if (changed) { DrawPcWindow(p, "dealer"); continue; }
                 if (hsPhase == HsPhase.Crashed) continue;
                 CuiHelper.DestroyUi(p, HsLiveUi);
                 var c = new CuiElementContainer(); DrawHsLive(c, p); CuiHelper.AddUi(p, c);
@@ -3749,56 +3755,54 @@ namespace Oxide.Plugins
         private void HsBtn(CuiElementContainer c, string cmd, float x, float y, float w, float h) =>
             c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = "cropcircles.hs " + cmd, Color = "0 0 0 0" }, RectA('L', x, y, w, h) } });
 
-        private void DrawStakesApp(CuiElementContainer c, BasePlayer player)
+        // highstakes.onion, in Toke Browser's page area (784 x 395): the game on the left, the bet card on the right.
+        private void DrawStakesSite(CuiElementContainer c, BasePlayer player)
         {
             const string ink = "#F3EFFA", grey = "#A99FB8", line = "#35303D";
             var v = HsOf(player);
-            AppIconEl(c, page, "stakes", RectA('L', 0, 4, 30, 30));
-            ATxt(c, page, "High Stakes", 26, FontMarker, TextAnchor.MiddleLeft, Hex(ink), 'L', 38, 0, 300, 38);
+            MarketHead(c, "site_stakes.png", "High Stakes", "cash out before it crashes");
+            ScBalanceBox(c, player, true);
             // the last rounds' crash points: green from 2x up
             for (var k = 0; k < hsHistory.Count; k++)
             {
                 var h = hsHistory[hsHistory.Count - 1 - k]; var x = k * 57.5f;
-                TPill(c, TChip, 'L', x, 44, 52, 22);
-                TT(c, HsX(h), 11, true, TextAnchor.MiddleCenter, h >= 2 ? TGreen : "#FF5C5C", 'L', x, 44, 52, 22);
+                TPill(c, TChip, 'L', x, 48, 52, 20);
+                TT(c, HsX(h), 11, true, TextAnchor.MiddleCenter, h >= 2 ? TGreen : "#FF5C5C", 'L', x, 48, 52, 20);
             }
-            AImg(c, page, "hs_graph.png", 'L', 0, 74, 460, 262);
-            APanel(c, page, line, 'L', 0, 346, 460, 1);
-            TT(c, "How it works", 16, true, TextAnchor.MiddleLeft, ink, 'L', 0, 352, 460, 24);
+            AImg(c, page, "hs_graph.png", 'L', 0, 74, 460, 220);
+            APanel(c, page, line, 'L', 0, 302, 460, 1);
+            TT(c, "How it works", 15, true, TextAnchor.MiddleLeft, ink, 'L', 0, 306, 460, 22);
             TT(c, "Bet before the round starts. The multiplier climbs from 1.00x until it crashes. Cash out before then to win your bet times the multiplier. If it crashes first, you lose your bet. " + HsEdgeText(),
-                12, false, TextAnchor.UpperLeft, grey, 'L', 0, 378, 460, 58);
+                12, false, TextAnchor.UpperLeft, grey, 'L', 0, 330, 460, 60);
 
-            // the bet card, with your SC balance above it
+            // the bet card
             const float bx = 484f;
-            AImg(c, page, "balance_wide.png", 'L', bx, 6, 300, 32);
-            ATxt(c, page, "BALANCE", 10, FontBold, TextAnchor.MiddleLeft, ColMuted, 'L', bx + 14, 6, 80, 32);
-            ATxt(c, page, $"{CoinsOf(player)} SC", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 'L', bx + 96, 6, 192, 32);
-            AImg(c, page, "coin_card.png", 'L', bx, 44, 300, 392);
-            TT(c, "Your bet", 15, true, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 54, 120, 32);
-            APanel(c, page, TGreen, 'L', bx + 20, 86, TextWidth("Your bet", 15, true), 2);
-            APanel(c, page, line, 'L', bx + 1, 92, 298, 1);
+            AImg(c, page, "hs_card.png", 'L', bx, 44, 300, 351);
+            TT(c, "Your bet", 15, true, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 50, 120, 30);
+            APanel(c, page, TGreen, 'L', bx + 20, 80, TextWidth("Your bet", 15, true), 2);
+            APanel(c, page, line, 'L', bx + 1, 86, 298, 1);
             Action<string, float> box = (text, y) =>
             {
-                APanel(c, page, line, 'L', bx + 150, y, 130, 30);
-                APanel(c, page, "#14111A", 'L', bx + 151, y + 1, 128, 28);
-                TT(c, text, 13, true, TextAnchor.MiddleRight, ink, 'L', bx + 156, y, 116, 30);
+                APanel(c, page, line, 'L', bx + 150, y, 130, 28);
+                APanel(c, page, "#14111A", 'L', bx + 151, y + 1, 128, 26);
+                TT(c, text, 13, true, TextAnchor.MiddleRight, ink, 'L', bx + 156, y, 116, 28);
             };
             Action<string, string, float, float, float, bool> chip = (label, cmd, x, y, w, on) =>
             {
-                TPill(c, on ? ink : TChip, 'L', x, y, w, 26);
-                TT(c, label, 12, true, TextAnchor.MiddleCenter, on ? TDark : ink, 'L', x, y, w, 26);
-                HsBtn(c, cmd, x, y, w, 26);
+                TPill(c, on ? ink : TChip, 'L', x, y, w, 24);
+                TT(c, label, 12, true, TextAnchor.MiddleCenter, on ? TDark : ink, 'L', x, y, w, 24);
+                HsBtn(c, cmd, x, y, w, 24);
             };
-            TT(c, "Bet", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 104, 130, 30);
-            box($"{v.Bet} SC", 104);
+            TT(c, "Bet", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 94, 130, 28);
+            box($"{v.Bet} SC", 94);
             var amt = new[] { new[] { "+1", "add 1" }, new[] { "+10", "add 10" }, new[] { "+100", "add 100" }, new[] { "Max", "max" } };
-            for (var k = 0; k < 4; k++) chip(amt[k][0], amt[k][1], bx + 20 + k * 67f, 142, 59, false);
+            for (var k = 0; k < 4; k++) chip(amt[k][0], amt[k][1], bx + 20 + k * 67f, 128, 59, false);
             var amt2 = new[] { new[] { "Half", "half" }, new[] { "Double", "double" }, new[] { "Clear", "clear" } };
-            for (var k = 0; k < 3; k++) chip(amt2[k][0], amt2[k][1], bx + 20 + k * 67f, 174, 59, false);
-            TT(c, "Auto cash out", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 210, 130, 30);
-            box(v.Auto > 0 ? HsX(v.Auto) : "Off", 210);
+            for (var k = 0; k < 3; k++) chip(amt2[k][0], amt2[k][1], bx + 20 + k * 67f, 158, 59, false);
+            TT(c, "Auto cash out", 13, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, 190, 130, 28);
+            box(v.Auto > 0 ? HsX(v.Auto) : "Off", 190);
             var autos = new[] { new[] { "Off", "0" }, new[] { "1.5x", "1.5" }, new[] { "2x", "2" }, new[] { "5x", "5" } };
-            for (var k = 0; k < 4; k++) chip(autos[k][0], "auto " + autos[k][1], bx + 20 + k * 67f, 248, 59, Math.Abs(v.Auto - double.Parse(autos[k][1], CultureInfo.InvariantCulture)) < 0.001);
+            for (var k = 0; k < 4; k++) chip(autos[k][0], "auto " + autos[k][1], bx + 20 + k * 67f, 224, 59, Math.Abs(v.Auto - double.Parse(autos[k][1], CultureInfo.InvariantCulture)) < 0.001);
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, page, HsLiveUi);
             var was = page; page = HsLiveUi;
             DrawHsLiveInner(c, player);
@@ -3808,7 +3812,7 @@ namespace Oxide.Plugins
         // the parts that move: the graph, the big number, the button and who's in
         private void DrawHsLive(CuiElementContainer c, BasePlayer player)
         {
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, PcContent("stakes"), HsLiveUi);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, HsAreaUi, HsLiveUi);
             var was = page; page = HsLiveUi;
             DrawHsLiveInner(c, player);
             page = was;
@@ -3820,7 +3824,7 @@ namespace Oxide.Plugins
             const float bx = 484f;
             var v = HsOf(player); var m = HsNow(); HsBet mine; hsBets.TryGetValue(player.userID, out mine);
             // graph: 1x at the bottom; it zooms out as the round goes on
-            const float gx = 44f, gy = 92f, gw = 404f, gh = 226f;
+            const float gx = 44f, gy = 86f, gw = 404f, gh = 192f;
             if (hsPhase != HsPhase.Betting)
             {
                 var secs = Math.Log(Math.Max(1, m)) / HsGrowth;
@@ -3861,14 +3865,13 @@ namespace Oxide.Plugins
                 else if (mine.Out > 0) { sub = $"You cashed out at {HsX(mine.Out)}: +{(long)Math.Round(mine.Amount * mine.Out)} SC"; subCol = TGreen; }
                 else { sub = $"You lost {mine.Amount} SC."; subCol = red; }
             }
-            TT(c, big, bigSize, true, TextAnchor.MiddleCenter, bigCol, 'L', gx, 140, gw, 60);
-            TT(c, sub, 14, false, TextAnchor.MiddleCenter, subCol, 'L', gx, 200, gw, 24);
+            TT(c, big, bigSize, true, TextAnchor.MiddleCenter, bigCol, 'L', gx, 124, gw, 56);
+            TT(c, sub, 14, false, TextAnchor.MiddleCenter, subCol, 'L', gx, 180, gw, 22);
 
             // the button
             string label; var ok = false; var cmd = "";
             var balance = CoinsOf(player);
-            if (!config.HsEnabled) label = "High Stakes is closed";
-            else if (hsPhase == HsPhase.Betting)
+            if (hsPhase == HsPhase.Betting)
             {
                 if (mine != null) { label = $"Cancel bet ({mine.Amount} SC)"; ok = true; cmd = "cancel"; }
                 else if (v.Bet < config.HsMinBet) label = $"Min bet {config.HsMinBet} SC";
@@ -3880,30 +3883,30 @@ namespace Oxide.Plugins
             else if (mine != null && mine.Out > 0) label = $"Cashed out at {HsX(mine.Out)}";
             else label = hsPhase == HsPhase.Flying ? "Round in progress" : "Next round soon";
             var cancel = cmd == "cancel";
-            TPill(c, ok && !cancel ? TGreen : TChip, 'L', bx + 20, 286, 260, 38);
-            TT(c, label, 15, true, TextAnchor.MiddleCenter, ok && !cancel ? "#12200A" : cancel ? ink : grey, 'L', bx + 20, 286, 260, 38);
-            if (ok) HsBtn(c, cmd, bx + 20, 286, 260, 38);
+            TPill(c, ok && !cancel ? TGreen : TChip, 'L', bx + 20, 258, 260, 36);
+            TT(c, label, 15, true, TextAnchor.MiddleCenter, ok && !cancel ? "#12200A" : cancel ? ink : grey, 'L', bx + 20, 258, 260, 36);
+            if (ok) HsBtn(c, cmd, bx + 20, 258, 260, 36);
 
             // who's in this round
-            TT(c, $"In this round: {hsBets.Count}", 12, true, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 334, 260, 20);
+            TT(c, $"In this round: {hsBets.Count}", 12, true, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 302, 260, 18);
             var rows = hsBets.Values.OrderByDescending(b => b.Amount).ToList();
             var show = rows.Count > 4 ? 3 : rows.Count;
             for (var i = 0; i < show; i++)
             {
-                var b = rows[i]; var y = 356 + i * 20f;
-                TT(c, b.Name, 12, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, y, 120, 20);
-                TT(c, $"{b.Amount} SC", 12, true, TextAnchor.MiddleRight, ink, 'L', bx + 140, y, 70, 20);
+                var b = rows[i]; var y = 320 + i * 17f;
+                TT(c, b.Name, 12, false, TextAnchor.MiddleLeft, ink, 'L', bx + 20, y, 120, 17);
+                TT(c, $"{b.Amount} SC", 12, true, TextAnchor.MiddleRight, ink, 'L', bx + 140, y, 70, 17);
                 var st = b.Out > 0 ? HsX(b.Out) : hsPhase == HsPhase.Crashed ? "Lost" : "-";
-                TT(c, st, 12, true, TextAnchor.MiddleRight, b.Out > 0 ? TGreen : hsPhase == HsPhase.Crashed ? red : grey, 'L', bx + 210, y, 70, 20);
+                TT(c, st, 12, true, TextAnchor.MiddleRight, b.Out > 0 ? TGreen : hsPhase == HsPhase.Crashed ? red : grey, 'L', bx + 210, y, 70, 17);
             }
-            if (show < rows.Count) TT(c, $"+{rows.Count - show} more", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 356 + show * 20f, 260, 20);
+            if (show < rows.Count) TT(c, $"+{rows.Count - show} more", 12, false, TextAnchor.MiddleLeft, grey, 'L', bx + 20, 320 + show * 17f, 260, 17);
         }
 
         [ConsoleCommand("cropcircles.hs")]
         private void CmdHs(ConsoleSystem.Arg arg)
         {
             var player = arg.Player();
-            if (player == null || !AppOpen(player, "stakes") || !config.HsEnabled) return;
+            if (player == null || !HsWatching(player)) return;
             var v = HsOf(player); var act = arg.GetString(0); var id = player.userID;
             HsBet mine; hsBets.TryGetValue(id, out mine);
             switch (act)
@@ -3924,12 +3927,12 @@ namespace Oxide.Plugins
                     if (hsPhase != HsPhase.Betting || mine != null || v.Bet < config.HsMinBet || v.Bet > config.HsMaxBet) return;
                     if (!TakeCoins(player, v.Bet)) return;
                     hsBets[id] = new HsBet { Name = Clean(player.displayName, 16), Amount = v.Bet, Auto = v.Auto };
-                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "stakes");   // everyone sees who's in
+                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "dealer");   // everyone sees who's in
                     break;
                 case "cancel":
                     if (hsPhase != HsPhase.Betting || mine == null) return;
                     hsBets.Remove(id); GiveCoins(player, mine.Amount);
-                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "stakes");
+                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "dealer");
                     break;
                 case "cashout":
                 {
@@ -3937,12 +3940,12 @@ namespace Oxide.Plugins
                     var m = HsNow();
                     if (m >= hsCrash && !hsMaxed) return;   // too late
                     HsCashOut(id, mine, m);
-                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "stakes");
+                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "dealer");
                     break;
                 }
                 default: return;
             }
-            DrawPcWindow(player, "stakes");
+            DrawPcWindow(player, "dealer");
         }
 
         // If the plugin unloads mid-round, everyone still in gets their bet back.

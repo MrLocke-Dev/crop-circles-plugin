@@ -71,3 +71,19 @@ for (x1, y1, x2, y2) in ((128, 20, 128, 70), (128, 186, 128, 236), (20, 128, 70,
     c.move_to(x1, y1); c.line_to(x2, y2)
 c.stroke()
 s.write_to_png(os.path.join(D, 'site_hitman.png'))
+
+# High Stakes: a green crash curve shooting up to a dice-pip dot, with a gold "x", on dark purple
+s, c = tile('#1A1026', '#3A2456'); green = rgb('#9BE33A')
+c.set_source_rgb(*rgb('#3A2456')); c.set_line_width(4)
+for y in (90, 140, 190): c.move_to(44, y); c.line_to(212, y)
+c.stroke()
+c.set_source_rgb(*green); c.set_line_width(16)
+c.new_path(); c.move_to(48, 200)
+for i in range(1, 41):
+    t = i / 40; x = 48 + 150 * t; y = 200 - 130 * (math.exp(2.4 * t) - 1) / (math.exp(2.4) - 1)
+    c.line_to(x, y)
+c.stroke()
+c.new_path(); c.arc(198, 70, 18, 0, 6.3); c.fill()
+c.set_source_rgb(*rgb('#E8B84A')); c.set_line_width(12)
+c.move_to(56, 52); c.line_to(100, 96); c.move_to(100, 52); c.line_to(56, 96); c.stroke()
+s.write_to_png(os.path.join(D, 'site_stakes.png'))
