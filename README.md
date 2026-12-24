@@ -317,8 +317,8 @@ sleeping bag by default (`Sleeping bags: Workshop skin ...`, 0 = off).
 
 `images/door_skin.png` is the Workshop skin for the armored door (`gen/door_skin.py` on `models/door_toptier.obj` +
 `models/metal_door_tier2_bc.png`), made like the vending machine and the boxes: the riveted panels purple and the frame,
-edges, slot surrounds, hinge and lock plates neon green, rust and rivets kept, leaves on the panels. It isn't on the
-Workshop yet, so the plugin doesn't put it on anything yet.
+edges, slot surrounds, hinge and lock plates neon green, rust and rivets kept, leaves on the panels. It's Workshop item
+3862602215, on every armored door by default (`Armored doors: Workshop skin ...`, 0 = off).
 
 ## Outfit skins
 

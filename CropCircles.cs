@@ -280,6 +280,7 @@ namespace Oxide.Plugins
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
             [JsonProperty("Small furnaces: Workshop skin on every small furnace (0 = off)")] public ulong FurnaceSkin = 3862566605;
             [JsonProperty("Sleeping bags: Workshop skin on every sleeping bag (beach towels and beds left alone) (0 = off)")] public ulong SleepingBagSkin = 3862569070;
+            [JsonProperty("Armored doors: Workshop skin on every armored door (0 = off)")] public ulong DoorSkin = 3862602215;
             [JsonProperty("Outfit: Workshop skin on every hoodie (0 = off)")] public ulong OutfitHoodieSkin = 3862595293;
             [JsonProperty("Outfit: Workshop skin on every pair of pants (0 = off)")] public ulong OutfitPantsSkin = 3862597355;
             [JsonProperty("Outfit: Workshop skin on every metal facemask (0 = off)")] public ulong OutfitFacemaskSkin = 3862597707;
@@ -678,6 +679,7 @@ namespace Oxide.Plugins
             SkinAllBoxes();                                    // and large wood boxes theirs
             SkinAllFurnaces();                                 // and furnaces theirs
             SkinAllSleepingBags();                             // and sleeping bags theirs
+            SkinAllDoors();                                    // and armored doors theirs
             foreach (var p in BasePlayer.activePlayerList.ToList()) SkinPlayerItems(p);   // and the outfit on what players wear
             foreach (var p in BasePlayer.activePlayerList)       // desks already in inventories get the Dealers PC name too
                 foreach (var box in new[] { p.inventory.containerMain, p.inventory.containerBelt, p.inventory.containerWear })
@@ -2474,6 +2476,7 @@ namespace Oxide.Plugins
                 case "box.wooden": return config.SmallBoxSkin;
                 case "furnace": return config.FurnaceSkin;
                 case "sleepingbag": return config.SleepingBagSkin;
+                case "door.hinged.toptier": return config.DoorSkin;
                 case "hoodie": return config.OutfitHoodieSkin;              // the Crop Circles outfit (images/outfit_*_skin.png)
                 case "pants": return config.OutfitPantsSkin;
                 case "metal.facemask": return config.OutfitFacemaskSkin;
@@ -2542,6 +2545,16 @@ namespace Oxide.Plugins
             Reskin(bag, config.SleepingBagSkin);
         }
         private void SkinAllSleepingBags() { if (config.SleepingBagSkin != 0) foreach (var b in BaseNetworkable.serverEntities.OfType<SleepingBag>().ToList()) SkinSleepingBag(b); }
+
+        // the Crop Circles armored door skin (Workshop item 3862602215, made from images/door_skin.png): on every armored
+        // door when it's placed, and on the ones already out when the plugin loads; a door a player gave their own skin keeps it
+        private void OnEntitySpawned(Door door) { NextTick(() => SkinDoor(door)); }
+        private void SkinDoor(Door door)
+        {
+            if (config.DoorSkin == 0 || door == null || door.IsDestroyed || door.ShortPrefabName != "door.hinged.toptier" || door.skinID != 0) return;
+            Reskin(door, config.DoorSkin);
+        }
+        private void SkinAllDoors() { if (config.DoorSkin != 0) foreach (var d in BaseNetworkable.serverEntities.OfType<Door>().ToList()) SkinDoor(d); }
 
         // The Twitch Rivals desk item shows as "Dealers PC" in inventories (config: "Dealer PC: desk item name"). Rust shows
         // an item's custom name in place of its own, so it's set when the item lands in any container. The placed desk's own
