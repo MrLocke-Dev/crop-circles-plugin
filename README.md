@@ -276,8 +276,10 @@ own transaction. More than 7 offers scroll. Config: `Shops: the Crop Circles lay
 
 ## Vending machine skin
 
-`images/vending_skin.png` is a Workshop skin for the vending machine made from Rust's own texture with only its blue and white paint recoloured (purple and neon green) and faint leaves, painted on the model's own texture
-layout (`models/vending_machine.obj`; made by `gen/vending_skin.py`, checked with `gen/vending_view.py`). In Rust's main
-menu open **Workshop**, make a new Vending Machine item, load the PNG as its texture with the folder button, check it,
-then **Publish**. Put the Workshop ID in the config (`Vending machines: Workshop skin ID ...`) and every player vending
-machine gets it when placed (and the ones already out, on load). Machines with their own skin keep it.
+`images/vending_skin.png` is the Workshop skin for the vending machine (Workshop item **3862543593**): Rust's own texture
+with only its blue paint (now purple) and white paint (now neon green) recoloured, its graffiti saying Crop Circles, and
+leaves on the paint (made by `gen/vending_skin.py` on `models/vending_machine.obj` + `models/vendingmachine_bc.png`, checked
+with `gen/vending_view.py`). The plugin puts it on every vending machine by default, the monuments' (Outpost, Bandit Camp
+...) and players', when it spawns and on the ones already out at load (`Vending machines: Workshop skin ...` in the
+config; 0 = off). A player's machine that they gave their own skin keeps it. To change the skin, edit the PNG, publish it
+as a new Workshop item and put its ID in the config.
