@@ -283,3 +283,12 @@ with `gen/vending_view.py`). The plugin puts it on every vending machine by defa
 ...) and players', when it spawns and on the ones already out at load (`Vending machines: Workshop skin ...` in the
 config; 0 = off). A player's machine that they gave their own skin keeps it. To change the skin, edit the PNG, publish it
 as a new Workshop item and put its ID in the config.
+
+## Large wood box skin
+
+`images/box_skin.png` is the Workshop skin for the large wood box, made the same way as the vending machine's
+(`gen/box_skin.py` on `models/box_wooden_large.obj` + `models/large_wood_storage_bc.png`, checked with `gen/skin_view.py`):
+Rust's own texture with only the wood recoloured purple and the black iron bands neon green; the rust spots, rope and
+nails stay Rust's, and the panels get weed leaves. Publish it in Rust's Workshop editor (a new Large Wood Box item, load
+the PNG as its texture), then put the ID in the config (`Large wood boxes: Workshop skin ...`, 0 = off) and every large
+wood box gets it. A box a player gave their own skin keeps it.
