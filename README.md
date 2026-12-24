@@ -343,3 +343,10 @@ An item a player gave their own skin keeps it.
 if you move or get hurt). Not while hostile (the safe zone's turrets would shoot), wounded or in a vehicle. One use per
 cooldown (10 minutes by default), shared by both. All three are in the config (`Monument teleport: ...`). Both commands are
 on the welcome panel's Commands tab.
+
+### Garage door skin
+
+`images/garagedoor_skin.png` (2048 × 2048, like Rust's) is made by `gen/garagedoor_skin.py` from Rust's own garage door
+texture: painted slats, wood plank, rails and bottom panel purple; the two riveted steel bands neon green; rust, rope
+lashings, hinges, the black gaps and the faded graffiti kept; weed leaves on the slats. Upload it in Rust's Workshop
+editor. Once it has a Workshop ID, the plugin can put it on every garage door by default.

@@ -1,0 +1,44 @@
+# The garage door skin (images/garagedoor_skin.png, 2048x2048 like Rust's), made like the vending machine and the boxes:
+# Rust's own texture (models/garage_door_block_bc.png) with its painted slats (white, cream, beige, the blue sign and the
+# light blue panel), the wood plank, the bottom panel and the side rails recoloured the UI's purple, and its two riveted
+# steel bands neon green (like the boxes' iron bands), wear, shading and the faded graffiti kept. Rust, rope, hinges and the
+# black gaps between the slats stay Rust's. Weed leaves on the slats.
+import os, numpy as np, cv2
+from PIL import Image
+G = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(G); D = os.path.join(R, 'images')
+PURPLE, NEON = (0x2A, 0x24, 0x33), (0x9B, 0xE3, 0x3A)
+def ramp(x, a, b): return np.clip((x - a) / (b - a), 0, 1)
+def band(x, a, b, c, d): return ramp(x, a, b) * (1 - ramp(x, c, d))
+rgb = np.asarray(Image.open(os.path.join(R, 'models', 'garage_door_block_bc.png')).convert('RGB')).astype(np.float32) / 255
+hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV); h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+lum = rgb @ np.array([.299, .587, .114], np.float32)
+rust = (1 - ramp(h, 28, 34)) * ramp(s, .42, .52) * ramp(v, .1, .16)        # orange rust (and the orange hub): kept
+rope = band(h, 30, 34, 52, 58) * ramp(s, .36, .44) * ramp(v, .5, .6)       # the tan rope lashings: kept
+keep = np.clip(rust + rope, 0, 1)
+gaps = 1 - ramp(v, .06, .12)                                               # the black gaps and the hinge shadows: kept
+paint = (1 - keep) * (1 - gaps)
+paint[:150, :1180] = 0                                                     # the empty strip above the slats
+steel = np.zeros_like(lum); steel[400:522, :1782] = 1; steel[1800:1922, :1782] = 1      # the two riveted steel bands
+steel *= paint * (1 - ramp(s, .2, .3)) * (1 - ramp(v, .5, .6))                         # their grey metal only
+steel = cv2.GaussianBlur(steel, (0, 0), 1)
+slat = paint * (1 - steel)
+def col(mask, c, gain):
+    ref = np.median(lum[mask > .5]); return np.clip(np.array(c, np.float32) / 255 * gain * (lum / ref)[..., None], 0, 1)
+out = rgb * (1 - paint)[..., None] + col(slat, PURPLE, 1.25) * slat[..., None] + col(steel, NEON, 1.0) * steel[..., None]
+img = Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).convert('RGBA')
+leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
+tint = Image.new('RGBA', leaf.size, NEON + (255,)); tint.putalpha(leaf.split()[3]); leaf = tint
+OK = slat > .5; OK[:, 1782:] = False                                       # leaves on the slats, not the rails
+def put(cx, cy, size, rot=0, alpha=.6):
+    p = leaf.resize((size, size), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True)
+    p.putalpha(p.split()[3].point(lambda a: int(a * alpha)))
+    layer = Image.new('RGBA', img.size, (0, 0, 0, 0)); layer.alpha_composite(p, (int(cx - p.size[0] / 2), int(cy - p.size[1] / 2)))
+    a = np.minimum(np.asarray(layer.split()[3]), OK * 255).astype(np.uint8); layer.putalpha(Image.fromarray(a)); img.alpha_composite(layer)
+for cx, cy, size, rot in [(420, 350, 120, -10), (1180, 350, 120, 15),                    # top white slat
+                          (800, 1100, 130, 10), (1450, 1100, 120, -15),                  # white slat under the beige rail
+                          (300, 1400, 130, -12), (900, 1400, 130, 18),                   # middle white slat
+                          (550, 1640, 130, 8), (1250, 1640, 120, -18),                   # lower white slat
+                          (1050, 690, 110, -8), (330, 1035, 100, 12), (1300, 1035, 100, -10),   # cream / beige slats
+                          (800, 2000, 110, 15)]:                                         # bottom panel
+    put(cx, cy, size, rot)
+img.convert('RGB').save(os.path.join(D, 'garagedoor_skin.png')); print('ok')
