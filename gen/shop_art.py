@@ -6,7 +6,7 @@
 #   shop_ov_l / _r    12x8     the edges beside the rows (stretched)
 #   shop_ov_fill.png  582x8    the empty space under the last row (stretched)
 #   shop_ov_foot.png  582x24   the bottom, rounded, a leaf in each corner
-#   shop_row.png and buttons   each row's card and our own - / amount / + / BUY (below)
+#   shop_row.png / shop_slot.png  each offer's card and its item slot (below)
 import cairocffi as cairo, os, math
 from PIL import Image, ImageDraw
 import numpy as np
@@ -36,21 +36,17 @@ for x, y, sz, rot, a in LEAVES:
     glow.alpha_composite(t, (x * 2 - (m.size[0] - sz * 2) // 2, y * 2 - (m.size[1] - sz * 2) // 2))
 inner = Image.new('L', bg.size, 0); ImageDraw.Draw(inner).rounded_rectangle([4, 4, W - 5, H - 5], radius=28, fill=255)
 glow.putalpha(Image.fromarray(np.minimum(np.array(glow.split()[3]), np.array(inner)))); bg.alpha_composite(glow)
-ImageDraw.Draw(bg).rectangle([4, 117 * 2, W - 5, 117 * 2 + 1], fill=(0x35, 0x30, 0x3D, 255))   # the line under the header (as the cupboard's)
+ImageDraw.Draw(bg).rectangle([0, 80 * 2, W, 80 * 2 + 1], fill=(0x35, 0x30, 0x3D, 255))   # the line under the header, where the cupboard's is (74 in the panel)
 bg.save(os.path.join(D, 'shop_bg.png'))
 
-# each row's card (558x80), and our own buttons in the places of Rust's (- , amount, +, BUY), which they cover:
-#   shop_row.png 558x80   shop_sq.png 42x42 (- and +)   shop_qty.png 86x42 (the amount)   shop_buy.png / shop_buy_off.png 83x42
-for old in ['shop_ov_row.png', 'shop_row_l.png', 'shop_row_t.png', 'shop_row_b.png', 'shop_row_g1.png', 'shop_row_g2.png', 'shop_row_r.png']:
+# each offer's card (550x80, the cupboard cards' look). The - / amount / + and BUY use the cupboard's own pictures
+# (au_sq, au_days, au_btn, au_btn_off).
+for old in ['shop_sq.png', 'shop_qty.png', 'shop_buy.png', 'shop_buy_off.png']:
     if os.path.exists(os.path.join(D, old)): os.remove(os.path.join(D, old))
-def card(name, w, h, r, fill, edge=None):
+def card(name, w, h, r, fill, edge):
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w * 2, h * 2); c = cairo.Context(s)
-    if edge is None: rr(c, 0, 0, w * 2, h * 2, r * 2); rgb(c, fill); c.fill()
-    else: rr(c, 0, 0, w * 2, h * 2, r * 2); rgb(c, edge); c.fill(); rr(c, 2, 2, w * 2 - 4, h * 2 - 4, r * 2 - 2); rgb(c, fill); c.fill()
+    rr(c, 0, 0, w * 2, h * 2, r * 2); rgb(c, edge); c.fill(); rr(c, 2, 2, w * 2 - 4, h * 2 - 4, r * 2 - 2); rgb(c, fill); c.fill()
     s.write_to_png(os.path.join(D, name))
-card('shop_row.png', 558, 80, 8, 0x201B29, 0x35303D)
-card('shop_sq.png', 42, 42, 8, 0x2A2433, 0x35303D)
-card('shop_qty.png', 86, 42, 8, 0x14111A, 0x35303D)
-card('shop_buy.png', 83, 42, 8, 0x9BE33A)
-card('shop_buy_off.png', 83, 42, 8, 0x2A2433, 0x35303D)
+card('shop_row.png', 550, 80, 10, 0x201B29, 0x35303D)
+card('shop_slot.png', 56, 56, 8, 0x14111A, 0x35303D)
 print('ok')

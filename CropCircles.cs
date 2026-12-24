@@ -884,7 +884,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_sq.png", "shop_qty.png", "shop_buy.png", "shop_buy_off.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -6533,10 +6533,11 @@ namespace Oxide.Plugins
         // the header (logo, shop name, column names), and a card per offer (the item, how many you get, how many are left,
         // the currency and price, the mark-up) with our own - / amount / + / BUY where Rust's are. Buying is Rust's own
         // transaction. More than 7 offers scroll. Machine owners keep Rust's own screen.
-        // Measured on Rust's 1920x1080 inventory layout: the panel is 570x709 at 1249,206; rows are 80 tall, every 83, from
-        // y 123 in the panel; the buttons are at x 292 (-), 334 (amount), 423 (+) and 470 (BUY), 19 down a row, 42 tall.
+        // It sits on Rust's 1920x1080 inventory layout where Rust's shop panel is (570x709 at 1249,206), and covers it all.
         private const string ShopUi = "CropCircles.Shop";
-        private const float ShPX = 1249, ShPY = 206, ShPW = 570, ShPH = 709, ShRow0 = 123, ShRowH = 80, ShRowStep = 83, ShCardW = 280, ShE = 6;
+        private const float ShPX = 1249, ShPY = 206, ShPW = 570, ShPH = 709, ShE = 6;
+        // laid out like the cupboard panel: 10 margins, the header to 74, the cards from 84, 6 apart
+        private const float ShRow0 = 84, ShRowH = 80, ShRowStep = 86, ShCardW = 550;
         private readonly Dictionary<ulong, VendingMachine> shopOpen = new Dictionary<ulong, VendingMachine>();
         private Timer shopTimer;
 
@@ -6559,17 +6560,16 @@ namespace Oxide.Plugins
             const float fade = 0.1f;
             // the background (the same as the Auto Upgrade panel's), over all of Rust's shop screen
             AuPic(c, ShopUi, "shop_bg.png", -ShE, -ShE, ShPW + 2 * ShE, ShPH + 2 * ShE, fade);
-            // the header: logo, the shop's name, how many offers, and the column names
+            // the header, as the cupboard's: logo, the shop's name and what it is; on the right, how many offers
             var npc = machine is NPCVendingMachine;
-            AuPic(c, ShopUi, "logo.png", 16, 16, 44, 44, fade);
-            AuText(c, ShopUi, Clean(string.IsNullOrEmpty(machine.shopName) ? "A Shop" : machine.shopName, 32), 22, ColNeon, 70, 12, 400, 30, TextAnchor.MiddleLeft, FontBold, fade);
-            AuText(c, ShopUi, $"{(npc ? "Shop" : "Vending machine")} · {n} for sale", 13, ColMuted, 70, 42, 400, 20, TextAnchor.MiddleLeft, FontRegular, fade);
-            AuText(c, ShopUi, "FOR SALE", 12, ColMuted, 26, 88, 120, 28, TextAnchor.MiddleLeft, FontBold, fade);
-            AuText(c, ShopUi, "COST", 12, ColMuted, 152, 88, 120, 28, TextAnchor.MiddleLeft, FontBold, fade);
-            AuText(c, ShopUi, "HOW MANY", 12, ColMuted, 292, 88, 172, 28, TextAnchor.MiddleCenter, FontBold, fade);
-            if (n == 0) AuText(c, ShopUi, "Nothing for sale right now.", 15, ColMuted, 0, ShRow0 + 20, ShPW, 40, TextAnchor.MiddleCenter, FontRegular, fade);
+            AuPic(c, ShopUi, "logo.png", AuM, 14, 46, 46, fade);
+            AuText(c, ShopUi, Clean(string.IsNullOrEmpty(machine.shopName) ? "A Shop" : machine.shopName, 32), 26, ColNeon, AuM + 58, 10, 330, 32, TextAnchor.MiddleLeft, FontMarker, fade);
+            AuText(c, ShopUi, npc ? "Buy with what's in your inventory" : "A player's vending machine", 14, ColMuted, AuM + 58, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular, fade);
+            AuText(c, ShopUi, "FOR SALE", 12, ColMuted, ShPW - AuM - 186, 16, 186, 16, TextAnchor.MiddleRight, FontBold, fade);
+            AuText(c, ShopUi, n == 1 ? "1 OFFER" : $"{n} OFFERS", 17, ColText, ShPW - AuM - 186, 32, 186, 24, TextAnchor.MiddleRight, FontBold, fade);
+            if (n == 0) AuText(c, ShopUi, "NOTHING FOR SALE RIGHT NOW", 13, ColMuted, 0, ShRow0 + 20, ShPW, 40, TextAnchor.MiddleCenter, FontBold, fade);
             // the rows, in a list under the header (it scrolls when there are more than 7, as Rust's does)
-            var listH = ShPH - ShRow0 - 8; var contentH = Mathf.Max(listH, n * ShRowStep - (ShRowStep - ShRowH));
+            var listH = ShPH - ShRow0 - AuM; var contentH = Mathf.Max(listH, n * ShRowStep - (ShRowStep - ShRowH));
             var list = new CuiElement { Parent = ShopUi, Name = ShopUi + ".List" };
             list.Components.Add(new CuiImageComponent { Color = "0 0 0 0" });
             if (n > 7)
@@ -6596,32 +6596,35 @@ namespace Oxide.Plugins
             {
                 for (var k = 0; k < orders.Count; k++)
                 {
-                    var o = orders[k]; float y = ShRowStep * k;   // (in the list, which starts under the header)
+                    var o = orders[k]; float x = AuM, y = ShRowStep * k;   // (in the list, which starts under the header)
                     var item = ItemManager.FindItemDefinition(o.itemToSellID); var cur = ItemManager.FindItemDefinition(o.currencyID);
-                    var stock = ShopStock(machine, o); var price = VendingMachine.GetTotalPriceForOrder(o);
-                    AuPic(c, name, "shop_row.png", ShE, y, ShPW - 2 * ShE, ShRowH);
+                    var stock = ShopStock(machine, o); var price = VendingMachine.GetTotalPriceForOrder(o); var have = ShopCurrency(player, o);
+                    var most = ShopMost(player, machine, o); int q; if (qty == null || !qty.TryGetValue(k, out q)) q = 1; q = Mathf.Clamp(q, 1, Mathf.Max(1, most));
+                    var total = price * q; var n0 = CultureInfo.InvariantCulture;
+                    AuPic(c, name, "shop_row.png", x, y, ShCardW, ShRowH);
+                    // the item, in its slot, with how many you get
+                    AuPic(c, name, "shop_slot.png", x + 12, y + 12, 56, 56);
                     if (item != null)
                     {
-                        AuIcon(c, name, o.itemToSellIsBP ? ItemManager.blueprintBaseDef.itemid : item.itemid, 20, y + 17, 46, 46, stock > 0 ? 1f : 0.4f);
-                        if (o.itemToSellIsBP) AuIcon(c, name, item.itemid, 31, y + 28, 24, 24);
+                        AuIcon(c, name, o.itemToSellIsBP ? ItemManager.blueprintBaseDef.itemid : item.itemid, x + 18, y + 18, 44, 44, stock > 0 ? 1f : 0.4f);
+                        if (o.itemToSellIsBP) AuIcon(c, name, item.itemid, x + 28, y + 28, 24, 24);
                     }
-                    AuText(c, name, "x" + o.itemToSellAmount.ToString("N0", CultureInfo.InvariantCulture), 20, ColText, 74, y + 12, 72, 30);
-                    AuText(c, name, stock > 0 ? $"{stock.ToString("N0", CultureInfo.InvariantCulture)} left" : "Sold out", 11, stock > 0 ? ColMuted : ColBad, 74, y + 44, 72, 18);
-                    if (cur != null) AuIcon(c, name, o.currencyIsBP ? ItemManager.blueprintBaseDef.itemid : cur.itemid, 150, y + 20, 40, 40);
-                    var marked = o.priceMultiplier > 1.001f;   // the monument shops' mark-up, as Rust shows it
-                    if (marked) AuText(c, name, $"+{Mathf.RoundToInt((o.priceMultiplier - 1f) * 100)}%", 11, ColBad, 196, y + 14, 80, 16);
-                    var have = ShopCurrency(player, o);
-                    AuText(c, name, price.ToString("N0", CultureInfo.InvariantCulture), 20, have >= price ? ColText : ColBad, 196, marked ? y + 30 : y + 25, 84, 30);
-                    // our own - / amount / + / BUY, where Rust's are (they cover Rust's, so these are the ones you click)
-                    var most = ShopMost(player, machine, o); int q; if (qty == null || !qty.TryGetValue(k, out q)) q = 1; q = Mathf.Clamp(q, 1, Mathf.Max(1, most));
-                    float by = y + 19;
-                    AuBtn(c, name, "shop_sq.png", "-", 22, q > 1 ? ColText : ColMuted, q > 1 ? $"cropcircles.shop qty {k} -1" : null, 292, by, 42, 42);
-                    AuPic(c, name, "shop_qty.png", 334, by, 86, 42);
-                    AuText(c, name, q.ToString(), 18, ColText, 334, by, 86, 42, TextAnchor.MiddleCenter);
-                    AuBtn(c, name, "shop_sq.png", "+", 22, q < most ? ColText : ColMuted, q < most ? $"cropcircles.shop qty {k} 1" : null, 423, by, 42, 42);
-                    if (stock <= 0) AuBtn(c, name, "shop_buy_off.png", "SOLD OUT", 13, ColBad, null, 470, by, 83, 42);
-                    else if (have < price * q) AuBtn(c, name, "shop_buy_off.png", "NEED MORE", 13, ColBad, null, 470, by, 83, 42);
-                    else AuBtn(c, name, "shop_buy.png", q > 1 ? $"BUY x{q}" : "BUY", 16, ColOnGreen, $"cropcircles.shop buy {k}", 470, by, 83, 42);
+                    AuText(c, name, "x" + o.itemToSellAmount.ToString("N0", n0), 11, ColText, x + 14, y + 50, 52, 16, TextAnchor.MiddleRight);
+                    // its name, how many are left, and the price (red if you can't pay it)
+                    var title = item == null ? "UNKNOWN ITEM" : (item.displayName.english + (o.itemToSellIsBP ? " Blueprint" : "")).ToUpper();
+                    AuText(c, name, Clean(title, 24), 15, ColText, x + 80, y + 10, 180, 20);
+                    AuText(c, name, stock > 0 ? $"{stock.ToString("N0", n0)} LEFT" : "SOLD OUT", 12, stock > 0 ? ColMuted : ColBad, x + 80, y + 30, 180, 16);
+                    if (cur != null) AuIcon(c, name, o.currencyIsBP ? ItemManager.blueprintBaseDef.itemid : cur.itemid, x + 80, y + 50, 20, 20);
+                    AuText(c, name, "x" + total.ToString("N0", n0), 17, have >= total ? ColText : ColBad, x + 104, y + 48, 90, 24);
+                    if (o.priceMultiplier > 1.001f) AuText(c, name, $"+{Mathf.RoundToInt((o.priceMultiplier - 1f) * 100)}%", 12, ColBad, x + 190, y + 48, 60, 24);   // the monument shops' mark-up
+                    // how many, then BUY: the cupboard's raid protection controls
+                    AuBtn(c, name, "au_sq.png", "-", 18, q > 1 ? ColText : ColMuted, q > 1 ? $"cropcircles.shop qty {k} -1" : null, x + 260, y + 26, 28, 28);
+                    AuPic(c, name, "au_days.png", x + 292, y + 26, 106, 28);
+                    AuText(c, name, "x" + q, 14, ColText, x + 292, y + 26, 106, 28, TextAnchor.MiddleCenter);
+                    AuBtn(c, name, "au_sq.png", "+", 18, q < most ? ColText : ColMuted, q < most ? $"cropcircles.shop qty {k} 1" : null, x + 402, y + 26, 28, 28);
+                    if (stock <= 0) AuBtn(c, name, "au_btn_off.png", "SOLD OUT", 13, ColBad, null, x + 434, y + 25, 104, 30);
+                    else if (have < total) AuBtn(c, name, "au_btn_off.png", "NEED MORE", 13, ColBad, null, x + 434, y + 25, 104, 30);
+                    else AuBtn(c, name, "au_btn.png", "BUY", 15, ColOnGreen, $"cropcircles.shop buy {k}", x + 434, y + 25, 104, 30);
                 }
             }, into);
         }
