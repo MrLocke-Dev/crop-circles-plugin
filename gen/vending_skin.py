@@ -60,7 +60,7 @@ PAINT_BLUE, PAINT_WHITE = (0x2A, 0x24, 0x33), NEON          # blue -> the UI's p
 out = rgb * (1 - blue[..., None] - white[..., None]).clip(0, 1) + paint(blue, PAINT_BLUE) * blue[..., None] + paint(white, PAINT_WHITE) * white[..., None]
 img = Image.fromarray((out * 255).astype(np.uint8)).convert('RGBA')
 BODYMASK = blue > .5   # leaves only go on the (once blue) paint
-BODYMASK[758:816, 418:540] = False; BODYMASK[912:996, 872:958] = False   # and never over the writing
+BODYMASK[772:814, 418:540] = False; BODYMASK[912:996, 872:958] = False   # and never over the writing
 
 # 2. decals, placed in metres on each side and mapped into the texture (u = a*x + b, v = c*y + d, from the model)
 leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
@@ -127,7 +127,7 @@ for side, a, b, size, rot, al in [('front', 0.50, 2.02, 0.30, 200, .22),
 for side, a, b, size, rot, al in [('left', 0.04, 1.25, 0.62, 8, .16), ('right', 0.04, 1.25, 0.62, -8, .16),
                                   ('left', 0.30, 0.55, 0.22, 35, .20), ('left', -0.24, 1.85, 0.20, -25, .20), ('left', -0.22, 0.70, 0.16, 60, .18),
                                   ('right', -0.22, 0.55, 0.22, -35, .20), ('right', 0.32, 1.85, 0.20, 25, .20), ('right', 0.30, 0.70, 0.16, -60, .18),
-                                  ('front', 0.50, 1.28, 0.13, 30, .18),
+                                  ('front', 0.22, 1.14, 0.32, 0, .20), ('front', 0.50, 1.28, 0.13, 30, .18),
                                   ('top', 0.00, 0.04, 0.36, 90, .18), ('top', -0.40, 0.28, 0.16, 140, .18), ('top', 0.38, -0.22, 0.16, -40, .18)]:
     put(side, LEAF, a, b, size, al, rot)
 img.convert('RGB').resize((2048, 2048), Image.LANCZOS).save(os.path.join(D, 'vending_skin.png'))
