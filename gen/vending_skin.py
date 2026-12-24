@@ -86,5 +86,12 @@ for side, a, b, size, rot, al in [('front', 0.50, 2.02, 0.30, 200, .22),
                                   ('right', -0.28, 2.05, 0.32, 160, .22), ('right', 0.36, 0.12, 0.30, -15, .22),
                                   ('top', 0.50, 0.30, 0.30, 200, .20), ('top', -0.50, -0.25, 0.28, 15, .20)]:
     put(side, LEAF, a, b, size, al, rot)
+# more leaves: a big one in the middle of each side, more scattered round them, one under the screen and more on the top
+for side, a, b, size, rot, al in [('left', 0.04, 1.25, 0.62, 8, .16), ('right', 0.04, 1.25, 0.62, -8, .16),
+                                  ('left', 0.30, 0.55, 0.22, 35, .20), ('left', -0.24, 1.85, 0.20, -25, .20), ('left', -0.22, 0.70, 0.16, 60, .18),
+                                  ('right', -0.22, 0.55, 0.22, -35, .20), ('right', 0.32, 1.85, 0.20, 25, .20), ('right', 0.30, 0.70, 0.16, -60, .18),
+                                  ('front', 0.24, 1.03, 0.42, 0, .20), ('front', 0.06, 0.82, 0.14, -30, .18), ('front', 0.50, 1.28, 0.13, 30, .18),
+                                  ('top', 0.00, 0.04, 0.36, 90, .18), ('top', -0.40, 0.28, 0.16, 140, .18), ('top', 0.38, -0.22, 0.16, -40, .18)]:
+    put(side, LEAF, a, b, size, al, rot)
 img.convert('RGB').save(os.path.join(D, 'vending_skin.png'))
 print('ok')
