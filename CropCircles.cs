@@ -2284,19 +2284,6 @@ namespace Oxide.Plugins
             return true;
         }
 
-        // a Twitch Rivals desk (by its prefab), whether or not the dealer PC is on
-        private bool IsDealerDeskPrefab(BaseEntity ent) =>
-            ent is ComputerStation && ent.PrefabName != null && config.LaptopPrefabs != null && config.LaptopPrefabs.Any(p => !string.IsNullOrEmpty(p) && ent.PrefabName.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0);
-
-        // With the dealer PC off (/ccpc off), nobody can sit at a desk: Rust opens its own computer screen by itself
-        // when you sit at one, so not sitting down is the only way it doesn't come up.
-        private object CanMountEntity(BasePlayer player, BaseMountable entity)
-        {
-            if (player == null || entity == null || config.LaptopEnabled || !IsDealerDeskPrefab(entity)) return null;
-            player.ChatMessage("This desk is switched off.");
-            return false;
-        }
-
         private bool IsLaptopDesk(BaseEntity ent)
         {
             if (!config.LaptopEnabled || !(ent is ComputerStation) || ent.PrefabName == null) return false;
@@ -5828,29 +5815,11 @@ namespace Oxide.Plugins
             if (seat != null && player.GetMounted() == seat) seat.DismountPlayer(player);
         }
 
-        // /ccpc (admin): open the dealer PC without a desk, to see it. /ccpc off and /ccpc on switch the dealer PC off and
-        // on for every desk (saved in the config as "Dealer PC: Twitch Rivals desks open the dealer PC").
+        // /ccpc (admin): open the dealer PC without a desk, to see it.
         [ChatCommand("ccpc")]
         private void ChatLaptop(BasePlayer player, string command, string[] args)
         {
             if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
-            var arg0 = args != null && args.Length > 0 ? args[0].ToLowerInvariant() : "";
-            if (arg0 == "off" || arg0 == "on")   // /ccpc off: desks show only Rust's own screen; /ccpc on: the dealer PC again
-            {
-                config.LaptopEnabled = arg0 == "on"; SaveConfig();
-                foreach (var p in BasePlayer.activePlayerList)
-                {
-                    var seat = p.GetMounted() as ComputerStation;
-                    if (!config.LaptopEnabled)   // close the PC and stand anyone at a desk up (they can't sit back down)
-                    {
-                        if (laptopDesk.ContainsKey(p.userID)) { if (kushWatching.ContainsKey(p.userID) && seat != null) seat.StopControl(p); CloseLaptop(p); }
-                        if (seat != null && IsDealerDeskPrefab(seat)) seat.DismountPlayer(p);
-                    }
-                    else if (seat != null && IsLaptopDesk(seat)) OpenLaptop(p, seat);
-                }
-                player.ChatMessage(config.LaptopEnabled ? "Dealer PC is on: desks open it again." : "Dealer PC is off: nobody can sit at the desks. /ccpc on turns it back on.");
-                return;
-            }
             OpenLaptop(player, null);
         }
 
