@@ -258,3 +258,10 @@ bottom of the pop-up are your name and a power button (Shut down). The logo open
 
 The power button in the search pop-up shows a "Shutting down..." screen with the
 bar emptying (`Dealer PC: shut-down seconds`, 1.5), then gets you up from the desk.
+
+## Pisscord #general
+
+#general keeps the whole wipe: Pisscord messages and players' in-game global chat (`Pisscord: copy in-game global chat
+into #general`), newest at the bottom, scroll up for older ones (the last 100 are shown, up to 2000 are kept). It's
+saved in `data/CropCircles_Pisscord.json` and emptied when the map wipes. Players show with their Steam profile
+picture (fetched straight from Steam, no other plugin; `Steam profile pictures on Pisscord and GrowTube`).

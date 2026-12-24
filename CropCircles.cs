@@ -270,6 +270,10 @@ namespace Oxide.Plugins
             [JsonProperty("Dealer PC: desk item name (blank keeps Rust's name)")] public string DeskItemName = "Dealers PC";
             [JsonProperty("Instant craft for everyone (crafting takes no time; workbenches and costs stay the same)")] public bool InstantCraft = true;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
+            [JsonProperty("Pisscord: copy in-game global chat into #general")] public bool PisscordGameChat = true;
+            [JsonProperty("Pisscord: #general messages kept (the whole wipe, up to this many)")] public int PisscordKept = 2000;
+            [JsonProperty("Pisscord: #general messages shown (scroll up through them)")] public int PisscordShown = 100;
+            [JsonProperty("Steam profile pictures on Pisscord and GrowTube (fetched from Steam)")] public bool SteamPictures = true;
             [JsonProperty("Dealer PC: start-up seconds")] public float PcBootSeconds = 2f;
             [JsonProperty("Dealer PC: shut-down seconds")] public float PcShutSeconds = 1.5f;
             [JsonProperty("Dealer PC: start-up title")] public string PcBootTitle = "Crop Circles OS";
@@ -617,6 +621,7 @@ namespace Oxide.Plugins
             tube = Interface.Oxide.DataFileSystem.ReadObject<TubeData>(Name + "_GrowTube") ?? new TubeData();
             tube.Unsubs.Clear();   // CropCircles TV can't be unsubscribed from: anyone who did is subscribed again
             LoadPcState();
+            LoadPisscord();
             AuInit();
         }
 
@@ -671,6 +676,7 @@ namespace Oxide.Plugins
         private void Unload()
         {
             HsRefundAll();
+            SavePisscord();
             RestoreCraftTimes();
             AuUnload();
             if (imgLoader != null) ServerMgr.Instance.StopCoroutine(imgLoader);
@@ -699,7 +705,7 @@ namespace Oxide.Plugins
             SaveData();
         }
 
-        private void OnServerSave() { SaveData(); SaveTube(); SavePcState(); }
+        private void OnServerSave() { SaveData(); SaveTube(); SavePcState(); SavePisscord(); }
 
         private void OnPlayerConnected(BasePlayer player)
         {
@@ -875,7 +881,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -4356,6 +4362,7 @@ namespace Oxide.Plugins
             SaveKits();
             raidProt = new Dictionary<ulong, DateTime>();   // and no base is raid protected
             SaveProt();
+            pcChat.Clear(); pcChatDirty = true; SavePisscord();   // and #general starts empty
         }
 
         private void SaveCoin() { if (coin != null) Interface.Oxide.DataFileSystem.WriteObject(Name + "_ScrapCoin", coin); }
@@ -4850,7 +4857,7 @@ namespace Oxide.Plugins
                 TT(c, "3", 10, true, TextAnchor.MiddleCenter, "#FFFFFF", 'R', 38, 4, 16, 16);
             }
             TBtn(c, "bell", 'R', 40, 4, 32, 32);
-            AvatarA(c, page, player.userID, player.displayName, 'R', 0, 5, 30);
+            AvatarA(c, page, player.userID, player.displayName, 'R', 0, 5, 30, "avatar_mask_win.png");
             TBtn(c, "you", 'R', 0, 5, 30, 30);
         }
 
@@ -4987,7 +4994,7 @@ namespace Oxide.Plugins
         {
             var name = Clean(player.displayName, 24);
             var hist = TubeList(tube.History, player.userID);
-            AvatarA(c, page, player.userID, player.displayName, 'L', x0, 48, 56);
+            AvatarA(c, page, player.userID, player.displayName, 'L', x0, 48, 56, "avatar_mask_win.png");
             TT(c, name, 20, true, TextAnchor.MiddleLeft, TText, 'L', x0 + 70, 48, 400, 30);
             TT(c, $"@{name.Replace(" ", "")} · {hist.Count} watched", 12, false, TextAnchor.MiddleLeft, TMuted, 'L', x0 + 70, 78, 400, 20);
             var gw = 784f - x0; var w = (gw - 36f) / 4f; var h = w * 9f / 16f;
@@ -5366,18 +5373,38 @@ namespace Oxide.Plugins
                     }
                 return;
             }
-            var list = pcChat.Count > 0 ? pcChat.Skip(Math.Max(0, pcChat.Count - 6)).ToList()
+            // the whole wipe's chat (Pisscord and in-game global chat), newest at the bottom; scroll up for older messages
+            var list = pcChat.Count > 0 ? pcChat.Skip(Math.Max(0, pcChat.Count - Math.Max(10, config.PisscordShown))).ToList()
                 : new List<PcChatMsg> { new PcChatMsg { Id = 0, Name = "The Plug", Text = "Welcome to #general. Say hi, swap tips, sort out deals. Be nice.", Time = DateTime.Now } };
-            var top = 330f - list.Count * 54f;
+            var contentH = Mathf.Max(330f, list.Count * 54f);
+            var scroll = PcChatUi + ".List";
+            c.Add(new CuiElement
+            {
+                Parent = PcChatUi, Name = scroll,
+                Components =
+                {
+                    new CuiImageComponent { Color = "0 0 0 0" },
+                    new CuiScrollViewComponent
+                    {
+                        Vertical = true, Horizontal = false, MovementType = UnityEngine.UI.ScrollRect.MovementType.Clamped, Inertia = true, DecelerationRate = 0.2f, ScrollSensitivity = 24f,
+                        ContentTransform = new CuiRectTransform { AnchorMin = "0 1", AnchorMax = "1 1", OffsetMin = $"0 {F(-contentH)}", OffsetMax = "0 0" },
+                        VerticalNormalizedPosition = 0f,   // starts at the bottom (the newest)
+                        VerticalScrollbar = new CuiScrollbar { Size = 6f, AutoHide = true, HandleColor = Hex("#4A4458"), HighlightColor = Hex("#5C5570"), PressedColor = Hex("#6E6684"), TrackColor = Hex("#1A1621") }
+                    },
+                    new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" }
+                }
+            });
+            var top = contentH - list.Count * 54f;
+            var today = DateTime.Now.Date;
             foreach (var m in list)
             {
-                AvatarA(c, PcChatUi, m.Id, m.Name, 'L', 8, top + 2, 34);
+                AvatarA(c, scroll, m.Id, m.Name, 'L', 8, top + 2, 34);
                 var nw = TextWidth(m.Name, 14, true);
-                ATxt(c, PcChatUi, m.Name, 14, FontBold, TextAnchor.UpperLeft, Hex(m.Id == 0 ? TGreen : ChatColour(m.Id)), 'L', 50, top, nw + 4, 20);
+                ATxt(c, scroll, m.Name, 14, FontBold, TextAnchor.UpperLeft, Hex(m.Id == 0 ? TGreen : ChatColour(m.Id)), 'L', 50, top, nw + 4, 20);
                 var tx = 50 + nw + 8;
-                if (m.Id == 0) { PisBot(c, PcChatUi, tx, top + 2); tx += 32; }
-                ATxt(c, PcChatUi, $"{m.Time:HH:mm}", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', tx, top + 3, 60, 16);
-                ATxt(c, PcChatUi, m.Text, 14, FontRegular, TextAnchor.UpperLeft, text, 'L', 50, top + 20, 310, 34);
+                if (m.Id == 0) { PisBot(c, scroll, tx, top + 2); tx += 32; }
+                ATxt(c, scroll, m.Time.Date == today ? $"{m.Time:HH:mm}" : $"{m.Time:dd/MM HH:mm}", 11, FontRegular, TextAnchor.UpperLeft, muted, 'L', tx, top + 3, 80, 16);
+                ATxt(c, scroll, m.Text, 14, FontRegular, TextAnchor.UpperLeft, text, 'L', 50, top + 20, 300, 34);
                 top += 54f;
             }
         }
@@ -5395,11 +5422,56 @@ namespace Oxide.Plugins
 
         private string ChatColour(ulong id) => id == 0 ? "#9BE33A" : ChatColours[(int)(id % (ulong)ChatColours.Length)];
 
-        private void AvatarA(CuiElementContainer c, string parent, ulong id, string name, char side, float x, float y, float size)
+        // A player's picture: their Steam profile picture (made round by a frame in the colour behind it), or until that has
+        // arrived (or for The Plug), a coloured circle with their initial.
+        private void AvatarA(CuiElementContainer c, string parent, ulong id, string name, char side, float x, float y, float size, string mask = "avatar_mask_card.png")
         {
+            uint pic;
+            if (id != 0 && steamPic.TryGetValue(id, out pic))
+            {
+                c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiRawImageComponent { Png = pic.ToString() }, RectA(side, x, y, size, size) } });
+                c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { Raw(mask), RectA(side, x, y, size, size) } });
+                return;
+            }
+            SteamPic(id);
             c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { Raw("app_avatar.png", Hex(ChatColour(id))), RectA(side, x, y, size, size) } });
             var initial = string.IsNullOrEmpty(name) ? "?" : Clean(name, 1).ToUpper();
             ATxt(c, parent, initial, (int)(size * 0.45f), FontBold, TextAnchor.MiddleCenter, Hex("#FFFFFF"), side, x, y, size, size);
+        }
+
+        // Steam profile pictures, straight from Steam (no other plugin): the player's public profile page says where their
+        // picture is; the server downloads it once and serves it like the panel pictures. Asked for once per player.
+        private readonly Dictionary<ulong, uint> steamPic = new Dictionary<ulong, uint>();
+        private readonly HashSet<ulong> steamPicAsked = new HashSet<ulong>();
+        private void SteamPic(ulong id)
+        {
+            if (!config.SteamPictures || id < 76561197960265728UL || steamPic.ContainsKey(id) || !steamPicAsked.Add(id)) return;
+            ServerMgr.Instance.StartCoroutine(FetchSteamPic(id));
+        }
+        private System.Collections.IEnumerator FetchSteamPic(ulong id)
+        {
+            string url = null;
+            using (var www = UnityEngine.Networking.UnityWebRequest.Get($"https://steamcommunity.com/profiles/{id}/?xml=1"))
+            {
+                yield return www.SendWebRequest();
+                if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                {
+                    var m = Regex.Match(www.downloadHandler.text ?? "", @"<avatarMedium><!\[CDATA\[(https://[^\]]+)\]\]></avatarMedium>");
+                    if (m.Success) url = m.Groups[1].Value;
+                }
+            }
+            if (url == null) yield break;
+            using (var www = UnityEngine.Networking.UnityWebRequest.Get(url))
+            {
+                yield return www.SendWebRequest();
+                if (www.result != UnityEngine.Networking.UnityWebRequest.Result.Success) yield break;
+                var bytes = www.downloadHandler.data;
+                if (bytes == null || bytes.Length == 0) yield break;
+                var crc = StorePng(bytes);
+                if (crc == 0) yield break;
+                steamPic[id] = crc;
+            }
+            PisRedrawSoon();   // the new picture shows straight away
         }
 
         // No rich text from players, and a length cap.
@@ -5422,14 +5494,47 @@ namespace Oxide.Plugins
             float last;
             if (pcChatLast.TryGetValue(player.userID, out last) && Time.realtimeSinceStartup - last < 2f) return;   // no spam
             pcChatLast[player.userID] = Time.realtimeSinceStartup;
-            pcChat.Add(new PcChatMsg { Id = player.userID, Name = Clean(player.displayName, 24), Text = text, Time = DateTime.Now });
-            if (pcChat.Count > 50) pcChat.RemoveAt(0);
-            // everyone with Pisscord open sees it straight away
-            foreach (var p in BasePlayer.activePlayerList)
+            PisAdd(player.userID, Clean(player.displayName, 24), text);
+        }
+
+        // #general keeps the whole wipe (saved in data/CropCircles_Pisscord.json, emptied when the map wipes), and players'
+        // in-game global chat goes in too, so it's a live log of everything said this wipe.
+        private void PisAdd(ulong id, string name, string text)
+        {
+            pcChat.Add(new PcChatMsg { Id = id, Name = name, Text = text, Time = DateTime.Now });
+            var cap = Mathf.Max(100, config.PisscordKept);
+            if (pcChat.Count > cap) pcChat.RemoveRange(0, pcChat.Count - cap);
+            pcChatDirty = true;
+            PisRedrawSoon();
+        }
+        private bool pcChatDirty, pisRedrawQueued;
+        private void PisRedrawSoon()   // everyone with #general open sees it straight away (several at once: drawn once)
+        {
+            if (pisRedrawQueued) return;
+            pisRedrawQueued = true;
+            NextTick(() =>
             {
-                if (!AppOpen(p, "chat") || ChanOf(p) != "general") continue;
-                var c = new CuiElementContainer(); DrawChatMessages(c, p); UiSend(p, PcFrame("chat"), PcChatUi, c);
-            }
+                pisRedrawQueued = false;
+                foreach (var p in BasePlayer.activePlayerList)
+                {
+                    if (!AppOpen(p, "chat")) continue;
+                    if (ChanOf(p) == "general") { var c = new CuiElementContainer(); DrawChatMessages(c, p); UiSend(p, PcFrame("chat"), PcChatUi, c); }
+                    else DrawPcWindow(p, "chat");   // (a Steam picture came in for the member list)
+                }
+            });
+        }
+        private void SavePisscord() { if (!pcChatDirty) return; pcChatDirty = false; Interface.Oxide.DataFileSystem.WriteObject(Name + "_Pisscord", pcChat); }
+        private void LoadPisscord()
+        {
+            List<PcChatMsg> saved = null;
+            try { saved = Interface.Oxide.DataFileSystem.ReadObject<List<PcChatMsg>>(Name + "_Pisscord"); } catch { }
+            if (saved != null) { pcChat.Clear(); pcChat.AddRange(saved.Where(m => m != null && !string.IsNullOrEmpty(m.Text))); }
+        }
+        private void OnPlayerChat(BasePlayer player, string message, ConVar.Chat.ChatChannel channel)
+        {
+            if (!config.PisscordGameChat || player == null || channel != ConVar.Chat.ChatChannel.Global || string.IsNullOrEmpty(message) || message.StartsWith("/")) return;
+            var text = Clean(message, 90);
+            if (text.Length > 0) PisAdd(player.userID, Clean(player.displayName, 24), text);
         }
 
         // Desktop icon: one click selects it (outline), a second click within 0.8 s opens the app.

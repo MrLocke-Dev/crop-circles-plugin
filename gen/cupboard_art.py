@@ -55,11 +55,9 @@ s.write_to_png('/tmp/au_frame.png'); f = Image.open('/tmp/au_frame.png').convert
 # faint weed leaves on the panel, like the welcome panel: a few scattered, brighter clusters in the corners. They're
 # blended onto the solid fill (still no see-through), then the rounded edge is drawn again over them.
 leaf_src = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
-LEAVES = [   # x, y, size, turn, strength (1x, on the 586x828 frame)
-    (296, 4, 70, 20, .10), (424, 24, 44, -35, .08), (522, -18, 92, 200, .22), (552, 34, 58, 160, .15), (-22, 34, 70, 75, .13),
-    (244, 404, 46, 30, .10), (470, 400, 40, -20, .09), (120, 412, 36, 60, .08),
-    (-18, 752, 96, 15, .26), (24, 784, 60, -25, .20), (510, 752, 96, -15, .26), (480, 786, 58, 30, .20),
-    (-28, 590, 64, 80, .14), (556, 556, 64, -60, .14)]
+LEAVES = [   # x, y, size, turn, strength (1x, on the 586x828 frame): just a few, in three corners
+    (522, -18, 92, 200, .20), (296, 6, 60, 20, .08),
+    (-18, 752, 96, 15, .22), (510, 752, 96, -15, .22)]
 glow = Image.new('RGBA', f.size, (0, 0, 0, 0))
 for x, y, sz, rot, a in LEAVES:
     m = leaf_src.split()[3].resize((sz * 2, sz * 2), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True)
