@@ -627,7 +627,6 @@ namespace Oxide.Plugins
             {
                 CuiHelper.DestroyUi(p, RootUi);
                 CuiHelper.DestroyUi(p, LaptopUi);
-                CuiHelper.DestroyUi(p, KushBarUi);
                 CuiHelper.DestroyUi(p, TestUi);
                 CuiHelper.DestroyUi(p, PreloadUi);
                 CuiHelper.DestroyUi(p, HitUi);
@@ -2224,7 +2223,7 @@ namespace Oxide.Plugins
         private const string LaptopStockUi = "CropCircles.Laptop.Stock";
         private readonly Dictionary<ulong, BaseEntity> laptopDesk = new Dictionary<ulong, BaseEntity>();
 
-        private bool LaptopOpen(BasePlayer player) => player != null && laptopDesk.ContainsKey(player.userID) && !kushWatching.ContainsKey(player.userID);   // (hidden while watching a Kush camera)
+        private bool LaptopOpen(BasePlayer player) => player != null && laptopDesk.ContainsKey(player.userID);
         private bool MenuOpen(BasePlayer player) => player != null && (openTab.ContainsKey(player.userID) || LaptopOpen(player));
         private string SellParent(BasePlayer player) => LaptopOpen(player) ? LaptopContentUi : PageName("shop");
         // Somewhere to draw sell updates: the shop page, or the Dealer.net app while it's on screen.
@@ -2432,7 +2431,7 @@ namespace Oxide.Plugins
         // The window in front (the one you're using), or "" when none is open.
         private string CurrentApp(BasePlayer p) { var z = PcZ(p); for (var i = z.Count - 1; i >= 0; i--) if (AppState(p, z[i]) == PcApp.Open) return z[i]; return ""; }
         // An app's window is open on screen (not minimised), so its buttons work and it gets redrawn.
-        private bool AppOpen(BasePlayer p, string id) => LaptopOpen(p) && AppState(p, id) == PcApp.Open;
+        private bool AppOpen(BasePlayer p, string id) => LaptopOpen(p) && AppState(p, id) == PcApp.Open && (id == "kush" || !kushWatching.ContainsKey(p.userID));   // while a Kush camera plays, only Kush is drawn
         // Dealer.net on screen (the selling page), which is where sell updates are drawn
         private bool AppShown(BasePlayer player) => AppOpen(player, "dealer") && TokeOf(player).Page == "dealer";
 
@@ -2488,7 +2487,8 @@ namespace Oxide.Plugins
         {
             var frame = PcFrame(app);
             c.Add(new CuiElement { Parent = PcSlot(app), Name = frame, Components = { new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" } } });
-            Img(c, frame, "pc_window.png", 0, 0, 812, 496, 496);
+            if (app == "kush" && kushWatching.ContainsKey(player.userID)) KushFrame(c, frame);   // the window with a hole for the camera
+            else Img(c, frame, "pc_window.png", 0, 0, 812, 496, 496);
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = "14 14", OffsetMax = $"{F(14 + ContentW)} {F(14 + ContentH)}" } }, frame, PcContent(app));
             // title bar: icon, name, minimise and close
             var bar = frame + ".Bar";
@@ -3998,13 +3998,15 @@ namespace Oxide.Plugins
 
         // ---------------- Kush (a Kick parody) ----------------
         // Live streams from the map's own cameras: every static CCTV camera at a monument (DOME1, OILRIG1L, ...). CUI
-        // can't draw a video feed, so watching one switches the desk's real Computer Station to that camera (like
-        // picking it in Rust's own camera screen), hides the PC, and puts a small Kush bar on top with "Back to PC".
-        private const string KushBarUi = "CropCircles.KushBar";
+        // can't draw a video feed, but Rust draws the camera view full screen behind the PC once the desk's Computer
+        // Station is pointed at a camera. So while one plays, the PC is drawn with a hole where Kush's player is: solid
+        // all round it (the desktop and the rest of the window), and the camera shows through the hole.
         private readonly Dictionary<ulong, string> kushWatching = new Dictionary<ulong, string>();   // who's watching which camera
         private readonly Dictionary<string, string> kushPlace = new Dictionary<string, string>();    // camera id -> monument name
         private Timer kushTimer;
         private const string KGreen = "#53FC18", KBg = "#0F1112", KSide = "#16191B", KCard = "#1E2224", KRed = "#E5322D";
+        // the player (the hole), in Kush's page: x, y from the top-left, w, h
+        private const float KHoleX = 182f, KHoleY = 52f, KHoleW = 590f, KHoleH = 332f;
 
         // the map's cameras: static CCTV only (the ones every map has at its monuments), A to Z
         private List<IRemoteControllable> KushCams() =>
@@ -4036,7 +4038,13 @@ namespace Oxide.Plugins
         {
             const string ink = "#F3EFFA", grey = "#9AA3A8";
             var cams = KushCams();
-            APanel(c, page, KBg, 'L', 0, 0, 784, 436);
+            string now; kushWatching.TryGetValue(player.userID, out now);
+            if (now == null) APanel(c, page, KBg, 'L', 0, 0, 784, 436);
+            else   // all round the player, which stays empty for the camera
+            {
+                APanel(c, page, KBg, 'L', 0, 0, 784, KHoleY); APanel(c, page, KBg, 'L', 0, KHoleY + KHoleH, 784, 436 - KHoleY - KHoleH);
+                APanel(c, page, KBg, 'L', 0, KHoleY, KHoleX, KHoleH); APanel(c, page, KBg, 'L', KHoleX + KHoleW, KHoleY, 784 - KHoleX - KHoleW, KHoleH);
+            }
             // top bar
             AImg(c, page, "app_kush.png", 'L', 10, 8, 28, 28);
             ATxt(c, page, "KUSH", 22, FontBold, TextAnchor.MiddleLeft, Hex(KGreen), 'L', 46, 0, 120, 44);
@@ -4049,6 +4057,7 @@ namespace Oxide.Plugins
             for (var i = 0; i < side; i++)
             {
                 var id = cams[i].GetIdentifier(); var y = 74f + i * 34f;
+                if (id == now) APanel(c, page, "#24292C", 'L', 4, y - 2, 162, 34);
                 TTint(c, "tube_dot.png", KRed, 'L', 12, y + 7, 8, 8);
                 TT(c, id, 12, true, TextAnchor.MiddleLeft, ink, 'L', 26, y, 100, 18);
                 TT(c, KushPlace(cams[i]), 10, false, TextAnchor.MiddleLeft, grey, 'L', 26, y + 16, 104, 14);
@@ -4056,6 +4065,21 @@ namespace Oxide.Plugins
                 KBtn(c, page, "watch " + id, 'L', 4, y - 2, 162, 34);
             }
             if (side < cams.Count) TT(c, $"+{cams.Count - side} more", 11, false, TextAnchor.MiddleLeft, grey, 'L', 26, 74 + side * 34f, 130, 20);
+            if (now != null)   // the camera playing: a thin green edge round the hole, then what it is under it
+            {
+                var rc = cams.FirstOrDefault(r => r.GetIdentifier() == now);
+                APanel(c, page, KGreen, 'L', KHoleX - 2, KHoleY - 2, KHoleW + 4, 2); APanel(c, page, KGreen, 'L', KHoleX - 2, KHoleY + KHoleH, KHoleW + 4, 2);
+                APanel(c, page, KGreen, 'L', KHoleX - 2, KHoleY, 2, KHoleH); APanel(c, page, KGreen, 'L', KHoleX + KHoleW, KHoleY, 2, KHoleH);
+                APanel(c, page, KRed, 'L', KHoleX, 396, 38, 18);
+                TT(c, "LIVE", 10, true, TextAnchor.MiddleCenter, "#FFFFFF", 'L', KHoleX, 396, 38, 18);
+                TT(c, now, 15, true, TextAnchor.MiddleLeft, ink, 'L', KHoleX + 46, 388, 300, 22);
+                TT(c, rc != null ? KushPlace(rc) : "", 12, false, TextAnchor.MiddleLeft, grey, 'L', KHoleX + 46, 410, 300, 18);
+                TT(c, $"{KushViewers(now)} watching", 12, false, TextAnchor.MiddleRight, grey, 'L', 470, 388, 160, 22);
+                TPill(c, KGreen, 'L', 652, 394, 120, 30);
+                TT(c, "Stop watching", 13, true, TextAnchor.MiddleCenter, "#0B0E0F", 'L', 652, 394, 120, 30);
+                KBtn(c, page, "stop", 'L', 652, 394, 120, 30);
+                return;
+            }
             // the grid of cameras
             TT(c, "Live now", 18, true, TextAnchor.MiddleLeft, ink, 'L', 182, 50, 400, 26);
             TT(c, "Real cameras from around the map. Pick one to watch.", 12, false, TextAnchor.MiddleLeft, grey, 'L', 182, 76, 500, 18);
@@ -4094,25 +4118,33 @@ namespace Oxide.Plugins
             page = was;
         }
 
-        // The bar over Rust's camera view while you watch: Kush, LIVE, the camera, who's watching, and Back to PC.
-        private void DrawKushBar(BasePlayer player, string id, string place)
+        // While a camera plays: the screen is a plain colour all round the Kush window (the hole has nothing on it, so
+        // Rust's camera view shows there). Only the Kush window is drawn; the PC comes back as it was when you stop.
+        private void KushRedraw(BasePlayer player)
         {
-            CuiHelper.DestroyUi(player, KushBarUi);
+            CuiHelper.DestroyUi(player, LaptopUi);
             var c = new CuiElementContainer();
-            c.Add(new CuiElement { Parent = "Overlay", Name = KushBarUi, Components = { new CuiImageComponent { Color = Hex(KBg) }, new CuiRectTransformComponent { AnchorMin = "0.5 1", AnchorMax = "0.5 1", OffsetMin = "-300 -58", OffsetMax = "300 -10" }, new CuiNeedsCursorComponent() } });
-            var was = page; page = KushBarUi;
-            APanel(c, page, KGreen, 'L', 0, 46, 600, 2);
-            AImg(c, page, "app_kush.png", 'L', 10, 10, 28, 28);
-            ATxt(c, page, "KUSH", 18, FontBold, TextAnchor.MiddleLeft, Hex(KGreen), 'L', 44, 0, 70, 48);
-            APanel(c, page, KRed, 'L', 112, 15, 38, 18);
-            TT(c, "LIVE", 10, true, TextAnchor.MiddleCenter, "#FFFFFF", 'L', 112, 15, 38, 18);
-            TT(c, $"{id}  <color=#9AA3A8>{place}</color>", 14, true, TextAnchor.MiddleLeft, "#F3EFFA", 'L', 160, 0, 260, 48);
-            TT(c, $"{KushViewers(id)} watching", 11, false, TextAnchor.MiddleRight, "#9AA3A8", 'L', 380, 0, 82, 48);
-            TPill(c, KGreen, 'L', 472, 9, 118, 30);
-            TT(c, "Back to PC", 13, true, TextAnchor.MiddleCenter, "#0B0E0F", 'L', 472, 9, 118, 30);
-            KBtn(c, page, "back", 'L', 472, 9, 118, 30);
-            page = was;
+            c.Add(new CuiElement { Parent = "Overlay", Name = LaptopUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" }, new CuiNeedsCursorComponent() } });
+            // the hole on screen, from the centre (the window is centred: its content's top-left is at -392, 218.5)
+            var x0 = -392f + KHoleX; var x1 = x0 + KHoleW; var y1 = 218.5f - KHoleY; var y0 = y1 - KHoleH;
+            var shell = Hex("#261D34");
+            Action<string, string, string, string> part = (amin, amax, omin, omax) =>
+                c.Add(new CuiPanel { Image = { Color = shell }, RectTransform = { AnchorMin = amin, AnchorMax = amax, OffsetMin = omin, OffsetMax = omax } }, LaptopUi);
+            part("0 0", "0.5 1", "0 0", $"{F(x0)} 0");                 // left
+            part("0.5 0", "1 1", $"{F(x1)} 0", "0 0");                 // right
+            part("0.5 0", "0.5 0.5", $"{F(x0)} 0", $"{F(x1)} {F(y0)}"); // below
+            part("0.5 0.5", "0.5 1", $"{F(x0)} {F(y1)}", $"{F(x1)} 0"); // above
+            c.Add(new CuiElement { Parent = LaptopUi, Name = PcSlot("kush"), Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-406 -231.5", OffsetMax = "406 264.5" } } });
+            DrawWindow(c, player, "kush", true);
             CuiHelper.AddUi(player, c);
+        }
+
+        // Kush's window frame with the hole: solid panels round it in the window's own colour
+        private void KushFrame(CuiElementContainer c, string frame)
+        {
+            var col = Hex("#181320"); var hx = 14 + KHoleX; var hy = 46 + KHoleY;
+            Action<float, float, float, float> part = (x, y, w, h) => c.Add(new CuiElement { Parent = frame, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { Color = col }, Rect(x, y, w, h, 496) } });
+            part(0, 0, 812, hy); part(0, hy + KHoleH, 812, 496 - hy - KHoleH); part(0, hy, hx, KHoleH); part(hx + KHoleW, hy, 812 - hx - KHoleW, KHoleH);
         }
 
         // Points the desk's Computer Station at the camera, the way picking it in Rust's own camera screen does.
@@ -4134,20 +4166,20 @@ namespace Oxide.Plugins
             return true;
         }
 
-        private void KushBackToPc(BasePlayer player, string note = null)
+        // Stops the camera and puts the PC back as it was (Kush still open)
+        private void KushStop(BasePlayer player, string note = null)
         {
             if (player == null || !kushWatching.Remove(player.userID)) return;
-            CuiHelper.DestroyUi(player, KushBarUi);
             BaseEntity desk;
             if (!laptopDesk.TryGetValue(player.userID, out desk)) return;
             var station = desk as ComputerStation;
             if (station != null && station.currentlyControllingEnt.IsValid(true)) station.StopControl(player);
-            OpenLaptop(player, desk);   // the PC comes back as it was, Kush still open
+            OpenLaptop(player, desk);
             if (note != null) player.ChatMessage(note);
             foreach (var p in BasePlayer.activePlayerList) if (p != player && AppOpen(p, "kush")) DrawPcWindow(p, "kush");
         }
 
-        // a feed that stops by itself (out of range, camera gone) goes back to the PC
+        // a feed that stops by itself (out of range, camera gone) puts the PC back
         private void KushCheck()
         {
             foreach (var kv in kushWatching.ToList())
@@ -4155,7 +4187,7 @@ namespace Oxide.Plugins
                 var p = BasePlayer.FindByID(kv.Key); BaseEntity desk;
                 if (p == null || !laptopDesk.TryGetValue(kv.Key, out desk)) { kushWatching.Remove(kv.Key); continue; }
                 var station = desk as ComputerStation;
-                if (station == null || !station.currentlyControllingEnt.IsValid(true)) KushBackToPc(p, "The camera feed ended.");
+                if (station == null || !station.currentlyControllingEnt.IsValid(true)) KushStop(p, "The camera feed ended.");
             }
         }
 
@@ -4165,7 +4197,7 @@ namespace Oxide.Plugins
             var player = arg.Player();
             if (player == null) return;
             var act = arg.GetString(0);
-            if (act == "back") { KushBackToPc(player); return; }
+            if (act == "stop") { KushStop(player); return; }
             if (act != "watch" || !AppOpen(player, "kush")) return;
             var id = arg.GetString(1);
             var rc = KushCams().FirstOrDefault(r => r.GetIdentifier() == id);
@@ -4174,8 +4206,7 @@ namespace Oxide.Plugins
             if (rc == null || station == null || player.GetMounted() != station) { player.ChatMessage("Sit at a Dealers PC to watch cameras."); return; }
             if (!KushStartView(player, station, rc)) return;
             kushWatching[player.userID] = id;
-            CuiHelper.DestroyUi(player, LaptopUi);   // Rust's camera view shows through
-            DrawKushBar(player, id, KushPlace(rc));
+            KushRedraw(player);   // Kush with a hole: Rust's camera view shows through it
             if (kushTimer == null) kushTimer = timer.Every(1f, KushCheck);
             foreach (var p in BasePlayer.activePlayerList) if (p != player && AppOpen(p, "kush")) DrawPcWindow(p, "kush");
         }
@@ -5297,6 +5328,7 @@ namespace Oxide.Plugins
             var act = arg.GetString(0);
             var id = arg.GetString(1, CurrentApp(player));
             if (Array.IndexOf(PcApps, id) < 0) return;
+            if (kushWatching.ContainsKey(player.userID)) KushStop(player);   // minimising or closing Kush stops the camera
             var state = AppState(player, id);
             switch (act)
             {
@@ -5634,7 +5666,7 @@ namespace Oxide.Plugins
         private void CloseLaptop(BasePlayer player)
         {
             if (player == null || !laptopDesk.Remove(player.userID)) return;
-            if (kushWatching.Remove(player.userID)) CuiHelper.DestroyUi(player, KushBarUi);   // getting up ends the camera view too
+            kushWatching.Remove(player.userID);   // getting up ends the camera view too (Rust stops it as you stand)
             SavePcState();   // open windows stay open for next time
             iconClick.Remove(player.userID);
             iconClickId.Remove(player.userID);

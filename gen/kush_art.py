@@ -54,12 +54,14 @@ c.rectangle(-30, 30, 20, 50); fill(c, '#5E6863'); rr(c, -60, 76, 80, 16, 4); fil
 c.restore()
 s.write_to_png(os.path.join(D, 'kush_cam.png'))
 
-# icon: a neon green rounded square with a black leaf
-from PIL import Image
-N = 512; s = cairo.ImageSurface(cairo.FORMAT_ARGB32, N, N); c = cairo.Context(s)
-rr(c, 24, 24, N - 48, N - 48, 110); fill(c, '#53FC18'); s.write_to_png('/tmp/kush_tile.png')
-tile = Image.open('/tmp/kush_tile.png').convert('RGBA')
-leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA').resize((300, 300), Image.LANCZOS)
+# icon: a neon green rounded tile with our own K: hand-drawn in the server's marker font, with a small leaf
+from PIL import Image, ImageDraw, ImageFont
+N = 512; im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+d.rounded_rectangle([16, 16, N - 16, N - 16], radius=96, fill=(0x53, 0xFC, 0x18, 255))
+f = ImageFont.truetype(os.path.join(os.path.dirname(__file__), 'PermanentMarker-Regular.ttf'), 360)
+l, t, r, b = d.textbbox((0, 0), 'K', font=f)
+d.text(((N - (r - l)) // 2 - l - 18, (N - (b - t)) // 2 - t + 6), 'K', font=f, fill=(11, 14, 15, 255))
+leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA').resize((120, 120), Image.LANCZOS)
 blk = Image.new('RGBA', leaf.size, (11, 14, 15, 255)); blk.putalpha(leaf.split()[3])
-tile.alpha_composite(blk, ((N - 300) // 2, (N - 300) // 2 + 6))
-tile.resize((128, 128), Image.LANCZOS).save(os.path.join(D, 'app_kush.png'))
+im.alpha_composite(blk, (348, 44))
+im.resize((128, 128), Image.LANCZOS).save(os.path.join(D, 'app_kush.png'))
