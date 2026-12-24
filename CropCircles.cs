@@ -2573,8 +2573,10 @@ namespace Oxide.Plugins
             Timer t; if (pcBootTimers.TryGetValue(player.userID, out t)) t?.Destroy();
             var c = new CuiElementContainer();
             c.Add(new CuiElement { Parent = LaptopUi, Name = PcLoginUi, Components = { Raw("pc_login.png"), PcGlass() } });   // the wallpaper without the taskbar
-            PcMidText(c, PcLoginUi, $"{config.PcHello}, <color=#9BE33A>{Clean(player.displayName, 24)}</color>", 40, FontBold, ColText, -400, -40, 800, 52);
-            PcMidText(c, PcLoginUi, "Getting your desktop ready...", 13, FontRegular, ColMuted, -300, 16, 600, 20);
+            // one text block filling the screen, centred both ways (so it's dead centre at any screen size)
+            c.Add(new CuiElement { Parent = PcLoginUi, Name = CuiHelper.GetGuid(), Components = {
+                new CuiTextComponent { Text = $"{config.PcHello}, <color=#9BE33A>{Clean(player.displayName, 24)}</color>\n<size=13><color=#A99FB8>Getting your desktop ready...</color></size>", FontSize = 40, Font = FontBold, Align = TextAnchor.MiddleCenter, Color = ColText },
+                new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" } } });
             CuiHelper.DestroyUi(player, PcLoginUi);
             CuiHelper.AddUi(player, c);
             pcBootTimers[player.userID] = timer.Once(1.5f, () =>
