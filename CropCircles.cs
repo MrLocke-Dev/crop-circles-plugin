@@ -4030,7 +4030,7 @@ namespace Oxide.Plugins
         private Timer kushTimer;
         private const string KGreen = "#53FC18", KBg = "#0F1112", KSide = "#16191B", KCard = "#1E2224", KRed = "#E5322D";
         // the player (the hole), in Kush's page: x, y from the top-left, w, h
-        private const float KHoleX = 182f, KHoleY = 52f, KHoleW = 590f, KHoleH = 332f;
+        private const float KHoleX = 182f, KHoleY = 52f, KHoleW = 590f, KHoleH = 294f;   // ends above Rust's camera name label
 
         // the map's cameras: static CCTV only (the ones every map has at its monuments), A to Z
         private List<IRemoteControllable> KushCams() =>
@@ -4136,14 +4136,15 @@ namespace Oxide.Plugins
                 var rc = KushCam(now);
                 APanel(c, page, KGreen, 'L', KHoleX - 2, KHoleY - 2, KHoleW + 4, 2); APanel(c, page, KGreen, 'L', KHoleX - 2, KHoleY + KHoleH, KHoleW + 4, 2);
                 APanel(c, page, KGreen, 'L', KHoleX - 2, KHoleY, 2, KHoleH); APanel(c, page, KGreen, 'L', KHoleX + KHoleW, KHoleY, 2, KHoleH);
-                APanel(c, page, KRed, 'L', KHoleX, 396, 38, 18);
-                TT(c, "LIVE", 10, true, TextAnchor.MiddleCenter, "#FFFFFF", 'L', KHoleX, 396, 38, 18);
-                TT(c, now, 15, true, TextAnchor.MiddleLeft, ink, 'L', KHoleX + 46, 388, 300, 22);
-                TT(c, rc != null ? KushPlace(rc) : "", 12, false, TextAnchor.MiddleLeft, grey, 'L', KHoleX + 46, 410, 300, 18);
-                TT(c, $"{KushViewers(now)} watching", 12, false, TextAnchor.MiddleRight, grey, 'L', 470, 388, 160, 22);
-                TPill(c, KGreen, 'L', 652, 394, 120, 30);
-                TT(c, "Stop watching", 13, true, TextAnchor.MiddleCenter, "#0B0E0F", 'L', 652, 394, 120, 30);
-                KBtn(c, page, "stop", 'L', 652, 394, 120, 30);
+                const float iy = KHoleY + KHoleH + 12;   // the row under the player
+                APanel(c, page, KRed, 'L', KHoleX, iy + 8, 38, 18);
+                TT(c, "LIVE", 10, true, TextAnchor.MiddleCenter, "#FFFFFF", 'L', KHoleX, iy + 8, 38, 18);
+                TT(c, now, 15, true, TextAnchor.MiddleLeft, ink, 'L', KHoleX + 46, iy, 300, 22);
+                TT(c, rc != null ? KushPlace(rc) : "", 12, false, TextAnchor.MiddleLeft, grey, 'L', KHoleX + 46, iy + 22, 300, 18);
+                TT(c, $"{KushViewers(now)} watching", 12, false, TextAnchor.MiddleRight, grey, 'L', 470, iy, 160, 22);
+                TPill(c, KGreen, 'L', 652, iy + 6, 120, 30);
+                TT(c, "Stop watching", 13, true, TextAnchor.MiddleCenter, "#0B0E0F", 'L', 652, iy + 6, 120, 30);
+                KBtn(c, page, "stop", 'L', 652, iy + 6, 120, 30);
                 return;
             }
             // the grid of cameras
