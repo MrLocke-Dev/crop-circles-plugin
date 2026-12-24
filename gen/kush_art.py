@@ -65,3 +65,13 @@ leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA').resize((120, 120)
 blk = Image.new('RGBA', leaf.size, (11, 14, 15, 255)); blk.putalpha(leaf.split()[3])
 im.alpha_composite(blk, (348, 44))
 im.resize((128, 128), Image.LANCZOS).save(os.path.join(D, 'app_kush.png'))
+
+# While a camera plays, the PC is drawn round a hole (the player): the screen picture and the window frame are cut into
+# four pieces each that fit round it. Screen units are 1280x720 (the window is centred, the hole is at x 430-1020,
+# y 193.5-525.5 of the screen and x 196-786, y 98-430 of the 812x496 window); pictures are at 1.5x.
+scr = Image.open(os.path.join(D, 'pc_screen.png')).convert('RGBA').resize((1920, 1080), Image.LANCZOS)
+for name, box in {'top': (0, 0, 1920, 290), 'bottom': (0, 788, 1920, 1080), 'left': (0, 290, 645, 788), 'right': (1530, 290, 1920, 788)}.items():
+    scr.crop(box).save(os.path.join(D, f'kush_scr_{name}.png'))
+win = Image.open(os.path.join(D, 'pc_window.png')).convert('RGBA').resize((1218, 744), Image.LANCZOS)
+for name, box in {'top': (0, 0, 1218, 147), 'bottom': (0, 645, 1218, 744), 'left': (0, 147, 294, 645), 'right': (1179, 147, 1218, 645)}.items():
+    win.crop(box).save(os.path.join(D, f'kush_win_{name}.png'))

@@ -593,7 +593,8 @@ namespace Oxide.Plugins
         {
             PowerAllDesks();                                   // dealer PC desks need no power
             foreach (var p in BasePlayer.activePlayerList)       // desks already in inventories get the Dealers PC name too
-                foreach (var it in p.inventory.AllItems()) NameDeskItem(it);
+                foreach (var box in new[] { p.inventory.containerMain, p.inventory.containerBelt, p.inventory.containerWear })
+                    if (box?.itemList != null) foreach (var it in box.itemList.ToList()) NameDeskItem(it);
             srTimer = timer.Every(60f, ArTopUp);   // Armory's buy orders come and go
             deskPowerTimer = timer.Every(10f, PowerAllDesks);
             hitTimer = timer.Every(60f, ExpireContracts);     // Time To Kill contracts run out
@@ -811,7 +812,7 @@ namespace Oxide.Plugins
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
-                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "app_kush.png", "kush_cam.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
+                "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "app_kush.png", "kush_cam.png", "kush_scr_top.png", "kush_scr_bottom.png", "kush_scr_left.png", "kush_scr_right.png", "kush_win_top.png", "kush_win_bottom.png", "kush_win_left.png", "kush_win_right.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
@@ -4003,6 +4004,7 @@ namespace Oxide.Plugins
         // all round it (the desktop and the rest of the window), and the camera shows through the hole.
         private readonly Dictionary<ulong, string> kushWatching = new Dictionary<ulong, string>();   // who's watching which camera
         private readonly Dictionary<string, string> kushPlace = new Dictionary<string, string>();    // camera id -> monument name
+        private readonly Dictionary<ulong, ulong> kushVia = new Dictionary<ulong, ulong>();          // whose stream you joined (0: picked it yourself)
         private Timer kushTimer;
         private const string KGreen = "#53FC18", KBg = "#0F1112", KSide = "#16191B", KCard = "#1E2224", KRed = "#E5322D";
         // the player (the hole), in Kush's page: x, y from the top-left, w, h
@@ -4053,18 +4055,27 @@ namespace Oxide.Plugins
             // sidebar: every live camera
             APanel(c, page, KSide, 'L', 0, 45, 170, 391);
             TT(c, "LIVE NOW", 10, true, TextAnchor.MiddleLeft, grey, 'L', 12, 52, 150, 18);
-            var side = cams.Count > 10 ? 9 : cams.Count;
+            // channels: Server first (every camera on the map), then each player streaming a camera right now
+            ulong via; kushVia.TryGetValue(player.userID, out via);
+            if (now == null) APanel(c, page, "#24292C", 'L', 4, 72, 162, 34);
+            AImg(c, page, "logo.png", 'L', 10, 76, 26, 26);
+            TT(c, "Server", 12, true, TextAnchor.MiddleLeft, ink, 'L', 42, 74, 90, 18);
+            TT(c, $"{cams.Count} cameras", 10, false, TextAnchor.MiddleLeft, grey, 'L', 42, 90, 90, 14);
+            TTint(c, "tube_dot.png", KRed, 'L', 150, 79, 8, 8);
+            KBtn(c, page, "server", 'L', 4, 72, 162, 34);
+            var streamers = kushWatching.Where(kv => BasePlayer.FindByID(kv.Key) != null).OrderBy(kv => BasePlayer.FindByID(kv.Key).displayName).ToList();
+            var side = streamers.Count > 9 ? 8 : streamers.Count;
             for (var i = 0; i < side; i++)
             {
-                var id = cams[i].GetIdentifier(); var y = 74f + i * 34f;
-                if (id == now) APanel(c, page, "#24292C", 'L', 4, y - 2, 162, 34);
-                TTint(c, "tube_dot.png", KRed, 'L', 12, y + 7, 8, 8);
-                TT(c, id, 12, true, TextAnchor.MiddleLeft, ink, 'L', 26, y, 100, 18);
-                TT(c, KushPlace(cams[i]), 10, false, TextAnchor.MiddleLeft, grey, 'L', 26, y + 16, 104, 14);
-                TT(c, KushViewers(id).ToString(), 11, false, TextAnchor.MiddleRight, grey, 'L', 128, y, 32, 18);
-                KBtn(c, page, "watch " + id, 'L', 4, y - 2, 162, 34);
+                var sp = BasePlayer.FindByID(streamers[i].Key); var cam = streamers[i].Value; var y = 108f + i * 34f;
+                if (now != null && via == sp.userID) APanel(c, page, "#24292C", 'L', 4, y - 2, 162, 34);
+                AvatarA(c, page, sp.userID, sp.displayName, 'L', 10, y + 2, 26);
+                TT(c, Clean(sp.displayName, 14), 12, true, TextAnchor.MiddleLeft, ink, 'L', 42, y, 96, 18);
+                TT(c, cam, 10, false, TextAnchor.MiddleLeft, grey, 'L', 42, y + 16, 96, 14);
+                TT(c, KushViewers(cam).ToString(), 11, false, TextAnchor.MiddleRight, grey, 'L', 128, y, 32, 18);
+                KBtn(c, page, "user " + sp.userID, 'L', 4, y - 2, 162, 34);
             }
-            if (side < cams.Count) TT(c, $"+{cams.Count - side} more", 11, false, TextAnchor.MiddleLeft, grey, 'L', 26, 74 + side * 34f, 130, 20);
+            if (side < streamers.Count) TT(c, $"+{streamers.Count - side} more", 11, false, TextAnchor.MiddleLeft, grey, 'L', 42, 108 + side * 34f, 120, 20);
             if (now != null)   // the camera playing: a thin green edge round the hole, then what it is under it
             {
                 var rc = cams.FirstOrDefault(r => r.GetIdentifier() == now);
@@ -4134,17 +4145,26 @@ namespace Oxide.Plugins
             part("0.5 0", "1 1", $"{F(x1)} 0", "0 0");                 // right
             part("0.5 0", "0.5 0.5", $"{F(x0)} 0", $"{F(x1)} {F(y0)}"); // below
             part("0.5 0.5", "0.5 1", $"{F(x0)} {F(y1)}", $"{F(x1)} 0"); // above
+            // the screen picture round the hole, in four pieces (a 1280x720 screen centred on the window)
+            Action<string, float, float, float, float> pic = (file, l, b, r, t) =>
+                c.Add(new CuiElement { Parent = LaptopUi, Name = CuiHelper.GetGuid(), Components = { Raw(file, "1 1 1 1"), new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(l)} {F(b)}", OffsetMax = $"{F(r)} {F(t)}" } } });
+            pic("kush_scr_top.png", -640, y1, 640, 360);
+            pic("kush_scr_bottom.png", -640, -360, 640, y0);
+            pic("kush_scr_left.png", -640, y0, x0, y1);
+            pic("kush_scr_right.png", x1, y0, 640, y1);
             c.Add(new CuiElement { Parent = LaptopUi, Name = PcSlot("kush"), Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-406 -231.5", OffsetMax = "406 264.5" } } });
             DrawWindow(c, player, "kush", true);
             CuiHelper.AddUi(player, c);
         }
 
-        // Kush's window frame with the hole: solid panels round it in the window's own colour
+        // Kush's window frame with the hole: the window picture in four pieces round it
         private void KushFrame(CuiElementContainer c, string frame)
         {
-            var col = Hex("#181320"); var hx = 14 + KHoleX; var hy = 46 + KHoleY;
-            Action<float, float, float, float> part = (x, y, w, h) => c.Add(new CuiElement { Parent = frame, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { Color = col }, Rect(x, y, w, h, 496) } });
-            part(0, 0, 812, hy); part(0, hy + KHoleH, 812, 496 - hy - KHoleH); part(0, hy, hx, KHoleH); part(hx + KHoleW, hy, 812 - hx - KHoleW, KHoleH);
+            var hx = 14 + KHoleX; var hy = 46 + KHoleY;
+            Img(c, frame, "kush_win_top.png", 0, 0, 812, hy, 496);
+            Img(c, frame, "kush_win_bottom.png", 0, hy + KHoleH, 812, 496 - hy - KHoleH, 496);
+            Img(c, frame, "kush_win_left.png", 0, hy, hx, KHoleH, 496);
+            Img(c, frame, "kush_win_right.png", hx + KHoleW, hy, 812 - hx - KHoleW, KHoleH, 496);
         }
 
         // Points the desk's Computer Station at the camera, the way picking it in Rust's own camera screen does.
@@ -4170,6 +4190,7 @@ namespace Oxide.Plugins
         private void KushStop(BasePlayer player, string note = null)
         {
             if (player == null || !kushWatching.Remove(player.userID)) return;
+            kushVia.Remove(player.userID);
             BaseEntity desk;
             if (!laptopDesk.TryGetValue(player.userID, out desk)) return;
             var station = desk as ComputerStation;
@@ -4197,15 +4218,22 @@ namespace Oxide.Plugins
             var player = arg.Player();
             if (player == null) return;
             var act = arg.GetString(0);
-            if (act == "stop") { KushStop(player); return; }
-            if (act != "watch" || !AppOpen(player, "kush")) return;
-            var id = arg.GetString(1);
+            if (act == "stop" || act == "server") { if (kushWatching.ContainsKey(player.userID)) KushStop(player); else if (AppOpen(player, "kush")) DrawPcWindow(player, "kush"); return; }
+            if ((act != "watch" && act != "user") || !AppOpen(player, "kush")) return;
+            var id = arg.GetString(1); ulong via = 0;
+            if (act == "user")   // a player's stream: the camera they're watching
+            {
+                via = arg.GetULong(1); string theirs;
+                if (!kushWatching.TryGetValue(via, out theirs)) { DrawPcWindow(player, "kush"); return; }
+                id = theirs; if (via == player.userID) via = 0;
+            }
             var rc = KushCams().FirstOrDefault(r => r.GetIdentifier() == id);
             BaseEntity desk; laptopDesk.TryGetValue(player.userID, out desk);
             var station = desk as ComputerStation;
             if (rc == null || station == null || player.GetMounted() != station) { player.ChatMessage("Sit at a Dealers PC to watch cameras."); return; }
             if (!KushStartView(player, station, rc)) return;
             kushWatching[player.userID] = id;
+            kushVia[player.userID] = via;
             KushRedraw(player);   // Kush with a hole: Rust's camera view shows through it
             if (kushTimer == null) kushTimer = timer.Every(1f, KushCheck);
             foreach (var p in BasePlayer.activePlayerList) if (p != player && AppOpen(p, "kush")) DrawPcWindow(p, "kush");
