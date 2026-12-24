@@ -201,3 +201,16 @@ Config: `Buds: …` settings (on/off, base item, name, keep cloth, cloth per gra
 **Kits** (a tab on the info panel, also `/kits` or `/kit`): up to 4 kits from the config's `Kits` list, two by two. Each card shows the first item's icon, the name, how often it can be claimed, a description, every item with its amount, then Ready / Ready in 3h 12m / VIP only and a CLAIM button. The plugin gives the items itself (no kits plugin needed); anything that doesn't fit drops at your feet. A kit's `Permission` (blank = everyone, must start with `cropcircles.`) limits who can claim it: the default VIP kit needs `cropcircles.vip`. Claims are saved in `data/CropCircles_Kits.json`, and a new wipe makes every kit ready again. Default kits: Starter (1h), Grower, Daily and VIP (24h). Art: `gen/kits_art.py` (`icon_kits.png`, `kit_card.png`).
 
 The strain label over plants hides while the info panel or the dealer PC is open. Every app on the PC shows the same SC balance (the ScrapCoin app's BALANCE box shows SC, with scrap under Cash), and when your SC changes every open window that shows it is redrawn.
+
+## Tool cupboard: Auto Upgrade + Raid Protection
+
+Opening a tool cupboard you're authorised on shows a panel over Rust's loot screen, framing the cupboard's own slots.
+
+- **Auto Upgrade** (ported from AutoUpgrade 0.7.4): one card per grade (wood, stone, metal, HQM). UPGRADE upgrades every
+  block below that grade, nearest the cupboard first, paid from the cupboard at Rust's own cost per block. STOP ends it
+  early. Blocks hit in the last 30 seconds are skipped. Group discounts and speeds are set in the config
+  (`Auto Upgrade: group discounts` / `group speeds`). Optional permission: `cropcircles.upgrade`.
+- **Raid Protection**: bought with SC from the cupboard, by the day (1 to 7 at once, up to 14 days left).
+  Price = foundations × `Raid Protection: SC per foundation per day` × days. While it's on, players do a fifth of the
+  damage to everything in the base (`Raid Protection: damage players do`, 0.2 = raids cost 5x). Decay is unchanged.
+  Raiders get a chat note. Saved in `data/CropCircles_RaidProtection.json`, cleared on wipe.

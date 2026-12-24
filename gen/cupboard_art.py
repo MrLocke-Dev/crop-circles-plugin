@@ -1,0 +1,46 @@
+# The cupboard panel (Auto Upgrade + Raid Protection) at 2x: solid rounded surfaces in the plugin's theme, only the
+# rounded corners see-through. Sizes are on Rust's 1920x1080 inventory layout (the panel is 574 wide).
+#   au_card.png      134x170  a grade card (#201B29, #35303D edge)
+#   au_row.png       554x40   the upkeep row
+#   au_prot.png      554x98   the raid protection card
+#   au_btn.png       114x30   green button          au_btn_off.png  grey (busy / not enough / done)
+#   au_btn_stop.png  114x30   dark red (STOP)
+#   au_buy.png       170x34   the green BUY button  au_buy_off.png  grey
+#   au_sq.png        28x28    the - and + buttons   au_days.png     106x28 the days box
+#   au_chip_ok.png   144x28   PROTECTED / ON        au_chip_bad.png DECAYING / OFF
+#   au_shield.png    40x40    green shield with a leaf
+import cairocffi as cairo, os, math
+D = os.path.join(os.path.dirname(__file__), '..', 'images')
+def rr(c, x, y, w, h, r):
+    c.new_sub_path(); c.arc(x + w - r, y + r, r, -math.pi / 2, 0); c.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    c.arc(x + r, y + h - r, r, math.pi / 2, math.pi); c.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2); c.close_path()
+def rgb(c, h): c.set_source_rgb(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255)
+def surface(name, w, h, r, fill, edge=None):
+    W, H, R = w * 2, h * 2, r * 2
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
+    if edge is not None:
+        rr(c, 0, 0, W, H, R); rgb(c, edge); c.fill(); rr(c, 2, 2, W - 4, H - 4, R - 2); rgb(c, fill); c.fill()
+    else:
+        rr(c, 0, 0, W, H, R); rgb(c, fill); c.fill()
+    s.write_to_png(os.path.join(D, name))
+surface('au_card.png', 134, 170, 10, 0x201B29, 0x35303D)
+surface('au_row.png', 554, 40, 10, 0x201B29, 0x35303D)
+surface('au_prot.png', 554, 98, 10, 0x201B29, 0x35303D)
+surface('au_btn.png', 114, 30, 8, 0x9BE33A)
+surface('au_btn_off.png', 114, 30, 8, 0x2A2433, 0x35303D)
+surface('au_btn_stop.png', 114, 30, 8, 0x4A2230, 0x6A3040)
+surface('au_buy.png', 170, 34, 8, 0x9BE33A)
+surface('au_buy_off.png', 170, 34, 8, 0x2A2433, 0x35303D)
+surface('au_sq.png', 28, 28, 7, 0x2A2433, 0x35303D)
+surface('au_days.png', 106, 28, 7, 0x14111A, 0x35303D)
+surface('au_chip_ok.png', 144, 28, 14, 0x22331A)
+surface('au_chip_bad.png', 144, 28, 14, 0x3A1C26)
+# the shield: green outline, a leaf inside
+S = 80; s = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S); c = cairo.Context(s)
+c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_line_width(6); rgb(c, 0x9BE33A)
+c.move_to(40, 6); c.curve_to(52, 13, 62, 15, 70, 15); c.curve_to(70, 46, 60, 64, 40, 74); c.curve_to(20, 64, 10, 46, 10, 15)
+c.curve_to(18, 15, 28, 13, 40, 6); c.close_path(); c.stroke()
+c.move_to(40, 24); c.curve_to(54, 34, 54, 50, 40, 58); c.curve_to(26, 50, 26, 34, 40, 24); c.close_path(); c.fill()
+c.set_line_width(3); rgb(c, 0x201B29); c.move_to(40, 30); c.line_to(40, 56); c.stroke()
+s.write_to_png(os.path.join(D, 'au_shield.png'))
+print('ok')

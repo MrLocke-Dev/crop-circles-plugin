@@ -284,6 +284,22 @@ namespace Oxide.Plugins
             [JsonProperty("High Stakes: biggest bet (SC)")] public long HsMaxBet = 1000;
             [JsonProperty("High Stakes: seconds to place bets before each round")] public float HsBetSeconds = 5f;
             [JsonProperty("High Stakes: highest multiplier (a round that gets there pays everyone still in)")] public double HsMaxMultiplier = 100;
+            [JsonProperty("Auto Upgrade: the upgrade panel shows when you open a tool cupboard")] public bool AuEnabled = true;
+            [JsonProperty("Auto Upgrade: need the cropcircles.upgrade permission (false = anyone authorised on the cupboard)")] public bool AuNeedPermission = false;
+            [JsonProperty("Auto Upgrade: keep the cupboard's toolbox row empty (it's under the panel, so things put there couldn't be taken out)")] public bool AuNoTools = true;
+            [JsonProperty("Auto Upgrade: blocks upgraded per second")] public int AuSpeed = 10;
+            [JsonProperty("Auto Upgrade: group speeds (permission group: blocks per second, 1 to 100)")] public Dictionary<string, int> AuSpeeds = new Dictionary<string, int>();
+            [JsonProperty("Auto Upgrade: group discounts (permission group: percent off, 100 = free)")] public Dictionary<string, int> AuDiscounts = new Dictionary<string, int>();
+            [JsonProperty("Auto Upgrade: skip blocks damaged in the last seconds (Rust's own rule is 30)")] public float AuAttackedSeconds = 30f;
+            [JsonProperty("Auto Upgrade: title")] public string AuTitle = "Auto Upgrade";
+            [JsonProperty("Auto Upgrade: subtitle")] public string AuSubtitle = "Upgrade the whole base, paid from this cupboard";
+            [JsonProperty("Raid Protection: can be bought at the tool cupboard (paid in SC)")] public bool RpEnabled = true;
+            [JsonProperty("Raid Protection: SC per foundation per day")] public float RpPerFoundation = 1f;
+            [JsonProperty("Raid Protection: damage players do to a protected base (0.2 = a fifth, so raiding costs 5x)")] public float RpDamage = 0.2f;
+            [JsonProperty("Raid Protection: most days bought at once")] public int RpMaxDays = 7;
+            [JsonProperty("Raid Protection: most days a base can have left")] public int RpMaxBanked = 14;
+            [JsonProperty("Raid Protection: description")] public string RpText = "Raiding this base costs 5x more while it's on";
+            [JsonProperty("Raid Protection: tell raiders the base is protected (once every 30 seconds)")] public bool RpWarnRaiders = true;
             [JsonProperty("Time To Kill: the contracts website is on (pay SC to put a bounty on a player)")] public bool HitmanEnabled = true;
             [JsonProperty("Time To Kill: smallest reward (SC)")] public int HitmanMinReward = 10;
             [JsonProperty("Time To Kill: hours a contract lasts (then the SC goes back)")] public float HitmanHours = 24f;
@@ -594,6 +610,7 @@ namespace Oxide.Plugins
             tube = Interface.Oxide.DataFileSystem.ReadObject<TubeData>(Name + "_GrowTube") ?? new TubeData();
             tube.Unsubs.Clear();   // CropCircles TV can't be unsubscribed from: anyone who did is subscribed again
             LoadPcState();
+            AuInit();
         }
 
         // Every hemp plant on the map. Plants have no hit shape on the server, so they can't be found by looking around.
@@ -639,11 +656,13 @@ namespace Oxide.Plugins
             timer.Once(5f, () => { foreach (var p in BasePlayer.activePlayerList) PreloadImages(p); });
             RebuildAllBuds();
             StartLabelTimer();
+            AuStart();
         }
 
         private void Unload()
         {
             HsRefundAll();
+            AuUnload();
             SavePcState();
             SaveCoin();
             SaveTube();
@@ -696,6 +715,8 @@ namespace Oxide.Plugins
             sellCooldown.Remove(player.userID);
             orderCooldown.Remove(player.userID);
             srSellBtns.Remove(player.userID);
+            auViewing.Remove(player.userID);
+            auDays.Remove(player.userID);
         }
 
         private void OnPlayerDeath(BasePlayer player, HitInfo info)
@@ -838,7 +859,8 @@ namespace Oxide.Plugins
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
-                "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png"
+                "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -895,6 +917,7 @@ namespace Oxide.Plugins
         // ("OG Kush Clone"), plain clones cut from ordinary hemp get the Home Grown icon.
         private void OnItemAddedToContainer(ItemContainer container, Item item)
         {
+            AuChanged(container); AuKickTool(container, item);   // an open cupboard's panel follows its contents
             if (NameDeskItem(item)) return;
             if (item?.info != null && item.info.shortname == config.BudItem)
             {
@@ -1495,11 +1518,14 @@ namespace Oxide.Plugins
         private object OnEntityTakeDamage(BaseCombatEntity entity, HitInfo info)
         {
             if (entity?.net != null && budIds.Contains(entity.net.ID.Value)) return true;
+            RpScale(entity, info);   // raid protection: players do a fifth of the damage to a protected base
             return null;
         }
 
         private void OnEntityKill(BaseNetworkable entity)
         {
+            var killedTc = entity as BuildingPrivlidge;   // a cupboard went: its upgrade stops
+            if (killedTc != null) { AuJob j; if (auJobs.TryGetValue(AuId(killedTc), out j)) AuEndJob(j, null); return; }
             if (entity?.net == null || !(entity is GrowableEntity)) return;
             allPlants.Remove((GrowableEntity)entity);
             var id = entity.net.ID.Value;
@@ -4063,6 +4089,8 @@ namespace Oxide.Plugins
             SaveCoin();
             kitClaims = new Dictionary<ulong, Dictionary<string, DateTime>>();   // a new wipe: every kit's ready again
             SaveKits();
+            raidProt = new Dictionary<ulong, DateTime>();   // and no base is raid protected
+            SaveProt();
         }
 
         private void SaveCoin() { if (coin != null) Interface.Oxide.DataFileSystem.WriteObject(Name + "_ScrapCoin", coin); }
@@ -5993,6 +6021,435 @@ namespace Oxide.Plugins
                 return;
             }
             OpenWelcome(player, tab);
+        }
+
+        #endregion
+
+        #region Cupboard: Auto Upgrade and Raid Protection
+
+        // A panel over the tool cupboard's loot screen, in the plugin's own look (solid rounded cards, green buttons):
+        //   AUTO UPGRADE: the whole base goes up a grade, a few blocks at a time, paid from what's in the cupboard
+        //   (ported from AutoUpgrade 0.7.4; group discounts and speeds are set in the config).
+        //   RAID PROTECTION: pay SC per foundation per day; players then do a fifth of the damage to the base
+        //   (config: "Raid Protection: damage players do"), so raiding it costs 5x. Decay is not changed.
+        // Laid out on Rust's 1920x1080 inventory screen (which scales with the screen's height, centred), hanging from the
+        // bottom-middle of the screen, so it lines up with the cupboard's slots at any screen size.
+        private const string PermUpgrade = "cropcircles.upgrade";
+        private const string AuBg = "CropCircles.Cupboard", AuUnder = "CropCircles.Cupboard.Under";
+        private const float AuK = 720f / 1080f;
+        private const float AuPX = 1247, AuPY = 108, AuPW = 574, AuPH = 816;   // the panel (it covers Rust's LOOT heading)
+        private const float AuSX = 1258, AuSY = 547, AuS = 87, AuSG = 6;       // Rust's cupboard slots: 6 x 4, 87 wide, 6 apart
+        private const float AuM = 10, AuGap = 6, AuCW = 134, AuCH = 170, AuCY = 84, AuRowY = 260, AuProtY = 306;
+        private const string AuPanel = "#14111A", AuLine = "#35303D", AuChip = "#2A2433";
+        private const int AuToolSlot = 24;   // the cupboard's toolbox row (slots 24+) sits under the panel
+
+        private static readonly BuildingGrade.Enum[] AuTargets = { BuildingGrade.Enum.Wood, BuildingGrade.Enum.Stone, BuildingGrade.Enum.Metal, BuildingGrade.Enum.TopTier };
+        private static readonly string[] AuGradeLabel = { "WOOD", "STONE", "METAL", "HQM" };
+        private static readonly string[] AuGradeRes = { "wood", "stones", "metal.fragments", "metal.refined" };
+
+        private readonly Dictionary<ulong, BuildingPrivlidge> auViewing = new Dictionary<ulong, BuildingPrivlidge>();
+        private readonly Dictionary<ulong, int> auGen = new Dictionary<ulong, int>();
+        private readonly Dictionary<ulong, int> auDays = new Dictionary<ulong, int>();          // days picked on the raid protection card
+        private readonly Dictionary<ulong, string> auMsg = new Dictionary<ulong, string>();     // by cupboard: "Out of wood"...
+        private readonly Dictionary<ulong, long> auSig = new Dictionary<ulong, long>();
+        private readonly HashSet<ulong> auDirty = new HashSet<ulong>();
+        private readonly Dictionary<ulong, float> rpWarned = new Dictionary<ulong, float>();
+        private Dictionary<ulong, DateTime> raidProt = new Dictionary<ulong, DateTime>();       // by cupboard: protected until (UTC)
+        private Timer auWatch;
+
+        private static ulong AuId(BaseEntity e) => e != null && e.net != null ? e.net.ID.Value : 0;
+        private bool AuCanUse(BasePlayer p) => !config.AuNeedPermission || p.IsAdmin || permission.UserHasPermission(p.UserIDString, PermUpgrade);
+        private void AuSay(BasePlayer p, string title, string msg) { if (p != null && p.IsConnected) p.ChatMessage($"<color=#9BE33A>{title}</color> {msg}"); }
+
+        private void AuInit()
+        {
+            permission.RegisterPermission(PermUpgrade, this);
+            if (config.AuSpeeds == null) config.AuSpeeds = new Dictionary<string, int>();
+            if (config.AuDiscounts == null) config.AuDiscounts = new Dictionary<string, int>();
+            raidProt = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, DateTime>>(Name + "_RaidProtection") ?? new Dictionary<ulong, DateTime>();
+        }
+        private void AuStart()
+        {
+            auWatch = timer.Every(0.5f, AuWatchTick);
+            var now = DateTime.UtcNow;   // drop protection that ran out, or whose cupboard is gone
+            foreach (var id in raidProt.Keys.ToList())
+                if (raidProt[id] <= now || !(BaseNetworkable.serverEntities.Find(new NetworkableId(id)) is BuildingPrivlidge)) raidProt.Remove(id);
+            SaveProt();
+        }
+        private void AuUnload()
+        {
+            foreach (var j in auJobs.Values.ToList()) j.T?.Destroy();
+            SaveProt();
+            foreach (var p in BasePlayer.activePlayerList) AuHide(p);
+        }
+        private void SaveProt() => Interface.Oxide.DataFileSystem.WriteObject(Name + "_RaidProtection", raidProt);
+
+        // ---------------- costs (Rust's own numbers for each block) ----------------
+
+        private const System.Reflection.BindingFlags AuFlags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        private static object AuGet(object o, string name)
+        {
+            if (o == null) return null; var t = o.GetType();
+            var fi = t.GetField(name, AuFlags); if (fi != null) return fi.GetValue(o);
+            var pi = t.GetProperty(name, AuFlags); return pi != null ? pi.GetValue(o, null) : null;
+        }
+        private readonly Dictionary<long, List<KeyValuePair<int, int>>> auCost = new Dictionary<long, List<KeyValuePair<int, int>>>();
+        private List<KeyValuePair<int, int>> AuCost(BuildingBlock b, BuildingGrade.Enum g)
+        {
+            var key = (long)b.prefabID * 16 + (int)g;
+            List<KeyValuePair<int, int>> res; if (auCost.TryGetValue(key, out res)) return res;
+            res = new List<KeyValuePair<int, int>>();
+            try
+            {
+                object cg = null;
+                var gm = typeof(BuildingBlock).GetMethod("GetGrade", AuFlags, null, new[] { typeof(BuildingGrade.Enum), typeof(ulong) }, null);
+                if (gm != null) cg = gm.Invoke(b, new object[] { g, 0UL });
+                if (cg == null)
+                {
+                    var grades = AuGet(b.blockDefinition, "grades") as Array;
+                    if (grades != null) foreach (var x in grades) { var gb = AuGet(x, "gradeBase"); if (gb != null && (BuildingGrade.Enum)AuGet(gb, "type") == g && Convert.ToUInt64(AuGet(gb, "skin") ?? 0UL) == 0) { cg = x; break; } }
+                }
+                IEnumerable<ItemAmount> list = null;
+                if (cg != null)
+                {
+                    var cm = cg.GetType().GetMethods(AuFlags).FirstOrDefault(m => m.Name == "CostToBuild");
+                    if (cm != null) list = cm.Invoke(cg, cm.GetParameters().Length == 1 ? new object[] { BuildingGrade.Enum.None } : new object[0]) as IEnumerable<ItemAmount>;
+                    if (list == null) list = AuGet(cg, "costToBuild") as IEnumerable<ItemAmount>;
+                }
+                if (list != null) foreach (var a in list) if (a.itemDef != null) res.Add(new KeyValuePair<int, int>(a.itemDef.itemid, Mathf.CeilToInt(a.amount)));
+            }
+            catch (Exception ex) { PrintWarning("Reading a block's upgrade cost: " + ex.Message); }
+            auCost[key] = res; return res;
+        }
+        private static int AuHas(BuildingPrivlidge tc, int itemId) => tc == null || tc.inventory == null ? 0 : tc.inventory.itemList.Where(i => i.info.itemid == itemId).Sum(i => i.amount);
+        private static bool AuCanGo(BuildingBlock b, BuildingGrade.Enum g) => b != null && !b.IsDestroyed && b.grade < g;
+        private static List<BuildingBlock> AuBlocks(BuildingPrivlidge tc) { var bld = tc?.GetBuilding(); return bld == null ? new List<BuildingBlock>() : bld.buildingBlocks.Where(b => b != null && !b.IsDestroyed).ToList(); }
+        private static int AuPay(int amount, int disc) => disc >= 100 ? 0 : Mathf.CeilToInt(amount * (100 - disc) / 100f);
+        private class AuNeed { public int Blocks; public Dictionary<int, int> Items = new Dictionary<int, int>(); }
+        private AuNeed AuNeeded(BuildingGrade.Enum g, List<BuildingBlock> all, int disc)
+        {
+            var n = new AuNeed(); var raw = new Dictionary<int, int>();
+            foreach (var b in all) if (AuCanGo(b, g)) { n.Blocks++; foreach (var c in AuCost(b, g)) { int v; raw.TryGetValue(c.Key, out v); raw[c.Key] = v + c.Value; } }
+            foreach (var kv in raw) { var v = AuPay(kv.Value, disc); if (v > 0) n.Items[kv.Key] = v; }
+            return n;
+        }
+        // the player's discount and speed: the best of their permission groups' (groups not listed use the defaults)
+        private int AuDiscount(BasePlayer p)
+        {
+            var best = 0; int d;
+            foreach (var g in permission.GetUserGroups(p.UserIDString)) if (config.AuDiscounts.TryGetValue(g, out d)) best = Math.Max(best, d);
+            return Mathf.Clamp(best, 0, 100);
+        }
+        private int AuSpeedOf(BasePlayer p)
+        {
+            var best = Mathf.Clamp(config.AuSpeed, 1, 100); int s;
+            foreach (var g in permission.GetUserGroups(p.UserIDString)) if (config.AuSpeeds.TryGetValue(g, out s)) best = Math.Max(best, Mathf.Clamp(s, 1, 100));
+            return best;
+        }
+
+        // ---------------- upgrading, a few blocks each step ----------------
+
+        private class AuJob { public int Disc, Per, Done, Total, Skipped; public BuildingPrivlidge Tc; public BuildingGrade.Enum Grade; public ulong By; public Queue<BuildingBlock> Todo; public Timer T; }
+        private readonly Dictionary<ulong, AuJob> auJobs = new Dictionary<ulong, AuJob>();   // by cupboard
+        private void AuStartJob(BasePlayer p, BuildingPrivlidge tc, int gi)
+        {
+            if (auJobs.ContainsKey(AuId(tc))) return;
+            var g = AuTargets[gi]; var all = AuBlocks(tc); var centre = tc.transform.position;
+            var list = all.Where(b => AuCanGo(b, g)).OrderBy(b => (b.transform.position - centre).sqrMagnitude).ToList();   // nearest the cupboard first
+            if (list.Count == 0) return;
+            var disc = AuDiscount(p); var need = AuNeeded(g, all, disc);
+            if (need.Items.Any(kv => AuHas(tc, kv.Key) < kv.Value)) return;   // the card shows NOT ENOUGH
+            var rate = AuSpeedOf(p);   // up to 10 a second: one block at a time; faster: a few every tenth of a second
+            var job = new AuJob { Per = rate >= 10 ? Mathf.CeilToInt(rate / 10f) : 1, Disc = disc, Tc = tc, Grade = g, By = p.userID, Todo = new Queue<BuildingBlock>(list), Total = list.Count };
+            auJobs[AuId(tc)] = job;
+            AuSay(p, config.AuTitle, $"Upgrading {list.Count} blocks to {AuGradeLabel[gi]}.");
+            job.T = timer.Every(rate >= 10 ? 0.1f : 1f / rate, () => AuStep(job));
+            AuRefresh(tc);
+        }
+        private void AuStep(AuJob job)
+        {
+            var tc = job.Tc;
+            if (tc == null || tc.IsDestroyed) { AuEndJob(job, null); return; }
+            var by = BasePlayer.FindByID(job.By) ?? BasePlayer.FindSleeping(job.By);
+            for (var k = 0; k < job.Per && job.Todo.Count > 0; k++)
+            {
+                var b = job.Todo.Peek();
+                if (!AuCanGo(b, job.Grade)) { job.Todo.Dequeue(); job.Total = Math.Max(job.Done, job.Total - 1); continue; }
+                if (b.SecondsSinceAttacked < config.AuAttackedSeconds || b.IsUpgradeBlocked()) { job.Todo.Dequeue(); job.Skipped++; continue; }
+                if (Interface.CallHook("OnStructureUpgrade", b, by, job.Grade, 0UL) != null) { job.Todo.Dequeue(); job.Skipped++; continue; }   // other plugins can say no
+                var cost = AuCost(b, job.Grade).Select(c => new KeyValuePair<int, int>(c.Key, AuPay(c.Value, job.Disc))).Where(c => c.Value > 0).ToList();
+                var shortOf = cost.FirstOrDefault(c => AuHas(tc, c.Key) < c.Value);
+                if (shortOf.Value > 0) { AuEndJob(job, ItemManager.FindItemDefinition(shortOf.Key)?.displayName.english ?? "resources"); return; }
+                foreach (var c in cost) tc.inventory.Take(null, c.Key, c.Value);
+                job.Todo.Dequeue();
+                b.ChangeGradeAndSkin(job.Grade, 0, true, true);   // Rust's own upgrade: health, upkeep, the sound and effect
+                job.Done++;
+            }
+            if (job.Todo.Count == 0) { AuEndJob(job, null); return; }
+            AuRefresh(tc);
+        }
+        private void AuEndJob(AuJob job, string outOf)
+        {
+            job.T?.Destroy(); auJobs.Remove(AuId(job.Tc));
+            var p = BasePlayer.FindByID(job.By); var gl = AuGradeLabel[Array.IndexOf(AuTargets, job.Grade)];
+            if (outOf != null) AuSay(p, config.AuTitle, $"Stopped: the cupboard ran out of {outOf.ToLower()}. {job.Done} blocks were upgraded.");
+            else if (job.Todo.Count == 0) AuSay(p, config.AuTitle, $"Finished: {job.Done} blocks upgraded to {gl}.");
+            else AuSay(p, config.AuTitle, $"Stopped: {job.Done} blocks were upgraded.");
+            if (job.Skipped > 0) AuSay(p, config.AuTitle, $"{job.Skipped} blocks were skipped (recently damaged or something in the way).");
+            if (job.Tc != null && !job.Tc.IsDestroyed) { if (outOf != null) auMsg[AuId(job.Tc)] = "Out of " + outOf.ToLower() + ": put more in, then UPGRADE again"; AuRefresh(job.Tc); }
+        }
+
+        // how long the cupboard's contents keep the base from decaying: Rust caches it, so ask for a fresh number when it can
+        private static readonly System.Reflection.MethodInfo AuProtForce = typeof(BuildingPrivlidge).GetMethod("GetProtectedMinutes", AuFlags, null, new[] { typeof(bool) }, null);
+        private static float AuProtMinutes(BuildingPrivlidge tc)
+        {
+            try { if (AuProtForce != null) return Convert.ToSingle(AuProtForce.Invoke(tc, new object[] { true })); } catch { }
+            return tc.GetProtectedMinutes();
+        }
+
+        // ---------------- raid protection ----------------
+
+        private static int Foundations(BuildingPrivlidge tc) => AuBlocks(tc).Count(b => b.ShortPrefabName.StartsWith("foundation"));
+        private long RpPrice(int foundations, int days) => (long)Math.Ceiling(Math.Max(1, foundations) * Math.Max(0f, config.RpPerFoundation) * days);
+        private TimeSpan RpLeft(BuildingPrivlidge tc) { DateTime end; return tc != null && raidProt.TryGetValue(AuId(tc), out end) && end > DateTime.UtcNow ? end - DateTime.UtcNow : TimeSpan.Zero; }
+        private static string RpTime(TimeSpan t) => t.TotalHours >= 24 ? $"{(int)t.TotalDays}d {t.Hours}h" : t.TotalMinutes >= 60 ? $"{t.Hours}h {t.Minutes}m" : $"{Math.Max(1, (int)Math.Ceiling(t.TotalMinutes))}m";
+        private int RpDaysOf(BasePlayer p) { int d; return Mathf.Clamp(auDays.TryGetValue(p.userID, out d) ? d : 1, 1, Math.Max(1, config.RpMaxDays)); }
+        private void RpBuy(BasePlayer p, BuildingPrivlidge tc)
+        {
+            var days = RpDaysOf(p); var left = RpLeft(tc);
+            if (left.TotalDays + days > config.RpMaxBanked + 0.0001) { AuSay(p, "Raid Protection", $"A base can have at most {config.RpMaxBanked} days of protection left. It has {RpTime(left)}."); return; }
+            var price = RpPrice(Foundations(tc), days);
+            if (price > 0 && !TakeCoins(p, price)) { AuSay(p, "Raid Protection", $"<color=#FF8A8A>Not enough SC.</color> {days} day{(days == 1 ? "" : "s")} costs {price} SC; you have {CoinsOf(p)} SC."); return; }
+            raidProt[AuId(tc)] = DateTime.UtcNow + left + TimeSpan.FromDays(days);
+            SaveProt();
+            AuSay(p, "Raid Protection", $"Bought {days} day{(days == 1 ? "" : "s")} for {price} SC. This base is protected for {RpTime(RpLeft(tc))}.");
+            AuRefresh(tc);
+        }
+        // a protected base takes a fifth of the damage players do to it (bullets, melee, explosives, fire); decay is unchanged
+        private void RpScale(BaseCombatEntity entity, HitInfo info)
+        {
+            if (!config.RpEnabled || raidProt.Count == 0 || info == null) return;
+            var de = entity as DecayEntity; if (de == null || de.buildingID == 0) return;
+            var attacker = info.InitiatorPlayer; if (attacker == null || attacker.IsNpc) return;
+            if (info.damageTypes.GetMajorityDamageType() == Rust.DamageType.Decay) return;
+            var tc = BuildingManager.server.GetBuilding(de.buildingID)?.GetDominatingBuildingPrivilege(); if (tc == null) return;
+            DateTime end; if (!raidProt.TryGetValue(AuId(tc), out end) || end <= DateTime.UtcNow) return;
+            info.damageTypes.ScaleAll(Mathf.Clamp01(config.RpDamage));
+            if (!config.RpWarnRaiders || tc.IsAuthed(attacker)) return;
+            float last; if (rpWarned.TryGetValue(attacker.userID, out last) && Time.realtimeSinceStartup - last < 30f) return;
+            rpWarned[attacker.userID] = Time.realtimeSinceStartup;
+            AuSay(attacker, "Raid Protection", $"This base is protected for {RpTime(end - DateTime.UtcNow)}: your damage to it is cut to {Mathf.RoundToInt(Mathf.Clamp01(config.RpDamage) * 100)}%.");
+        }
+
+        // ---------------- hooks ----------------
+
+        private void OnLootEntity(BasePlayer p, BaseEntity e)
+        {
+            var tc = e as BuildingPrivlidge; if (!config.AuEnabled || p == null || tc == null || !AuCanUse(p) || !tc.IsAuthed(p)) return;
+            auViewing[p.userID] = tc; AuEmptyToolbox(p, tc);
+            NextTick(() => { if (p != null && auViewing.ContainsKey(p.userID)) AuShow(p, tc); });
+        }
+        private void OnLootEntityEnd(BasePlayer p, BaseCombatEntity e) { if (p != null && e is BuildingPrivlidge) AuHide(p); }
+        private object CanAcceptItem(ItemContainer c, Item i, int pos)
+        {   // nothing can go into the toolbox row while the panel covers it: it couldn't be taken back out
+            if (!config.AuEnabled || !config.AuNoTools || !(c?.entityOwner is BuildingPrivlidge) || pos < AuToolSlot) return null;
+            return ItemContainer.CanAcceptResult.CannotAccept;
+        }
+        private void AuKickTool(ItemContainer c, Item i)
+        {   // got in without picking a slot (shift-click): back to the player looking at the cupboard
+            var tc = c?.entityOwner as BuildingPrivlidge; if (!config.AuEnabled || !config.AuNoTools || tc == null || i == null || i.position < AuToolSlot) return;
+            NextTick(() =>
+            {
+                if (i == null || i.parent != c || i.position < AuToolSlot) return;
+                var who = auViewing.Where(kv => kv.Value == tc).Select(kv => BasePlayer.FindByID(kv.Key)).FirstOrDefault(q => q != null);
+                if (who != null) who.GiveItem(i); else i.Drop(tc.transform.position + Vector3.up, Vector3.zero);
+            });
+        }
+        private void AuEmptyToolbox(BasePlayer p, BuildingPrivlidge tc)
+        {
+            if (!config.AuNoTools || tc.inventory == null) return;
+            foreach (var it in tc.inventory.itemList.Where(x => x.position >= AuToolSlot).ToList()) p.GiveItem(it);
+        }
+        private void AuChanged(ItemContainer c)
+        {   // the cupboard's contents changed: redraw for whoever is looking (once per tick)
+            var tc = c?.entityOwner as BuildingPrivlidge; if (tc == null || auJobs.ContainsKey(AuId(tc)) || !auViewing.ContainsValue(tc)) return;
+            var id = AuId(tc); if (auDirty.Add(id)) NextTick(() => { auDirty.Remove(id); auMsg.Remove(id); AuRefresh(tc); });
+        }
+        // stacking onto a stack or taking part of one fires no hook, so open cupboards are also checked twice a second
+        private static long AuSigOf(BuildingPrivlidge tc) { long s = 0; if (tc.inventory != null) foreach (var i in tc.inventory.itemList) s = s * 31 + i.info.itemid * 7919L + i.amount * 13L + i.position; return s; }
+        private void AuWatchTick()
+        {
+            foreach (var tc in auViewing.Values.Where(t => t != null && !t.IsDestroyed).Distinct().ToList())
+            {
+                var id = AuId(tc); var s = AuSigOf(tc); long old;
+                if (auSig.TryGetValue(id, out old) && old != s && !auJobs.ContainsKey(id)) { auMsg.Remove(id); AuRefresh(tc); }
+                auSig[id] = s;
+            }
+        }
+
+        [ConsoleCommand("cropcircles.cupboard")]
+        private void CmdCupboard(ConsoleSystem.Arg arg)
+        {
+            var p = arg.Player(); if (p == null || arg.Args == null || arg.Args.Length == 0) return;
+            var a = arg.Args.Select(x => x.ToString()).ToArray();
+            BuildingPrivlidge tc;
+            if (!auViewing.TryGetValue(p.userID, out tc) || tc == null || tc.IsDestroyed || !AuCanUse(p) || !tc.IsAuthed(p)) return;
+            int n;
+            switch (a[0])
+            {
+                case "up": if (a.Length > 1 && int.TryParse(a[1], out n) && n >= 0 && n < 4) { auMsg.Remove(AuId(tc)); AuStartJob(p, tc, n); } return;
+                case "stop": { AuJob j; if (auJobs.TryGetValue(AuId(tc), out j)) AuEndJob(j, null); } return;
+                case "days": if (a.Length > 1 && int.TryParse(a[1], out n)) { auDays[p.userID] = Mathf.Clamp(RpDaysOf(p) + n, 1, Math.Max(1, config.RpMaxDays)); AuDraw(p, tc); } return;
+                case "buy": if (config.RpEnabled) RpBuy(p, tc); return;
+            }
+        }
+
+        // ---------------- the panel ----------------
+
+        // placed on the panel, measured from its top-left in 1080p pixels
+        private static CuiRectTransformComponent AuR(float x, float y, float w, float h) => new CuiRectTransformComponent
+        { AnchorMin = "0 1", AnchorMax = "0 1", OffsetMin = $"{F(x * AuK)} {F(-(y + h) * AuK)}", OffsetMax = $"{F((x + w) * AuK)} {F(-y * AuK)}" };
+        private void AuBox(CuiElementContainer c, string parent, string hex, float x, float y, float w, float h, float fade = 0f) =>
+            c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { Color = Hex(hex), FadeIn = fade }, AuR(x, y, w, h) } });
+        private void AuPic(CuiElementContainer c, string parent, string file, float x, float y, float w, float h, float fade = 0f)
+        { var r = Raw(file); r.FadeIn = fade; c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { r, AuR(x, y, w, h) } }); }
+        private void AuText(CuiElementContainer c, string parent, string text, float px, string color, float x, float y, float w, float h,
+            TextAnchor align = TextAnchor.MiddleLeft, string font = FontBold, float fade = 0f) =>
+            c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiTextComponent { Text = text, FontSize = Mathf.Max(6, Mathf.RoundToInt(px * AuK)), Font = font, Align = align, Color = color, FadeIn = fade }, AuR(x, y, w, h) } });
+        private void AuIcon(CuiElementContainer c, string parent, int itemId, float x, float y, float w, float h, float alpha = 1f) =>
+            c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = itemId, Color = $"1 1 1 {F(alpha)}" }, AuR(x, y, w, h) } });
+        private void AuHit(CuiElementContainer c, string parent, string cmd, float x, float y, float w, float h) =>
+            c.Add(new CuiElement { Parent = parent, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Command = cmd, Color = "0 0 0 0" }, AuR(x, y, w, h) } });
+        // a picture button: its surface, its label, and a clear button over both
+        private void AuBtn(CuiElementContainer c, string parent, string file, string label, float px, string color, string cmd, float x, float y, float w, float h)
+        {
+            AuPic(c, parent, file, x, y, w, h);
+            AuText(c, parent, label, px, color, x, y, w, h, TextAnchor.MiddleCenter);
+            if (!string.IsNullOrEmpty(cmd)) AuHit(c, parent, cmd, x, y, w, h);
+        }
+
+        private void AuHide(BasePlayer p)
+        {
+            auViewing.Remove(p.userID);
+            CuiHelper.DestroyUi(p, AuBg); CuiHelper.DestroyUi(p, AuUnder);
+        }
+        private void AuRefresh(BuildingPrivlidge tc) { foreach (var kv in auViewing.ToList()) if (kv.Value == tc) { var p = BasePlayer.FindByID(kv.Key); if (p != null) AuDraw(p, tc); } }
+
+        // the parts that don't change while the cupboard is open: the panel, the frame round Rust's slots, the title
+        private void AuShow(BasePlayer p, BuildingPrivlidge tc)
+        {
+            CuiHelper.DestroyUi(p, AuBg); CuiHelper.DestroyUi(p, AuUnder);
+            const float fade = 0.1f;   // fades in with Rust's inventory screen
+            var c = new CuiElementContainer();
+            var screen = new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((AuPX - 960) * AuK)} {F((1080 - AuPY - AuPH) * AuK)}", OffsetMax = $"{F((AuPX + AuPW - 960) * AuK)} {F((1080 - AuPY) * AuK)}" };
+            c.Add(new CuiElement { Parent = "Overlay", Name = AuBg, Components = { screen } });
+            // the panel down to the slots, then the frame round them (edges and the gaps between slots, never the slots)
+            float top = AuSY - AuPY, X0 = AuSX - AuPX, x1 = X0 + 6 * AuS + 5 * AuSG, y1 = top + 4 * AuS + 3 * AuSG;
+            AuBox(c, AuBg, AuPanel, 0, 0, AuPW, top, fade);
+            AuBox(c, AuBg, AuPanel, 0, top, X0, y1 - top, fade); AuBox(c, AuBg, AuPanel, x1, top, AuPW - x1, y1 - top, fade);
+            AuBox(c, AuBg, AuPanel, 0, y1, AuPW, AuPH - y1, fade);
+            for (var i = 1; i < 6; i++) AuBox(c, AuBg, AuPanel, X0 + i * (AuS + AuSG) - AuSG, top, AuSG, y1 - top, fade);
+            for (var j = 1; j < 4; j++) AuBox(c, AuBg, AuPanel, X0, top + j * (AuS + AuSG) - AuSG, x1 - X0, AuSG, fade);
+            // the top bar: logo, title, subtitle
+            AuPic(c, AuBg, "logo.png", 14, 14, 46, 46, fade);
+            AuText(c, AuBg, config.AuTitle, 26, ColNeon, 72, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker, fade);
+            AuText(c, AuBg, config.AuSubtitle, 14, ColMuted, 72, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular, fade);
+            AuBox(c, AuBg, AuLine, 0, 74, AuPW, 1, fade);
+            // behind the slots, in Rust's Under layer: Rust's inventory blur picks up what's under it, so an even dark area
+            c.Add(new CuiElement { Parent = "Under", Name = AuUnder, Components = { new CuiImageComponent { Color = Hex(AuPanel) }, screen } });
+            AuDraw(p, tc, c);   // the cards go in the same message, so everything appears together
+            CuiHelper.AddUi(p, c);
+        }
+
+        // the parts that change: drawn new, then the old ones removed (no blink)
+        private void AuDraw(BasePlayer p, BuildingPrivlidge tc, CuiElementContainer into = null)
+        {
+            if (p == null || tc == null || tc.IsDestroyed) return;
+            int g0; auGen.TryGetValue(p.userID, out g0); var old = AuBg + ".D" + g0; var name = AuBg + ".D" + (g0 + 1); auGen[p.userID] = g0 + 1;
+            var c = into ?? new CuiElementContainer();
+            c.Add(new CuiElement { Parent = AuBg, Name = name, Components = { new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" } } });
+            var all = AuBlocks(tc); AuJob job; auJobs.TryGetValue(AuId(tc), out job); var disc = AuDiscount(p);
+            AuText(c, name, "BASE", 12, ColMuted, AuPW - 200, 16, 186, 16, TextAnchor.MiddleRight);
+            AuText(c, name, $"{all.Count} BLOCKS", 17, ColText, AuPW - 200, 32, 186, 24, TextAnchor.MiddleRight);
+            // the four grade cards
+            for (var i = 0; i < 4; i++)
+            {
+                float x = AuM + i * (AuCW + AuGap), y = AuCY, w = AuCW; var g = AuTargets[i];
+                var resId = ItemManager.FindItemDefinition(AuGradeRes[i])?.itemid ?? 0;
+                var nd = AuNeeded(g, all, disc); int cost; nd.Items.TryGetValue(resId, out cost); var have = AuHas(tc, resId);
+                var ok = nd.Items.All(kv => AuHas(tc, kv.Key) >= kv.Value); var mine = job != null && job.Grade == g;
+                AuPic(c, name, "au_card.png", x, y, w, AuCH);
+                AuText(c, name, AuGradeLabel[i], 15, ColText, x + 12, y + 8, 80, 20);
+                if (disc > 0 && nd.Blocks > 0) AuText(c, name, disc >= 100 ? "FREE" : "-" + disc + "%", 13, ColNeon, x + w - 62, y + 8, 50, 20, TextAnchor.MiddleRight);
+                if (resId != 0) AuIcon(c, name, resId, x + w / 2 - 20, y + 30, 40, 40, nd.Blocks > 0 || mine ? 1f : 0.4f);
+                if (mine)
+                {
+                    AuText(c, name, "UPGRADING", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
+                    AuText(c, name, $"{job.Done} / {job.Total}", 22, ColText, x, y + 88, w, 24, TextAnchor.MiddleCenter);
+                    AuBox(c, name, AuChip, x + 12, y + 116, w - 24, 6);
+                    if (job.Done > 0) AuBox(c, name, "#9BE33A", x + 12, y + 116, (w - 24) * Mathf.Clamp01((float)job.Done / Math.Max(1, job.Total)), 6);
+                    AuBtn(c, name, "au_btn_stop.png", "STOP", 15, ColBad, "cropcircles.cupboard stop", x + 10, y + 132, 114, 30);
+                }
+                else if (nd.Blocks == 0)
+                {   // nothing left below this grade
+                    AuText(c, name, "ALL BLOCKS", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
+                    AuText(c, name, $"{AuGradeLabel[i]} OR BETTER", 14, ColMuted, x, y + 88, w, 24, TextAnchor.MiddleCenter);
+                    AuBtn(c, name, "au_btn_off.png", "DONE", 15, ColNeon, null, x + 10, y + 132, 114, 30);
+                }
+                else
+                {
+                    AuText(c, name, $"{nd.Blocks} BLOCKS", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
+                    AuText(c, name, "x" + cost.ToString("N0", CultureInfo.InvariantCulture), 22, ok ? ColText : ColBad, x, y + 88, w, 24, TextAnchor.MiddleCenter);
+                    AuText(c, name, ok ? $"TC HAS {have.ToString("N0", CultureInfo.InvariantCulture)}" : $"SHORT BY {Math.Max(0, cost - have).ToString("N0", CultureInfo.InvariantCulture)}", 12, ok ? ColMuted : ColBad, x, y + 112, w, 14, TextAnchor.MiddleCenter);
+                    if (!ok) AuBtn(c, name, "au_btn_off.png", "NOT ENOUGH", 13, ColBad, null, x + 10, y + 132, 114, 30);
+                    else if (job != null) AuBtn(c, name, "au_btn_off.png", "UPGRADE", 15, ColMuted, null, x + 10, y + 132, 114, 30);
+                    else AuBtn(c, name, "au_btn.png", "UPGRADE", 15, ColOnGreen, "cropcircles.cupboard up " + i, x + 10, y + 132, 114, 30);
+                }
+            }
+            // upkeep per 24 hours, and how long the cupboard's contents keep the base from decaying (Rust's own numbers)
+            AuPic(c, name, "au_row.png", AuM, AuRowY, 554, 40);
+            AuText(c, name, "UPKEEP / 24H", 13, ColText, AuM + 14, AuRowY, 110, 40);
+            var up = new List<ItemAmount>(); float mins = 0;
+            try { tc.CalculateUpkeepCostAmounts(up); mins = AuProtMinutes(tc); } catch { }
+            float ux = AuM + 124;
+            foreach (var u in up.Where(u => u.itemDef != null && u.amount > 0).Take(4))
+            {
+                AuIcon(c, name, u.itemDef.itemid, ux, AuRowY + 9, 22, 22);
+                AuText(c, name, "x" + Mathf.CeilToInt(u.amount).ToString("N0", CultureInfo.InvariantCulture), 14, ColText, ux + 25, AuRowY, 44, 40);
+                ux += 68;
+            }
+            var lasts = mins > 0; var keep = TimeSpan.FromMinutes(mins);
+            AuPic(c, name, lasts ? "au_chip_ok.png" : "au_chip_bad.png", AuM + 554 - 150, AuRowY + 6, 144, 28);
+            AuText(c, name, lasts ? "LASTS " + RpTime(keep) : "DECAYING", 13, lasts ? ColNeon : ColBad, AuM + 554 - 150, AuRowY + 6, 144, 28, TextAnchor.MiddleCenter);
+            // raid protection: bought here with SC, by the day
+            if (config.RpEnabled)
+            {
+                float y = AuProtY, rx = AuM + 554 - 12 - 170; var left = RpLeft(tc); var on = left > TimeSpan.Zero;
+                var f = Foundations(tc); var d = RpDaysOf(p); var price = RpPrice(f, d); var coins = CoinsOf(p);
+                var full = left.TotalDays + d > config.RpMaxBanked + 0.0001;
+                AuPic(c, name, "au_prot.png", AuM, y, 554, 98);
+                AuPic(c, name, "au_shield.png", AuM + 12, y + 12, 40, 40);
+                AuText(c, name, "RAID PROTECTION", 15, ColText, AuM + 62, y + 8, 290, 20);
+                AuText(c, name, on ? $"ON · {RpTime(left)} LEFT" : "OFF", 13, on ? ColNeon : ColMuted, AuM + 62, y + 28, 290, 18);
+                AuText(c, name, $"{f} FOUNDATIONS · {RpPrice(f, 1)} SC A DAY", 12, ColSoft, AuM + 62, y + 48, 290, 16);
+                AuText(c, name, config.RpText, 12, ColMuted, AuM + 62, y + 64, 290, 16, TextAnchor.MiddleLeft, FontRegular);
+                AuText(c, name, $"YOU HAVE {coins} SC", 12, ColMuted, AuM + 62, y + 80, 290, 14);
+                AuBtn(c, name, "au_sq.png", "-", 18, ColText, "cropcircles.cupboard days -1", rx, y + 12, 28, 28);
+                AuPic(c, name, "au_days.png", rx + 32, y + 12, 106, 28);
+                AuText(c, name, d == 1 ? "1 DAY" : $"{d} DAYS", 14, ColText, rx + 32, y + 12, 106, 28, TextAnchor.MiddleCenter);
+                AuBtn(c, name, "au_sq.png", "+", 18, ColText, "cropcircles.cupboard days 1", rx + 142, y + 12, 28, 28);
+                if (full) AuBtn(c, name, "au_buy_off.png", $"MAX {config.RpMaxBanked} DAYS", 14, ColMuted, null, rx, y + 50, 170, 34);
+                else if (coins < price) AuBtn(c, name, "au_buy_off.png", $"NEED {price} SC", 15, ColBad, null, rx, y + 50, 170, 34);
+                else AuBtn(c, name, "au_buy.png", $"BUY · {price} SC", 15, ColOnGreen, "cropcircles.cupboard buy", rx, y + 50, 170, 34);
+            }
+            // the cupboard heading, over Rust's slots
+            string msg; auMsg.TryGetValue(AuId(tc), out msg);
+            var used = tc.inventory == null ? 0 : tc.inventory.itemList.Count(i => i.position < 24);
+            AuText(c, name, "CUPBOARD", 15, ColText, AuM + 4, 408, 200, 31);
+            AuText(c, name, msg ?? $"{used} / 24 SLOTS", msg != null ? 12 : 13, msg != null ? ColBad : ColMuted, AuPW - 340, 408, 326, 31, TextAnchor.MiddleRight);
+            if (into != null) return;
+            CuiHelper.AddUi(p, c);
+            CuiHelper.DestroyUi(p, old);
         }
 
         #endregion
