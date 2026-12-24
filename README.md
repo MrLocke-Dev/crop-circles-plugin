@@ -320,7 +320,10 @@ recoloured purple, the boot socks and soles and the gloves a darker purple, wear
 `images/outfit_hoodie_skin.png`, `outfit_pants_skin.png`, `outfit_facemask_skin.png` (metal facemask),
 `outfit_chestplate_skin.png` (metal chest plate), `outfit_boots_skin.png`, `outfit_kilt_skin.png` (roadsign kilt) and
 `outfit_gloves_skin.png` (roadsign gloves). Each has a check render beside Rust's original (`outfit_<piece>_compare.png`).
-They aren't on the Workshop yet, so the plugin doesn't put them on anything yet.
+They're Workshop items 3862595293 (hoodie), 3862597355 (pants), 3862597707 (facemask), 3862598134 (chest plate),
+3862598650 (boots), 3862599031 (kilt) and 3862599476 (gloves), on every one of those items by default (`Outfit: Workshop skin on
+every ...`, 0 = off): when an item lands in any container, and on what players carry and wear when the plugin loads or they join.
+An item a player gave their own skin keeps it.
 `images/outfit_character.png` (`gen/outfit_view.py`) shows all seven worn together on a player, front, side, back and three-quarter, above Rust's originals.
 
 ## Monument teleport

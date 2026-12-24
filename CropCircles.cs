@@ -280,6 +280,13 @@ namespace Oxide.Plugins
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
             [JsonProperty("Small furnaces: Workshop skin on every small furnace (0 = off)")] public ulong FurnaceSkin = 3862566605;
             [JsonProperty("Sleeping bags: Workshop skin on every sleeping bag (beach towels and beds left alone) (0 = off)")] public ulong SleepingBagSkin = 3862569070;
+            [JsonProperty("Outfit: Workshop skin on every hoodie (0 = off)")] public ulong OutfitHoodieSkin = 3862595293;
+            [JsonProperty("Outfit: Workshop skin on every pair of pants (0 = off)")] public ulong OutfitPantsSkin = 3862597355;
+            [JsonProperty("Outfit: Workshop skin on every metal facemask (0 = off)")] public ulong OutfitFacemaskSkin = 3862597707;
+            [JsonProperty("Outfit: Workshop skin on every metal chest plate (0 = off)")] public ulong OutfitChestplateSkin = 3862598134;
+            [JsonProperty("Outfit: Workshop skin on every pair of boots (0 = off)")] public ulong OutfitBootsSkin = 3862598650;
+            [JsonProperty("Outfit: Workshop skin on every roadsign kilt (0 = off)")] public ulong OutfitKiltSkin = 3862599031;
+            [JsonProperty("Outfit: Workshop skin on every pair of roadsign gloves (0 = off)")] public ulong OutfitGlovesSkin = 3862599476;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Pisscord: copy in-game global chat into #general")] public bool PisscordGameChat = true;
             [JsonProperty("Pisscord: #general messages kept (the whole wipe, up to this many)")] public int PisscordKept = 2000;
@@ -671,6 +678,7 @@ namespace Oxide.Plugins
             SkinAllBoxes();                                    // and large wood boxes theirs
             SkinAllFurnaces();                                 // and furnaces theirs
             SkinAllSleepingBags();                             // and sleeping bags theirs
+            foreach (var p in BasePlayer.activePlayerList.ToList()) SkinPlayerItems(p);   // and the outfit on what players wear
             foreach (var p in BasePlayer.activePlayerList)       // desks already in inventories get the Dealers PC name too
                 foreach (var box in new[] { p.inventory.containerMain, p.inventory.containerBelt, p.inventory.containerWear })
                     if (box?.itemList != null) foreach (var it in box.itemList.ToList()) NameDeskItem(it);
@@ -736,6 +744,7 @@ namespace Oxide.Plugins
         private void OnPlayerConnected(BasePlayer player)
         {
             timer.Once(2f, () => PreloadImages(player));
+            timer.Once(3f, () => SkinPlayerItems(player));     // the outfit skins on what they wear
         }
 
         private readonly HashSet<ulong> wokeThisSession = new HashSet<ulong>();
@@ -2465,6 +2474,13 @@ namespace Oxide.Plugins
                 case "box.wooden": return config.SmallBoxSkin;
                 case "furnace": return config.FurnaceSkin;
                 case "sleepingbag": return config.SleepingBagSkin;
+                case "hoodie": return config.OutfitHoodieSkin;              // the Crop Circles outfit (images/outfit_*_skin.png)
+                case "pants": return config.OutfitPantsSkin;
+                case "metal.facemask": return config.OutfitFacemaskSkin;
+                case "metal.plate.torso": return config.OutfitChestplateSkin;
+                case "shoes.boots": return config.OutfitBootsSkin;
+                case "roadsign.kilt": return config.OutfitKiltSkin;
+                case "roadsign.gloves": return config.OutfitGlovesSkin;
                 default: return 0;
             }
         }
@@ -2474,6 +2490,15 @@ namespace Oxide.Plugins
             var skin = DefaultItemSkin(item.info.shortname);
             if (skin == 0) return;
             item.skin = skin; item.MarkDirty();
+            var owner = item.GetOwnerPlayer();                  // worn clothing: the player's look is redrawn for everyone
+            if (owner != null && item.parent == owner.inventory.containerWear) NextTick(() => { if (owner != null && !owner.IsDestroyed) owner.SendNetworkUpdate(); });
+        }
+        // what players already carry and wear when the plugin loads (or they join) gets the default skins too; own skins stay
+        private void SkinPlayerItems(BasePlayer player)
+        {
+            if (player?.inventory == null) return;
+            foreach (var c in new[] { player.inventory.containerMain, player.inventory.containerBelt, player.inventory.containerWear })
+                if (c?.itemList != null) foreach (var it in c.itemList.ToList()) SkinDefaultItem(it);
         }
 
         private void OnEntitySpawned(VendingMachine vm) { NextTick(() => SkinVending(vm)); }
