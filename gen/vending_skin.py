@@ -86,8 +86,8 @@ for side, a, b, size, rot, al in [('front', 0.50, 2.02, 0.30, 200, .22),
                                   ('right', -0.28, 2.05, 0.32, 160, .22), ('right', 0.36, 0.12, 0.30, -15, .22),
                                   ('top', 0.50, 0.30, 0.30, 200, .20), ('top', -0.50, -0.25, 0.28, 15, .20)]:
     put(side, LEAF, a, b, size, al, rot)
-# the front: the logo under the screen
-put('front', logo, 0.22, 1.03, 0.40)
+# the front: the logo, big, in the free space under the screen
+put('front', logo, 0.24, 1.03, 0.56)
 # both sides: the logo big, the name and "5x Monthly" under it
 for side, mid in [('left', 0.04), ('right', 0.04)]:
     put(side, logo, mid, 1.62, 0.48)
