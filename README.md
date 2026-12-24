@@ -243,3 +243,8 @@ Each time you sit at the desk the PC starts up (dark screen, logo, loading bar, 
 screen on its wallpaper: the time and date, your name, LOG IN and Shut down. LOG IN brings the desktop back as you
 left it. Config: `Dealer PC: start-up and log-in screens each time you sit down`, `start-up seconds`, `start-up title`,
 `log-in subtitle`.
+
+## Instant craft
+
+Crafting takes no time for everyone (config: `Instant craft for everyone`). Workbench levels and costs are Rust's own.
+Each blueprint's real craft time is put back when the plugin unloads.

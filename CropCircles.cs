@@ -268,6 +268,7 @@ namespace Oxide.Plugins
             [JsonProperty("ScrapCoin: fee on every buy and sell (0.02 = 2%)")] public float CoinFee = 0.02f;
             [JsonProperty("Dealer PC: Twitch Rivals desks open the dealer PC")] public bool LaptopEnabled = true;
             [JsonProperty("Dealer PC: desk item name (blank keeps Rust's name)")] public string DeskItemName = "Dealers PC";
+            [JsonProperty("Instant craft for everyone (crafting takes no time; workbenches and costs stay the same)")] public bool InstantCraft = true;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Dealer PC: start-up seconds")] public float PcBootSeconds = 2f;
             [JsonProperty("Dealer PC: start-up title")] public string PcBootTitle = "Crop Circles OS";
@@ -656,6 +657,7 @@ namespace Oxide.Plugins
             RegisterImages();
             LoadIcons();
             LoadPanelImages();
+            ApplyInstantCraft();
             SetBudStackSize();
             // give ImageLibrary a moment to have its copies ready, then preload for everyone already online
             timer.Once(5f, () => { foreach (var p in BasePlayer.activePlayerList) PreloadImages(p); });
@@ -667,6 +669,7 @@ namespace Oxide.Plugins
         private void Unload()
         {
             HsRefundAll();
+            RestoreCraftTimes();
             AuUnload();
             if (imgLoader != null) ServerMgr.Instance.StopCoroutine(imgLoader);
             SavePcState();
@@ -6245,6 +6248,31 @@ namespace Oxide.Plugins
                 return;
             }
             OpenWelcome(player, tab);
+        }
+
+        #endregion
+
+        #region Instant craft
+
+        // Every blueprint's craft time is set to 0 while the plugin is loaded, so everything crafts straight away for
+        // everyone (Rust still needs the right workbench and takes the same resources). The real times are put back when
+        // the plugin unloads.
+        private readonly Dictionary<ItemBlueprint, float> craftTimes = new Dictionary<ItemBlueprint, float>();
+        private void ApplyInstantCraft()
+        {
+            if (!config.InstantCraft) return;
+            foreach (var bp in ItemManager.bpList)
+            {
+                if (bp == null) continue;
+                if (!craftTimes.ContainsKey(bp)) craftTimes[bp] = bp.time;
+                bp.time = 0f;
+            }
+            Puts($"Instant craft: on for {craftTimes.Count} blueprints.");
+        }
+        private void RestoreCraftTimes()
+        {
+            foreach (var kv in craftTimes) if (kv.Key != null) kv.Key.time = kv.Value;
+            craftTimes.Clear();
         }
 
         #endregion
