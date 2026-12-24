@@ -874,7 +874,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_avatar.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_avatar.png", "pc_search.png", "pc_menu.png", "pc_menu_search.png", "pc_menu_search_on.png", "pc_power.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -2719,13 +2719,16 @@ namespace Oxide.Plugins
             var front = CurrentApp(player);
             // taskbar: the start button, then every running app (green line = in front, grey = open behind or minimised)
             var running = PcApps.Where(id => AppState(player, id) != PcApp.Closed).ToList();
-            var half = 24 + running.Count * 22;
+            var half = 111 + running.Count * 22;   // logo, search bar, then the running apps
             c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = $"{-half} 0", OffsetMax = $"{half} 36" } }, LaptopUi, PcTaskbarUi);
             Img(c, PcTaskbarUi, "logo.png", 12, 6, 24, 24, 36);
-            // (the logo is just a logo: clicking it does nothing)
+            Btn(c, PcTaskbarUi, "cropcircles.pc.menu", 6, 0, 36, 36, 36);   // the logo opens the app menu
+            Img(c, PcTaskbarUi, "pc_search.png", 48, 4, 160, 28, 36);   // and so does the search bar, ready to type
+            Txt(c, PcTaskbarUi, "Search", 12, FontRegular, TextAnchor.MiddleLeft, ColMuted, 78, 4, 120, 28, 36);
+            Btn(c, PcTaskbarUi, "cropcircles.pc.menu search", 48, 4, 160, 28, 36);
             for (var i = 0; i < running.Count; i++)
             {
-                var id = running[i]; var x = 50 + i * 44;
+                var id = running[i]; var x = 216 + i * 44;
                 AppIconEl(c, PcTaskbarUi, id, Rect(x + 6, 5, 26, 26, 36));
                 Btn(c, PcTaskbarUi, "cropcircles.pc.app taskbar " + id, x, 0, 38, 36, 36);
                 var on = id == front;
@@ -5431,8 +5434,7 @@ namespace Oxide.Plugins
             {
                 iconClick.Remove(player.userID);
                 SetApp(player, id, PcApp.Open);   // opens it, brings it back, or brings it to the front
-                CuiHelper.DestroyUi(player, PcStartUi);
-                startShown.Remove(player.userID);
+                PcMenuClose(player);
                 DrawPcApp(player);
                 return;
             }
@@ -5468,29 +5470,108 @@ namespace Oxide.Plugins
                     break;
                 default: return;
             }
-            CuiHelper.DestroyUi(player, PcStartUi);
+            PcMenuClose(player);
             DrawPcApp(player);
         }
 
-        // Start button: a small menu with Shut down, which gets you up from the desk.
-        [ConsoleCommand("cropcircles.pc.start")]
-        private void CmdPcStart(ConsoleSystem.Arg arg)
+        // The app menu (like Windows' Start), opened from the taskbar's logo or its search bar: a search box (click it to
+        // type, Enter to search), your pinned apps (click one to open it), and at the bottom your name and the power button
+        // (Shut down gets you up from the desk). The logo or search bar closes it again; opening an app closes it too.
+        private readonly HashSet<ulong> startShown = new HashSet<ulong>();
+        private readonly Dictionary<ulong, string> pcMenuQ = new Dictionary<ulong, string>();
+        private readonly HashSet<ulong> pcMenuEdit = new HashSet<ulong>();
+        private void PcMenuClose(BasePlayer player)
         {
-            var player = arg.Player();
-            if (player == null || !LaptopOpen(player)) return;
-            if (startShown.Remove(player.userID)) { CuiHelper.DestroyUi(player, PcStartUi); return; }
-            startShown.Add(player.userID);
+            startShown.Remove(player.userID); pcMenuQ.Remove(player.userID); pcMenuEdit.Remove(player.userID);
+            CuiHelper.DestroyUi(player, PcStartUi);
+        }
+        private void DrawPcMenu(BasePlayer player)
+        {
+            const float H = 440;
             var c = new CuiElementContainer();
-            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0.5 0.04167", AnchorMax = "0.5 0.04167", OffsetMin = "-130 42", OffsetMax = "70 130" } }, LaptopUi, PcStartUi);
-            Img(c, PcStartUi, "pc_window.png", 0, 0, 200, 88, 88);
-            Img(c, PcStartUi, "logo.png", 12, 10, 22, 22, 88);
-            Txt(c, PcStartUi, "Crop Circles", 12, FontBold, TextAnchor.MiddleLeft, ColText, 42, 4, 150, 34, 88);
-            Img(c, PcStartUi, "buy_off.png", 12, 46, 176, 32, 88);
-            Txt(c, PcStartUi, "Shut down", 12, FontBold, TextAnchor.MiddleCenter, ColText, 12, 46, 176, 32, 88);
-            Btn(c, PcStartUi, "cropcircles.pc.close", 12, 46, 176, 32, 88);
+            c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = $"0.5 {GlassBottom}", AnchorMax = $"0.5 {GlassBottom}", OffsetMin = "-210 46", OffsetMax = "210 486" } }, LaptopUi, PcStartUi);
+            Img(c, PcStartUi, "pc_menu.png", 0, 0, 420, 440, H);
+            string q; pcMenuQ.TryGetValue(player.userID, out q); q = q ?? "";
+            var editing = pcMenuEdit.Contains(player.userID);
+            Img(c, PcStartUi, editing ? "pc_menu_search_on.png" : "pc_menu_search.png", 20, 20, 380, 36, H);
+            if (editing)
+                c.Add(new CuiElement
+                {
+                    Parent = PcStartUi, Name = CuiHelper.GetGuid(),
+                    Components =
+                    {
+                        new CuiInputFieldComponent { Command = "cropcircles.pc.menuq", FontSize = 14, Font = FontRegular, Align = TextAnchor.MiddleLeft, Color = Hex("#F3EFFA"), CharsLimit = 30, Autofocus = true },
+                        new CuiNeedsKeyboardComponent(),
+                        Rect(52, 20, 336, 36, H)
+                    }
+                });
+            else
+            {
+                Txt(c, PcStartUi, q.Length > 0 ? q : "Search for apps", 14, FontRegular, TextAnchor.MiddleLeft, q.Length > 0 ? ColText : ColMuted, 52, 20, 336, 36, H);
+                Btn(c, PcStartUi, "cropcircles.pc.menu edit", 20, 20, 380, 36, H);
+            }
+            var found = PcApps.Where(id => q.Length == 0 || AppTitle(id).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            Txt(c, PcStartUi, q.Length == 0 ? "Pinned" : "Results", 14, FontBold, TextAnchor.MiddleLeft, ColText, 24, 70, 200, 22, H);
+            if (q.Length > 0)
+            {
+                Txt(c, PcStartUi, "Clear", 12, FontBold, TextAnchor.MiddleRight, ColNeon, 316, 70, 80, 22, H);
+                Btn(c, PcStartUi, "cropcircles.pc.menu clear", 316, 70, 80, 22, H);
+            }
+            if (found.Count == 0) Txt(c, PcStartUi, $"No apps match \"{q}\"", 13, FontRegular, TextAnchor.MiddleCenter, ColMuted, 20, 140, 380, 40, H);
+            for (var i = 0; i < found.Count; i++)
+            {
+                float x = 20 + (i % 4) * 95, y = 102 + (i / 4) * 90;
+                AppIconEl(c, PcStartUi, found[i], Rect(x + 27.5f, y + 6, 40, 40, H));
+                Txt(c, PcStartUi, AppTitle(found[i]), 12, FontBold, TextAnchor.MiddleCenter, ColText, x, y + 50, 95, 20, H);
+                Btn(c, PcStartUi, "cropcircles.pc.menu open " + found[i], x, y, 95, 76, H);
+            }
+            // at the bottom: you, and the power button (Shut down)
+            Img(c, PcStartUi, "pc_avatar.png", 24, 394, 32, 32, H);
+            Txt(c, PcStartUi, Clean(player.displayName, 24), 14, FontBold, TextAnchor.MiddleLeft, ColText, 66, 380, 260, 60, H);
+            Img(c, PcStartUi, "pc_power.png", 364, 394, 32, 32, H);
+            Btn(c, PcStartUi, "cropcircles.pc.close", 360, 390, 40, 40, H);
+            CuiHelper.DestroyUi(player, PcStartUi);
             CuiHelper.AddUi(player, c);
         }
-        private readonly HashSet<ulong> startShown = new HashSet<ulong>();
+
+        [ConsoleCommand("cropcircles.pc.menu")]
+        private void CmdPcMenu(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !LaptopOpen(player) || pcLocked.Contains(player.userID)) return;
+            var open = startShown.Contains(player.userID);
+            switch (arg.GetString(0))
+            {
+                case "": if (open) { PcMenuClose(player); return; } break;   // the logo: open or close
+                case "search": if (open) { PcMenuClose(player); return; } pcMenuEdit.Add(player.userID); break;   // the search bar: open, ready to type
+                case "edit": if (!open) return; pcMenuEdit.Add(player.userID); break;
+                case "clear": if (!open) return; pcMenuQ.Remove(player.userID); break;
+                case "open":
+                {
+                    var id = arg.GetString(1);
+                    if (!open || Array.IndexOf(PcApps, id) < 0) return;
+                    PcMenuClose(player);
+                    SetApp(player, id, PcApp.Open);   // opens it, brings it back, or brings it to the front
+                    DrawPcApp(player);
+                    return;
+                }
+                default: return;
+            }
+            startShown.Add(player.userID);
+            DrawPcMenu(player);
+        }
+
+        // the menu's search box: Enter (or clicking away) shows the apps that match and lets go of the keyboard
+        [ConsoleCommand("cropcircles.pc.menuq")]
+        private void CmdPcMenuQ(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player == null || !LaptopOpen(player) || !startShown.Contains(player.userID)) return;
+            var q = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args), 30);
+            pcMenuEdit.Remove(player.userID);
+            if (q.Length > 0) pcMenuQ[player.userID] = q; else pcMenuQ.Remove(player.userID);
+            DrawPcMenu(player);
+        }
 
         // Silk Road's market: "Shop by category" on the left (Wanted, Clones for sale, Your buds, then the strains you
         // carry), and a scrolling grid of listing cards for the picked category. Selling all/by deal is the bar below.
@@ -5794,6 +5875,7 @@ namespace Oxide.Plugins
         private void ResetPc(ulong id)
         {
             pcApps.Remove(id); pcZ.Remove(id); tokeView.Remove(id); tubeView.Remove(id); pcChan.Remove(id);
+            startShown.Remove(id); pcMenuQ.Remove(id); pcMenuEdit.Remove(id);
         }
 
         private void CloseLaptop(BasePlayer player)

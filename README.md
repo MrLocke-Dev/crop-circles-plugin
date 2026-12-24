@@ -248,3 +248,9 @@ stays open once you get up (windows, Toke's page and history, GrowTube's page an
 
 Crafting takes no time for everyone (config: `Instant craft for everyone`). Workbench levels and costs are Rust's own.
 Each blueprint's real craft time is put back when the plugin unloads.
+
+## Dealer PC app menu
+
+Next to the logo on the taskbar there's a search bar, like Windows. Clicking the logo or the search bar opens the app
+menu: a search box (click to type, Enter to search), the pinned apps (click one to open it), and at the bottom your
+name and a power button (Shut down). Clicking the logo or search bar again closes it.
