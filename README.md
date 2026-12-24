@@ -350,4 +350,4 @@ on the welcome panel's Commands tab.
 texture: the roller drum, its end caps, the brackets and the two riveted steel bands neon green; everything else (slats,
 plank, rails, gaps, rope, hinges, graffiti) one flat purple, the double door's panel colour; rust kept; weed leaves on the
 slats. Upload it in Rust's Workshop
-editor. Once it has a Workshop ID, the plugin can put it on every garage door by default.
+editor. It's Workshop item 3862607270, and the plugin puts it on every garage door by default (config key `Garage doors: Workshop skin on every garage door`, 0 = off).

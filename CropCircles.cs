@@ -282,6 +282,7 @@ namespace Oxide.Plugins
             [JsonProperty("Sleeping bags: Workshop skin on every sleeping bag (beach towels and beds left alone) (0 = off)")] public ulong SleepingBagSkin = 3862569070;
             [JsonProperty("Armored doors: Workshop skin on every armored door (0 = off)")] public ulong DoorSkin = 3862602215;
             [JsonProperty("Armored double doors: Workshop skin on every armored double door (0 = off)")] public ulong DoubleDoorSkin = 3862603478;
+            [JsonProperty("Garage doors: Workshop skin on every garage door (0 = off)")] public ulong GarageDoorSkin = 3862607270;
             [JsonProperty("Outfit: Workshop skin on every hoodie (0 = off)")] public ulong OutfitHoodieSkin = 3862595293;
             [JsonProperty("Outfit: Workshop skin on every pair of pants (0 = off)")] public ulong OutfitPantsSkin = 3862597355;
             [JsonProperty("Outfit: Workshop skin on every metal facemask (0 = off)")] public ulong OutfitFacemaskSkin = 3862597707;
@@ -2479,6 +2480,7 @@ namespace Oxide.Plugins
                 case "sleepingbag": return config.SleepingBagSkin;
                 case "door.hinged.toptier": return config.DoorSkin;
                 case "door.double.hinged.toptier": return config.DoubleDoorSkin;
+                case "wall.frame.garagedoor": return config.GarageDoorSkin;
                 case "hoodie": return config.OutfitHoodieSkin;              // the Crop Circles outfit (images/outfit_*_skin.png)
                 case "pants": return config.OutfitPantsSkin;
                 case "metal.facemask": return config.OutfitFacemaskSkin;
@@ -2555,10 +2557,10 @@ namespace Oxide.Plugins
         private void SkinDoor(Door door)
         {
             if (door == null || door.IsDestroyed || door.skinID != 0) return;
-            var skin = door.ShortPrefabName == "door.hinged.toptier" ? config.DoorSkin : door.ShortPrefabName == "door.double.hinged.toptier" ? config.DoubleDoorSkin : 0UL;
+            var skin = door.ShortPrefabName == "door.hinged.toptier" ? config.DoorSkin : door.ShortPrefabName == "door.double.hinged.toptier" ? config.DoubleDoorSkin : door.ShortPrefabName == "wall.frame.garagedoor" ? config.GarageDoorSkin : 0UL;
             if (skin != 0) Reskin(door, skin);
         }
-        private void SkinAllDoors() { if (config.DoorSkin != 0 || config.DoubleDoorSkin != 0) foreach (var d in BaseNetworkable.serverEntities.OfType<Door>().ToList()) SkinDoor(d); }
+        private void SkinAllDoors() { if (config.DoorSkin != 0 || config.DoubleDoorSkin != 0 || config.GarageDoorSkin != 0) foreach (var d in BaseNetworkable.serverEntities.OfType<Door>().ToList()) SkinDoor(d); }
 
         // The Twitch Rivals desk item shows as "Dealers PC" in inventories (config: "Dealer PC: desk item name"). Rust shows
         // an item's custom name in place of its own, so it's set when the item lands in any container. The placed desk's own
