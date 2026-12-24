@@ -13,13 +13,45 @@ BODY, EDGE, NEON, DEEP = (0x1E, 0x1A, 0x26), (0x35, 0x30, 0x3D), (0x9B, 0xE3, 0x
 #    scratches, grime, red parts, rubber and everything else stay as they are. Each colour keeps its light and dark
 #    (the paint's wear) by scaling the new colour by how light each pixel is next to that paint's usual lightness.
 src = Image.open(os.path.join(R, 'models', 'vendingmachine_bc.png')).convert('RGB'); S = src.size[0]
+# Rust's graffiti ("Refreshing" on the front, "MAKE IT SAFE! HA HA HA" on the back) becomes "Crop Circles" in the same
+# chalky style: the old writing is painted out from the paint round it, then ours is written in the same off-white chalk,
+# the front in a brush script with its underline (Kaushan Script), the back in hand-written caps (Permanent Marker),
+# so it turns green with the rest of the white. Both fonts: SIL Open Font License (gen/fonts).
+import cv2
+FONTS = os.path.join(G, 'fonts')
+a0 = np.asarray(src).copy(); hsv = cv2.cvtColor(a0, cv2.COLOR_RGB2HSV)
+chalk = ((hsv[..., 1] < 70) & (hsv[..., 2] > 120)).astype(np.uint8)
+erase = np.zeros(chalk.shape, np.uint8)
+for x0, y0, x1, y1 in [(426, 762, 534, 812), (878, 918, 952, 992)]: erase[y0:y1, x0:x1] = chalk[y0:y1, x0:x1]
+erase = cv2.dilate(erase, np.ones((3, 3), np.uint8), iterations=2)
+a0 = cv2.inpaint(a0, erase * 255, 5, cv2.INPAINT_TELEA)
+def chalk_text(arr, text, font, size, cx, cy, rot, underline=False, max_w=None, bold=0):
+    f = ImageFont.truetype(os.path.join(FONTS, font), size)
+    if max_w:
+        while f.getbbox(text)[2] - f.getbbox(text)[0] > max_w and size > 6: size -= 1; f = ImageFont.truetype(os.path.join(FONTS, font), size)
+    lines = text.split('\n'); boxes = [f.getbbox(l) for l in lines]; lh = int(size * 1.0)
+    w = max(b[2] - b[0] for b in boxes) + 12; h = lh * len(lines) + (10 if underline else 0) + 12
+    t = Image.new('L', (w, h), 0); d = ImageDraw.Draw(t)
+    for i, (l, b) in enumerate(zip(lines, boxes)): d.text(((w - (b[2] - b[0])) // 2 - b[0], 6 + i * lh - b[1] + (lh - (b[3] - b[1])) // 2), l, font=f, fill=255, stroke_width=bold, stroke_fill=255)
+    if underline: d.line([(4, h - 9), (w - 2, h - 11)], fill=255, width=max(1, size // 10))
+    t = t.rotate(rot, resample=Image.BICUBIC, expand=True)
+    m = np.asarray(t).astype(np.float32) / 255
+    rng = np.random.default_rng(7); m *= np.clip(0.55 + 0.6 * rng.random(m.shape), 0, 1)   # chalky, like Rust's
+    m = cv2.GaussianBlur(m, (0, 0), 0.5)
+    x, y = int(cx - m.shape[1] / 2), int(cy - m.shape[0] / 2); reg = arr[y:y + m.shape[0], x:x + m.shape[1]].astype(np.float32)
+    ink = np.array([228, 228, 222], np.float32)
+    arr[y:y + m.shape[0], x:x + m.shape[1]] = (reg * (1 - m[..., None]) + ink * m[..., None]).astype(np.uint8)
+chalk_text(a0, 'Crop Circles', 'KaushanScript.ttf', 24, 481, 793, 2, underline=True, max_w=98, bold=1)
+chalk_text(a0, 'CROP\nCIRCLES!', 'PermanentMarker.ttf', 13, 914, 950, 28)
+src = Image.fromarray(a0)
 rgb = np.asarray(src).astype(np.float32) / 255
 mx, mn = rgb.max(2), rgb.min(2); val = mx; sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
 r_, g_, b_ = rgb[..., 0], rgb[..., 1], rgb[..., 2]; dl = np.maximum(mx - mn, 1e-6)
 hue = np.where(mx == r_, ((g_ - b_) / dl) % 6, np.where(mx == g_, (b_ - r_) / dl + 2, (r_ - g_) / dl + 4)) * 60
 def ramp(x, a, b): return np.clip((x - a) / (b - a), 0, 1)
 blue = ramp(sat, .18, .32) * ramp(hue, 170, 182) * (1 - ramp(hue, 218, 230))               # the blue paint
-white = (1 - ramp(sat, .14, .24)) * ramp(val, .50, .62)                                      # the white paint
+white = (1 - ramp(sat, .16, .28)) * ramp(val, .36, .46)                                      # the white paint (dirty white too)
+white[80:232, 700:862] = 0                                                                   # but not the screen's grey frame
 lum = rgb @ np.array([.299, .587, .114], np.float32)
 def paint(mask, hexcol):
     ref = np.median(lum[mask > .9]); col = np.array(hexcol, np.float32) / 255
@@ -28,6 +60,7 @@ PAINT_BLUE, PAINT_WHITE = (0x2A, 0x24, 0x33), NEON          # blue -> the UI's p
 out = rgb * (1 - blue[..., None] - white[..., None]).clip(0, 1) + paint(blue, PAINT_BLUE) * blue[..., None] + paint(white, PAINT_WHITE) * white[..., None]
 img = Image.fromarray((out * 255).astype(np.uint8)).convert('RGBA')
 BODYMASK = blue > .5   # leaves only go on the (once blue) paint
+BODYMASK[758:816, 418:540] = False; BODYMASK[912:996, 872:958] = False   # and never over the writing
 
 # 2. decals, placed in metres on each side and mapped into the texture (u = a*x + b, v = c*y + d, from the model)
 leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
@@ -47,6 +80,7 @@ def put(side, pic, a, b, size, alpha=1.0, rot=0, only_body=True):
     # centre (a, b) in metres, size in metres (width); drawn upright on that side, kept inside the panel
     w = int(abs(SIDES[side][0]) * size * S); h = int(w * pic.size[1] / pic.size[0])
     p = pic.resize((w, h), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True)
+    alpha = min(0.75, alpha * 3.0)   # the leaves, stronger than the UI panels' faint ones
     if alpha < 1: p.putalpha(p.split()[3].point(lambda v: int(v * alpha)))
     x, y = px(side, a, b); layer = Image.new('RGBA', img.size, (0, 0, 0, 0)); layer.alpha_composite(p, (int(x - p.size[0] / 2), int(y - p.size[1] / 2)))
     m = clip_mask(side)
@@ -93,7 +127,7 @@ for side, a, b, size, rot, al in [('front', 0.50, 2.02, 0.30, 200, .22),
 for side, a, b, size, rot, al in [('left', 0.04, 1.25, 0.62, 8, .16), ('right', 0.04, 1.25, 0.62, -8, .16),
                                   ('left', 0.30, 0.55, 0.22, 35, .20), ('left', -0.24, 1.85, 0.20, -25, .20), ('left', -0.22, 0.70, 0.16, 60, .18),
                                   ('right', -0.22, 0.55, 0.22, -35, .20), ('right', 0.32, 1.85, 0.20, 25, .20), ('right', 0.30, 0.70, 0.16, -60, .18),
-                                  ('front', 0.24, 1.03, 0.42, 0, .20), ('front', 0.06, 0.82, 0.14, -30, .18), ('front', 0.50, 1.28, 0.13, 30, .18),
+                                  ('front', 0.50, 1.28, 0.13, 30, .18),
                                   ('top', 0.00, 0.04, 0.36, 90, .18), ('top', -0.40, 0.28, 0.16, 140, .18), ('top', 0.38, -0.22, 0.16, -40, .18)]:
     put(side, LEAF, a, b, size, al, rot)
 img.convert('RGB').resize((2048, 2048), Image.LANCZOS).save(os.path.join(D, 'vending_skin.png'))
