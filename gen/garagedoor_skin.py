@@ -21,14 +21,24 @@ paint[:150, :1180] = 0                                                     # the
 steel = np.zeros_like(lum); steel[400:522, :1782] = 1; steel[1800:1922, :1782] = 1      # the two riveted steel bands
 steel *= paint * (1 - ramp(s, .2, .3)) * (1 - ramp(v, .5, .6))                         # their grey metal only
 steel = cv2.GaussianBlur(steel, (0, 0), 1)
-slat = paint * (1 - steel)
+# the roller drum at the top (the maroon sheet on the right), its round end cap and the brackets holding it: neon, rust kept
+yy, xx = np.mgrid[:lum.shape[0], :lum.shape[1]]
+drust = band(h, 8, 12, 30, 34) * ramp(s, .45, .55)                         # rust on the drum (the drum itself is maroon, hue ~2)
+drum = ((xx >= 1768) & (yy >= 410)).astype(np.float32) * (1 - drust) * ramp(v, .06, .12)
+cap = (((xx - 1379) ** 2 + (yy - 82) ** 2) < 87 ** 2).astype(np.float32) * ramp(v, .12, .2) * ramp(s, .3, .4)
+brk = (((xx >= 1385) & (yy < 165)) | ((xx >= 1760) & (yy < 410))).astype(np.float32) * (1 - cap)
+brk *= (1 - drust) * (1 - (1 - ramp(s, .06, .12)) * ramp(v, .6, .68)) * ramp(v, .06, .12)   # not rust, not the white gap
+roll = cv2.GaussianBlur(np.clip(drum + brk, 0, 1) * (1 - cap), (0, 0), 1)
+cap = cv2.GaussianBlur(cap, (0, 0), 1)
+paint = np.maximum(paint, np.maximum(roll, cap)); steel = steel * (1 - roll) * (1 - cap)
+slat = paint * (1 - steel) * (1 - roll) * (1 - cap)
 def col(mask, c, gain):
     ref = np.median(lum[mask > .5]); return np.clip(np.array(c, np.float32) / 255 * gain * (lum / ref)[..., None], 0, 1)
-out = rgb * (1 - paint)[..., None] + col(slat, PURPLE, 1.25) * slat[..., None] + col(steel, NEON, 1.0) * steel[..., None]
+out = rgb * (1 - paint)[..., None] + col(slat, PURPLE, 1.25) * slat[..., None] + col(steel, NEON, 1.0) * steel[..., None] + col(roll, NEON, 1.0) * roll[..., None] + col(cap, NEON, 1.0) * cap[..., None]
 img = Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).convert('RGBA')
 leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
 tint = Image.new('RGBA', leaf.size, NEON + (255,)); tint.putalpha(leaf.split()[3]); leaf = tint
-OK = slat > .5; OK[:, 1782:] = False                                       # leaves on the slats, not the rails
+OK = slat > .5; OK[:, 1640:] = False; OK[:, 1782:] = False                                       # leaves on the slats, not the rails
 def put(cx, cy, size, rot=0, alpha=.6):
     p = leaf.resize((size, size), Image.LANCZOS).rotate(rot, resample=Image.BICUBIC, expand=True)
     p.putalpha(p.split()[3].point(lambda a: int(a * alpha)))
