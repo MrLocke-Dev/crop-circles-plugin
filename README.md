@@ -214,3 +214,17 @@ Opening a tool cupboard you're authorised on shows a panel over Rust's loot scre
   Price = foundations × `Raid Protection: SC per foundation per day` × days. While it's on, players do a fifth of the
   damage to everything in the base (`Raid Protection: damage players do`, 0.2 = raids cost 5x). Decay is unchanged.
   Raiders get a chat note. Saved in `data/CropCircles_RaidProtection.json`, cleared on wipe.
+
+## Redraws
+
+UI is only sent when it changes. Every redraw is compared with what the player already has, and parts that look the
+same aren't sent again:
+
+- **Dealer PC:** opening, closing, minimising or focusing a window only draws that window (and the taskbar, if it
+  changed). The other windows stay as they are. A window whose contents look the same isn't redrawn.
+- **High Stakes:** the live layer is sent only on ticks where it changed. When someone bets or cashes out, other
+  players only get the live layer, not the whole browser.
+- **Silk Road / Armory:** the countdown only redraws buttons whose text changed.
+- **Kits:** claiming one redraws only the Kits page.
+- **Cupboard panel:** each card, the block count, upkeep, raid protection and the heading are separate parts, so an
+  upgrade in progress only redraws its own card (and whatever else actually changed).

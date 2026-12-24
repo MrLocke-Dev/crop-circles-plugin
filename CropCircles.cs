@@ -715,6 +715,7 @@ namespace Oxide.Plugins
             sellCooldown.Remove(player.userID);
             orderCooldown.Remove(player.userID);
             srSellBtns.Remove(player.userID);
+            uiMemo.Remove(player.userID); pcShown.Remove(player.userID); pcFocus.Remove(player.userID);
             auViewing.Remove(player.userID);
             auDays.Remove(player.userID);
         }
@@ -2004,6 +2005,7 @@ namespace Oxide.Plugins
             CloseLaptop(player);
             openTab[player.userID] = tab;
             CuiHelper.DestroyUi(player, RootUi);
+            UiForget(player, RootUi);
 
             var c = new CuiElementContainer();
             c.Add(new CuiPanel
@@ -2076,6 +2078,7 @@ namespace Oxide.Plugins
         {
             CuiHelper.DestroyUi(player, NavUi);
             CuiHelper.DestroyUi(player, ContentUi);
+            UiForget(player, RootUi);   // the pages are drawn again: their parts are new
             var c = new CuiElementContainer();
             var inPlace = config.SwitchTabsInPlace;
 
@@ -2116,6 +2119,17 @@ namespace Oxide.Plugins
             }
             page = ContentUi;
             CuiHelper.AddUi(player, c);
+        }
+
+        // Just the Kits page, after a claim (the tabs and the other pages stay as they are).
+        private void RedrawKitsPage(BasePlayer player)
+        {
+            var c = new CuiElementContainer();
+            var was = page; page = PageName("kits");
+            Container(c, ContentUi, page, 0, 0, ContentW, ContentH, ContentH);
+            DrawKits(c, player);
+            page = was;
+            UiSend(player, RootUi, PageName("kits"), c);
         }
 
         // Moves existing elements in or out of view with Rust's in-place UI update ("update": true).
@@ -2373,6 +2387,7 @@ namespace Oxide.Plugins
             CuiHelper.DestroyUi(player, RootUi);
             openTab.Remove(player.userID);
             CuiHelper.DestroyUi(player, LaptopUi);
+            PcForget(player);   // drawn from scratch
             laptopDesk[player.userID] = desk;
             PowerDesk(desk);   // switched on as you sit down
             if (player.IsAdmin && config.LaptopNoPower) DeskReport(desk);
@@ -2504,10 +2519,31 @@ namespace Oxide.Plugins
         private static string PcContent(string id) => LaptopContentUi + "." + id;   // (the Dealer.net page itself is LaptopContentUi, inside Toke Browser)
 
         // Draws the whole desktop's windows and the taskbar from the player's app states.
+        // Brings the desktop up to date. Only what changed is drawn again: the taskbar if it looks different, a window that
+        // is new or has to come to the front, and a window whose contents look different (drawn in place). The others stay.
+        private readonly Dictionary<ulong, List<string>> pcShown = new Dictionary<ulong, List<string>>();   // windows on screen, back to front
+        private readonly Dictionary<ulong, HashSet<string>> pcFocus = new Dictionary<ulong, HashSet<string>>();   // windows with the click-to-front cover
+        private void PcForget(BasePlayer player)   // the whole PC screen is gone (or about to be drawn from scratch)
+        {
+            if (player == null) return;
+            List<string> shown; if (pcShown.TryGetValue(player.userID, out shown)) foreach (var id in shown) UiForget(player, PcFrame(id), true);
+            pcShown.Remove(player.userID); pcFocus.Remove(player.userID);
+            UiForget(player, "pc", true);
+        }
+        // a window behind the front one has a clear cover: the first click on it just brings it to the front
+        private void PcFocusCover(BasePlayer player, string id, bool on, CuiElementContainer into = null)
+        {
+            HashSet<string> set; if (!pcFocus.TryGetValue(player.userID, out set)) pcFocus[player.userID] = set = new HashSet<string>();
+            var name = PcSlot(id) + ".Focus";
+            if (!on) { if (set.Remove(id)) CuiHelper.DestroyUi(player, name); return; }
+            if (into == null) CuiHelper.DestroyUi(player, name);
+            set.Add(id);
+            var c = into ?? new CuiElementContainer();
+            c.Add(new CuiButton { Button = { Command = "cropcircles.pc.app focus " + id, Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }, Text = { Text = "" } }, PcSlot(id), name);
+            if (into == null) CuiHelper.AddUi(player, c);
+        }
         private void DrawPcApp(BasePlayer player)
         {
-            foreach (var id in PcApps) CuiHelper.DestroyUi(player, PcSlot(id));
-            CuiHelper.DestroyUi(player, PcTaskbarUi);
             var c = new CuiElementContainer();
             var front = CurrentApp(player);
             // taskbar: the start button, then every running app (green line = in front, grey = open behind or minimised)
@@ -2524,15 +2560,40 @@ namespace Oxide.Plugins
                 var on = id == front;
                 c.Add(new CuiPanel { Image = { Color = on ? "0.608 0.890 0.227 1" : "0.66 0.62 0.72 1" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = on ? $"{x + 12} 2" : $"{x + 15} 2", OffsetMax = on ? $"{x + 26} 4" : $"{x + 23} 4" } }, PcTaskbarUi);
             }
-            // the open windows, back to front
-            foreach (var id in PcZ(player).ToList())
+            UiSend(player, "pc", PcTaskbarUi, c);
+            // the open windows, back to front. Windows already up keep their place while they're in the wanted order from
+            // the back (a window that comes to the front is the only one drawn again); anything after that is drawn new.
+            var want = PcZ(player).Where(id => AppState(player, id) == PcApp.Open).ToList();
+            List<string> shown; if (!pcShown.TryGetValue(player.userID, out shown)) shown = new List<string>();
+            int keep = 0, pos = 0;
+            while (keep < want.Count) { var at = shown.IndexOf(want[keep], pos); if (at < 0) break; pos = at + 1; keep++; }
+            foreach (var id in shown)
+                if (want.IndexOf(id) < 0 || want.IndexOf(id) >= keep)
+                {
+                    CuiHelper.DestroyUi(player, PcSlot(id)); UiForget(player, PcFrame(id), true);
+                    HashSet<string> fs; if (pcFocus.TryGetValue(player.userID, out fs)) fs.Remove(id);
+                }
+            var fresh = new CuiElementContainer();
+            for (var i = 0; i < want.Count; i++)
             {
-                if (AppState(player, id) != PcApp.Open) continue;
+                var id = want[i];
+                if (i < keep)
+                {   // stays where it is: drawn again in place only if it looks different; its cover follows the focus
+                    DrawPcWindow(player, id);
+                    HashSet<string> fs; var has = pcFocus.TryGetValue(player.userID, out fs) && fs.Contains(id);
+                    if (has != (id != front)) PcFocusCover(player, id, id != front);
+                    continue;
+                }
                 const float dx = 0f, dy = 0f;   // every window opens centred
-                c.Add(new CuiElement { Parent = LaptopUi, Name = PcSlot(id), Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-406 + dx)} {F(-231.5f + dy)}", OffsetMax = $"{F(406 + dx)} {F(264.5f + dy)}" } } });
-                DrawWindow(c, player, id, id == front);
+                fresh.Add(new CuiElement { Parent = LaptopUi, Name = PcSlot(id), Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-406 + dx)} {F(-231.5f + dy)}", OffsetMax = $"{F(406 + dx)} {F(264.5f + dy)}" } } });
+                var w = new CuiElementContainer(); DrawWindow(w, player, id, id == front);
+                UiChanged(player, "pc", PcFrame(id), UiSig(w));
+                if (id == "dealer") dealerDrawn[player.userID] = Time.realtimeSinceStartup;
+                fresh.AddRange(w);
+                if (id != front) PcFocusCover(player, id, true, fresh);
             }
-            CuiHelper.AddUi(player, c);
+            if (fresh.Count > 0) CuiHelper.AddUi(player, fresh);
+            pcShown[player.userID] = want;
         }
 
         // Redraws one app's window in its place (its stacking stays the same).
@@ -2540,11 +2601,14 @@ namespace Oxide.Plugins
         private void DrawPcWindow(BasePlayer player, string id)
         {
             if (!AppOpen(player, id)) return;
-            if (id == "dealer") dealerDrawn[player.userID] = Time.realtimeSinceStartup;
-            CuiHelper.DestroyUi(player, PcFrame(id));
             var c = new CuiElementContainer();
             DrawWindow(c, player, id, id == CurrentApp(player));
+            if (!UiChanged(player, "pc", PcFrame(id), UiSig(c))) return;   // looks the same as what's up: nothing sent
+            if (id == "dealer") dealerDrawn[player.userID] = Time.realtimeSinceStartup;
+            UiForget(player, PcFrame(id));   // the parts inside it are new too
+            CuiHelper.DestroyUi(player, PcFrame(id));
             CuiHelper.AddUi(player, c);
+            HashSet<string> fs; if (pcFocus.TryGetValue(player.userID, out fs) && fs.Contains(id)) PcFocusCover(player, id, true);   // back on top of it
         }
 
         private void DrawWindow(CuiElementContainer c, BasePlayer player, string app, bool front)
@@ -2628,10 +2692,7 @@ namespace Oxide.Plugins
                 }
                 if (tv.Menu) { page = tokeRoot; DrawTokeMenu(c, player); }
             }
-            page = was;
-            // a window behind the front one: the first click on it just brings it to the front
-            if (!front)
-                c.Add(new CuiButton { Button = { Command = "cropcircles.pc.app focus " + app, Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }, Text = { Text = "" } }, frame);
+            page = was;   // (a window behind the front one gets its click-to-front cover from PcFocusCover)
         }
 
         // The Dealer.net website (inside Toke Browser): the strains you carry and the sell bar.
@@ -3853,11 +3914,22 @@ namespace Oxide.Plugins
             foreach (var p in HsViewers())
             {
                 if (!changed && hsPhase == HsPhase.Crashed) continue;   // nothing moves while it shows the crash
-                var old = HsLiveName(p.userID);
-                if (!hsFlip.Remove(p.userID)) hsFlip.Add(p.userID);
-                var c = new CuiElementContainer(); DrawHsLive(c, p); CuiHelper.AddUi(p, c);
-                CuiHelper.DestroyUi(p, old);
+                HsRedrawLive(p);
             }
+        }
+
+        // The round's moving parts (graph, multiplier, the bet button, who's in): drawn in a fresh layer that goes on
+        // before the old one comes off, and only if it looks different from what the player has.
+        private void HsRedrawLive(BasePlayer p)
+        {
+            if (p == null || !p.IsConnected) return;
+            var old = HsLiveName(p.userID);
+            if (!hsFlip.Remove(p.userID)) hsFlip.Add(p.userID);
+            var c = new CuiElementContainer(); DrawHsLive(c, p);
+            if (!UiChanged(p, PcFrame("dealer"), HsLiveUi, UiSig(c).Replace(HsLiveName(p.userID), HsLiveUi)))
+            { if (!hsFlip.Remove(p.userID)) hsFlip.Add(p.userID); return; }   // looks the same: nothing sent
+            CuiHelper.AddUi(p, c);
+            CuiHelper.DestroyUi(p, old);
         }
 
         private void HsBtn(CuiElementContainer c, string cmd, float x, float y, float w, float h) =>
@@ -4035,12 +4107,12 @@ namespace Oxide.Plugins
                     if (hsPhase != HsPhase.Betting || mine != null || v.Bet < config.HsMinBet || v.Bet > config.HsMaxBet) return;
                     if (!TakeCoins(player, v.Bet)) return;
                     hsBets[id] = new HsBet { Name = Clean(player.displayName, 16), Amount = v.Bet, Auto = v.Auto };
-                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "dealer");   // everyone sees who's in
+                    foreach (var p in HsViewers()) if (p != player) HsRedrawLive(p);   // everyone sees who's in
                     break;
                 case "cancel":
                     if (hsPhase != HsPhase.Betting || mine == null) return;
                     hsBets.Remove(id); GiveCoins(player, mine.Amount);
-                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "dealer");
+                    foreach (var p in HsViewers()) if (p != player) HsRedrawLive(p);
                     break;
                 case "cashout":
                 {
@@ -4048,7 +4120,7 @@ namespace Oxide.Plugins
                     var m = HsNow();
                     if ((m >= hsCrash && !hsMaxed) || m <= 0) return;   // too late (or nothing yet)
                     HsCashOut(id, mine, m);
-                    foreach (var p in HsViewers()) if (p != player) DrawPcWindow(p, "dealer");
+                    foreach (var p in HsViewers()) if (p != player) HsRedrawLive(p);
                     break;
                 }
                 default: return;
@@ -5163,8 +5235,7 @@ namespace Oxide.Plugins
             foreach (var p in BasePlayer.activePlayerList)
             {
                 if (!AppOpen(p, "chat") || ChanOf(p) != "general") continue;
-                CuiHelper.DestroyUi(p, PcChatUi);
-                var c = new CuiElementContainer(); DrawChatMessages(c, p); CuiHelper.AddUi(p, c);
+                var c = new CuiElementContainer(); DrawChatMessages(c, p); UiSend(p, PcFrame("chat"), PcChatUi, c);
             }
         }
 
@@ -5542,10 +5613,9 @@ namespace Oxide.Plugins
         private void RedrawLaptopStock(BasePlayer player)
         {
             if (!AppShown(player)) return;
-            CuiHelper.DestroyUi(player, LaptopStockUi);
             var c = new CuiElementContainer();
             DrawLaptopStock(c, player);
-            CuiHelper.AddUi(player, c);
+            UiSend(player, PcFrame("dealer"), LaptopStockUi, c);
         }
 
         private void CloseLaptop(BasePlayer player)
@@ -5558,6 +5628,7 @@ namespace Oxide.Plugins
             pcChatEdit.Remove(player.userID);
             startShown.Remove(player.userID);
             CuiHelper.DestroyUi(player, LaptopUi);
+            PcForget(player);
         }
 
         [ConsoleCommand("cropcircles.pc.close")]
@@ -5655,17 +5726,14 @@ namespace Oxide.Plugins
                 List<KeyValuePair<string, Action<CuiElementContainer>>> sells;
                 var tp = AppOpen(player, "dealer") ? TokeOf(player).Page : null;   // Silk Road's or Armory's buttons
                 if ((tp != "dealer" && tp != "guns") || !srSellBtns.TryGetValue(player.userID, out sells)) return;
-                var cc = new CuiElementContainer();
-                foreach (var b in sells) { CuiHelper.DestroyUi(player, b.Key); b.Value(cc); }
-                CuiHelper.AddUi(player, cc);
+                foreach (var b in sells) { var one = new CuiElementContainer(); b.Value(one); UiSend(player, PcFrame("dealer"), b.Key, one); }
                 return;
             }
             if (player == null || !player.IsConnected || !SellScreen(player) || LaptopOpen(player)) return;   // Silk Road has no sell buttons
             if (!LaptopOpen(player) && config.LaptopEnabled && config.SellOnlyAtLaptop) return;
-            CuiHelper.DestroyUi(player, SellBtnsUi);
             var c = new CuiElementContainer();
             DrawSellButtons(c, player, SellParent(player));
-            CuiHelper.AddUi(player, c);
+            UiSend(player, RootUi, SellBtnsUi, c);
         }
 
         // Counts the buttons down once a second until the dealer's free again.
@@ -5721,10 +5789,9 @@ namespace Oxide.Plugins
         private void RedrawShopNote(BasePlayer player)
         {
             if (player == null || !player.IsConnected || !openTab.ContainsKey(player.userID)) return;
-            CuiHelper.DestroyUi(player, ShopNoteUi);
             var c = new CuiElementContainer();
             DrawShopNote(c, player, PageName("shop"));
-            CuiHelper.AddUi(player, c);
+            UiSend(player, RootUi, ShopNoteUi, c);
         }
 
         private void ShopNote(BasePlayer player, string text) => Note(player, text, shopNotes, shopNoteTimers, RedrawShopNote);
@@ -5748,29 +5815,26 @@ namespace Oxide.Plugins
             if (LaptopOpen(player))
             {
                 // on Silk Road: the notice at the bottom, and the cards
-                CuiHelper.DestroyUi(player, PcToastUi);
                 string note; sellNotes.TryGetValue(player.userID, out note);
-                var t = new CuiElementContainer(); PcToast(t, LaptopContentUi, note); CuiHelper.AddUi(player, t);
+                var t = new CuiElementContainer(); PcToast(t, LaptopContentUi, note); UiSend(player, PcFrame("dealer"), PcToastUi, t);
                 RedrawLaptopStock(player);
                 return;
             }
             if (!LaptopOpen(player) && config.LaptopEnabled && config.SellOnlyAtLaptop) return; // the shop has no sell line then
-            CuiHelper.DestroyUi(player, SellUi);
             var c = new CuiElementContainer();
             DrawSellLine(c, player, SellParent(player));
-            CuiHelper.AddUi(player, c);
+            UiSend(player, RootUi, SellUi, c);
             RedrawLaptopStock(player);
         }
 
         private void RedrawBalance(BasePlayer player)
         {
             if (!SellScreen(player) || LaptopOpen(player)) return;   // the Toke sites show your SC instead
-            CuiHelper.DestroyUi(player, BalanceUi);
             var c = new CuiElementContainer();
             if (LaptopOpen(player)) c.Add(new CuiElement { Parent = SellParent(player), Name = BalanceUi, Components = { new CuiImageComponent { Color = "0 0 0 0" }, PcBalanceRect() } });
             else c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"680 {F(ContentH - 38)}", OffsetMax = $"772 {F(ContentH - 6)}" } }, SellParent(player), BalanceUi);
             Txt(c, BalanceUi, $"{GetBalance(player)} {CurrencyName()}", 14, FontBold, TextAnchor.MiddleRight, ColNeon, 0, 0, 92, 32, 32);
-            CuiHelper.AddUi(player, c);
+            UiSend(player, RootUi, BalanceUi, c);
         }
 
         private void DrawRules(CuiElementContainer c)
@@ -5970,7 +6034,7 @@ namespace Oxide.Plugins
             if (!kitClaims.TryGetValue(player.userID, out mine)) kitClaims[player.userID] = mine = new Dictionary<string, DateTime>();
             mine[k.Key] = DateTime.UtcNow; SaveKits();
             player.ChatMessage($"You claimed the {k.Name} kit.");
-            string tab; if (openTab.TryGetValue(player.userID, out tab) && tab == "kits") DrawNavAndContent(player, "kits");
+            string tab; if (openTab.TryGetValue(player.userID, out tab) && tab == "kits") RedrawKitsPage(player);
         }
 
         [ConsoleCommand("cropcircles.ui.tab")]
@@ -6025,6 +6089,57 @@ namespace Oxide.Plugins
 
         #endregion
 
+        #region Redraw only what changed
+
+        // Every redraw goes through these: a part is sent to the player only if it looks different from what they have.
+        // Each part is remembered by its element name, under the "root" it's drawn inside (a PC window, the welcome panel,
+        // the cupboard panel). When a root is drawn again from scratch, what's remembered inside it is forgotten.
+        private class UiMemo
+        {
+            public readonly Dictionary<string, string> Sig = new Dictionary<string, string>(), Root = new Dictionary<string, string>();
+            public readonly Dictionary<string, int> Gen = new Dictionary<string, int>();
+        }
+        private readonly Dictionary<ulong, UiMemo> uiMemo = new Dictionary<ulong, UiMemo>();
+        private static readonly Regex UiGuid = new Regex("[0-9a-f]{32}", RegexOptions.Compiled);
+        private UiMemo MemoOf(BasePlayer p) { UiMemo m; if (!uiMemo.TryGetValue(p.userID, out m)) uiMemo[p.userID] = m = new UiMemo(); return m; }
+        // what a part looks like, without the random element names Oxide gives (the same drawing gives the same text)
+        private static string UiSig(CuiElementContainer c) => UiGuid.Replace(CuiHelper.ToJson(c), "#").Replace(HsLiveUi + ".B", HsLiveUi + ".A");   // (High Stakes' two live layers count as one)
+        // remembers how the part looks now; false if it looks the same as last time (so it needn't be sent)
+        private bool UiChanged(BasePlayer p, string root, string key, string sig)
+        {
+            var m = MemoOf(p); string old;
+            if (m.Sig.TryGetValue(key, out old) && old == sig) return false;
+            m.Sig[key] = sig; m.Root[key] = root; return true;
+        }
+        // forget what's drawn inside root (it's being drawn again from scratch, or it's gone); self: the root's own too
+        private void UiForget(BasePlayer p, string root, bool self = false)
+        {
+            UiMemo m; if (p == null || !uiMemo.TryGetValue(p.userID, out m)) return;
+            foreach (var k in m.Root.Where(kv => kv.Value == root || (self && kv.Key == root)).Select(kv => kv.Key).ToList()) { m.Sig.Remove(k); m.Root.Remove(k); }
+        }
+        // a part with a fixed name: sent (old one off, new one on) only if it changed
+        private bool UiSend(BasePlayer p, string root, string key, CuiElementContainer c)
+        {
+            if (!UiChanged(p, root, key, UiSig(c))) return false;
+            CuiHelper.DestroyUi(p, key); CuiHelper.AddUi(p, c); return true;
+        }
+        // a part in its own full-size layer under parent: only if it changed, the new layer goes on, then the old one comes
+        // off (no blink). With into, it's part of a bigger drawing that's sent whole.
+        private void UiSwap(BasePlayer p, string root, string parent, string key, Action<CuiElementContainer, string> build, CuiElementContainer into = null)
+        {
+            var m = MemoOf(p); int g; m.Gen.TryGetValue(key, out g);
+            var name = key + "~" + (g + 1);
+            var c = new CuiElementContainer();
+            c.Add(new CuiElement { Parent = parent, Name = name, Components = { new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" } } });
+            build(c, name);
+            if (!UiChanged(p, root, key, UiSig(c).Replace(name, key)) && into == null) return;
+            m.Gen[key] = g + 1;
+            if (into != null) { into.AddRange(c); return; }
+            CuiHelper.AddUi(p, c); CuiHelper.DestroyUi(p, key + "~" + g);
+        }
+
+        #endregion
+
         #region Cupboard: Auto Upgrade and Raid Protection
 
         // A panel over the tool cupboard's loot screen, in the plugin's own look (solid rounded cards, green buttons):
@@ -6048,7 +6163,6 @@ namespace Oxide.Plugins
         private static readonly string[] AuGradeRes = { "wood", "stones", "metal.fragments", "metal.refined" };
 
         private readonly Dictionary<ulong, BuildingPrivlidge> auViewing = new Dictionary<ulong, BuildingPrivlidge>();
-        private readonly Dictionary<ulong, int> auGen = new Dictionary<ulong, int>();
         private readonly Dictionary<ulong, int> auDays = new Dictionary<ulong, int>();          // days picked on the raid protection card
         private readonly Dictionary<ulong, string> auMsg = new Dictionary<ulong, string>();     // by cupboard: "Out of wood"...
         private readonly Dictionary<ulong, long> auSig = new Dictionary<ulong, long>();
@@ -6332,6 +6446,7 @@ namespace Oxide.Plugins
         {
             auViewing.Remove(p.userID);
             CuiHelper.DestroyUi(p, AuBg); CuiHelper.DestroyUi(p, AuUnder);
+            UiForget(p, AuBg);
         }
         private void AuRefresh(BuildingPrivlidge tc) { foreach (var kv in auViewing.ToList()) if (kv.Value == tc) { var p = BasePlayer.FindByID(kv.Key); if (p != null) AuDraw(p, tc); } }
 
@@ -6339,6 +6454,7 @@ namespace Oxide.Plugins
         private void AuShow(BasePlayer p, BuildingPrivlidge tc)
         {
             CuiHelper.DestroyUi(p, AuBg); CuiHelper.DestroyUi(p, AuUnder);
+            UiForget(p, AuBg);   // drawn from scratch
             const float fade = 0.1f;   // fades in with Rust's inventory screen
             var c = new CuiElementContainer();
             var screen = new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((AuPX - 960) * AuK)} {F((1080 - AuPY - AuPH) * AuK)}", OffsetMax = $"{F((AuPX + AuPW - 960) * AuK)} {F((1080 - AuPY) * AuK)}" };
@@ -6365,69 +6481,76 @@ namespace Oxide.Plugins
             CuiHelper.AddUi(p, c);
         }
 
-        // the parts that change: drawn new, then the old ones removed (no blink)
+        // the parts that change, each in its own layer: the four grade cards, the block count, upkeep, raid protection and
+        // the cupboard heading. Only parts that look different are sent, so an upgrade only redraws its own card.
         private void AuDraw(BasePlayer p, BuildingPrivlidge tc, CuiElementContainer into = null)
         {
             if (p == null || tc == null || tc.IsDestroyed) return;
-            int g0; auGen.TryGetValue(p.userID, out g0); var old = AuBg + ".D" + g0; var name = AuBg + ".D" + (g0 + 1); auGen[p.userID] = g0 + 1;
-            var c = into ?? new CuiElementContainer();
-            c.Add(new CuiElement { Parent = AuBg, Name = name, Components = { new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" } } });
             var all = AuBlocks(tc); AuJob job; auJobs.TryGetValue(AuId(tc), out job); var disc = AuDiscount(p);
-            AuText(c, name, "BASE", 12, ColMuted, AuPW - 200, 16, 186, 16, TextAnchor.MiddleRight);
-            AuText(c, name, $"{all.Count} BLOCKS", 17, ColText, AuPW - 200, 32, 186, 24, TextAnchor.MiddleRight);
-            // the four grade cards
-            for (var i = 0; i < 4; i++)
+            UiSwap(p, AuBg, AuBg, AuBg + ".Base", (c, name) =>
             {
-                float x = AuM + i * (AuCW + AuGap), y = AuCY, w = AuCW; var g = AuTargets[i];
-                var resId = ItemManager.FindItemDefinition(AuGradeRes[i])?.itemid ?? 0;
-                var nd = AuNeeded(g, all, disc); int cost; nd.Items.TryGetValue(resId, out cost); var have = AuHas(tc, resId);
-                var ok = nd.Items.All(kv => AuHas(tc, kv.Key) >= kv.Value); var mine = job != null && job.Grade == g;
-                AuPic(c, name, "au_card.png", x, y, w, AuCH);
-                AuText(c, name, AuGradeLabel[i], 15, ColText, x + 12, y + 8, 80, 20);
-                if (disc > 0 && nd.Blocks > 0) AuText(c, name, disc >= 100 ? "FREE" : "-" + disc + "%", 13, ColNeon, x + w - 62, y + 8, 50, 20, TextAnchor.MiddleRight);
-                if (resId != 0) AuIcon(c, name, resId, x + w / 2 - 20, y + 30, 40, 40, nd.Blocks > 0 || mine ? 1f : 0.4f);
-                if (mine)
+                AuText(c, name, "BASE", 12, ColMuted, AuPW - 200, 16, 186, 16, TextAnchor.MiddleRight);
+                AuText(c, name, $"{all.Count} BLOCKS", 17, ColText, AuPW - 200, 32, 186, 24, TextAnchor.MiddleRight);
+            }, into);
+            for (var n = 0; n < 4; n++)
+            {
+                var i = n;
+                UiSwap(p, AuBg, AuBg, AuBg + ".Card" + i, (c, name) =>
                 {
-                    AuText(c, name, "UPGRADING", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
-                    AuText(c, name, $"{job.Done} / {job.Total}", 22, ColText, x, y + 88, w, 24, TextAnchor.MiddleCenter);
-                    AuBox(c, name, AuChip, x + 12, y + 116, w - 24, 6);
-                    if (job.Done > 0) AuBox(c, name, "#9BE33A", x + 12, y + 116, (w - 24) * Mathf.Clamp01((float)job.Done / Math.Max(1, job.Total)), 6);
-                    AuBtn(c, name, "au_btn_stop.png", "STOP", 15, ColBad, "cropcircles.cupboard stop", x + 10, y + 132, 114, 30);
-                }
-                else if (nd.Blocks == 0)
-                {   // nothing left below this grade
-                    AuText(c, name, "ALL BLOCKS", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
-                    AuText(c, name, $"{AuGradeLabel[i]} OR BETTER", 14, ColMuted, x, y + 88, w, 24, TextAnchor.MiddleCenter);
-                    AuBtn(c, name, "au_btn_off.png", "DONE", 15, ColNeon, null, x + 10, y + 132, 114, 30);
-                }
-                else
+                    float x = AuM + i * (AuCW + AuGap), y = AuCY, w = AuCW; var g = AuTargets[i];
+                    var resId = ItemManager.FindItemDefinition(AuGradeRes[i])?.itemid ?? 0;
+                    var nd = AuNeeded(g, all, disc); int cost; nd.Items.TryGetValue(resId, out cost); var have = AuHas(tc, resId);
+                    var ok = nd.Items.All(kv => AuHas(tc, kv.Key) >= kv.Value); var mine = job != null && job.Grade == g;
+                    AuPic(c, name, "au_card.png", x, y, w, AuCH);
+                    AuText(c, name, AuGradeLabel[i], 15, ColText, x + 12, y + 8, 80, 20);
+                    if (disc > 0 && nd.Blocks > 0) AuText(c, name, disc >= 100 ? "FREE" : "-" + disc + "%", 13, ColNeon, x + w - 62, y + 8, 50, 20, TextAnchor.MiddleRight);
+                    if (resId != 0) AuIcon(c, name, resId, x + w / 2 - 20, y + 30, 40, 40, nd.Blocks > 0 || mine ? 1f : 0.4f);
+                    if (mine)
+                    {
+                        AuText(c, name, "UPGRADING", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
+                        AuText(c, name, $"{job.Done} / {job.Total}", 22, ColText, x, y + 88, w, 24, TextAnchor.MiddleCenter);
+                        AuBox(c, name, AuChip, x + 12, y + 116, w - 24, 6);
+                        if (job.Done > 0) AuBox(c, name, "#9BE33A", x + 12, y + 116, (w - 24) * Mathf.Clamp01((float)job.Done / Math.Max(1, job.Total)), 6);
+                        AuBtn(c, name, "au_btn_stop.png", "STOP", 15, ColBad, "cropcircles.cupboard stop", x + 10, y + 132, 114, 30);
+                    }
+                    else if (nd.Blocks == 0)
+                    {   // nothing left below this grade
+                        AuText(c, name, "ALL BLOCKS", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
+                        AuText(c, name, $"{AuGradeLabel[i]} OR BETTER", 14, ColMuted, x, y + 88, w, 24, TextAnchor.MiddleCenter);
+                        AuBtn(c, name, "au_btn_off.png", "DONE", 15, ColNeon, null, x + 10, y + 132, 114, 30);
+                    }
+                    else
+                    {
+                        AuText(c, name, $"{nd.Blocks} BLOCKS", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
+                        AuText(c, name, "x" + cost.ToString("N0", CultureInfo.InvariantCulture), 22, ok ? ColText : ColBad, x, y + 88, w, 24, TextAnchor.MiddleCenter);
+                        AuText(c, name, ok ? $"TC HAS {have.ToString("N0", CultureInfo.InvariantCulture)}" : $"SHORT BY {Math.Max(0, cost - have).ToString("N0", CultureInfo.InvariantCulture)}", 12, ok ? ColMuted : ColBad, x, y + 112, w, 14, TextAnchor.MiddleCenter);
+                        if (!ok) AuBtn(c, name, "au_btn_off.png", "NOT ENOUGH", 13, ColBad, null, x + 10, y + 132, 114, 30);
+                        else if (job != null) AuBtn(c, name, "au_btn_off.png", "UPGRADE", 15, ColMuted, null, x + 10, y + 132, 114, 30);
+                        else AuBtn(c, name, "au_btn.png", "UPGRADE", 15, ColOnGreen, "cropcircles.cupboard up " + i, x + 10, y + 132, 114, 30);
+                    }
+                }, into);
+            }
+            UiSwap(p, AuBg, AuBg, AuBg + ".Upkeep", (c, name) =>
+            {
+                // upkeep per 24 hours, and how long the cupboard's contents keep the base from decaying (Rust's own numbers)
+                AuPic(c, name, "au_row.png", AuM, AuRowY, 554, 40);
+                AuText(c, name, "UPKEEP / 24H", 13, ColText, AuM + 14, AuRowY, 110, 40);
+                var up = new List<ItemAmount>(); float mins = 0;
+                try { tc.CalculateUpkeepCostAmounts(up); mins = AuProtMinutes(tc); } catch { }
+                float ux = AuM + 124;
+                foreach (var u in up.Where(u => u.itemDef != null && u.amount > 0).Take(4))
                 {
-                    AuText(c, name, $"{nd.Blocks} BLOCKS", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
-                    AuText(c, name, "x" + cost.ToString("N0", CultureInfo.InvariantCulture), 22, ok ? ColText : ColBad, x, y + 88, w, 24, TextAnchor.MiddleCenter);
-                    AuText(c, name, ok ? $"TC HAS {have.ToString("N0", CultureInfo.InvariantCulture)}" : $"SHORT BY {Math.Max(0, cost - have).ToString("N0", CultureInfo.InvariantCulture)}", 12, ok ? ColMuted : ColBad, x, y + 112, w, 14, TextAnchor.MiddleCenter);
-                    if (!ok) AuBtn(c, name, "au_btn_off.png", "NOT ENOUGH", 13, ColBad, null, x + 10, y + 132, 114, 30);
-                    else if (job != null) AuBtn(c, name, "au_btn_off.png", "UPGRADE", 15, ColMuted, null, x + 10, y + 132, 114, 30);
-                    else AuBtn(c, name, "au_btn.png", "UPGRADE", 15, ColOnGreen, "cropcircles.cupboard up " + i, x + 10, y + 132, 114, 30);
+                    AuIcon(c, name, u.itemDef.itemid, ux, AuRowY + 9, 22, 22);
+                    AuText(c, name, "x" + Mathf.CeilToInt(u.amount).ToString("N0", CultureInfo.InvariantCulture), 14, ColText, ux + 25, AuRowY, 44, 40);
+                    ux += 68;
                 }
-            }
-            // upkeep per 24 hours, and how long the cupboard's contents keep the base from decaying (Rust's own numbers)
-            AuPic(c, name, "au_row.png", AuM, AuRowY, 554, 40);
-            AuText(c, name, "UPKEEP / 24H", 13, ColText, AuM + 14, AuRowY, 110, 40);
-            var up = new List<ItemAmount>(); float mins = 0;
-            try { tc.CalculateUpkeepCostAmounts(up); mins = AuProtMinutes(tc); } catch { }
-            float ux = AuM + 124;
-            foreach (var u in up.Where(u => u.itemDef != null && u.amount > 0).Take(4))
+                var lasts = mins > 0; var keep = TimeSpan.FromMinutes(mins);
+                AuPic(c, name, lasts ? "au_chip_ok.png" : "au_chip_bad.png", AuM + 554 - 150, AuRowY + 6, 144, 28);
+                AuText(c, name, lasts ? "LASTS " + RpTime(keep) : "DECAYING", 13, lasts ? ColNeon : ColBad, AuM + 554 - 150, AuRowY + 6, 144, 28, TextAnchor.MiddleCenter);
+            }, into);
+            if (config.RpEnabled) UiSwap(p, AuBg, AuBg, AuBg + ".Raid", (c, name) =>
             {
-                AuIcon(c, name, u.itemDef.itemid, ux, AuRowY + 9, 22, 22);
-                AuText(c, name, "x" + Mathf.CeilToInt(u.amount).ToString("N0", CultureInfo.InvariantCulture), 14, ColText, ux + 25, AuRowY, 44, 40);
-                ux += 68;
-            }
-            var lasts = mins > 0; var keep = TimeSpan.FromMinutes(mins);
-            AuPic(c, name, lasts ? "au_chip_ok.png" : "au_chip_bad.png", AuM + 554 - 150, AuRowY + 6, 144, 28);
-            AuText(c, name, lasts ? "LASTS " + RpTime(keep) : "DECAYING", 13, lasts ? ColNeon : ColBad, AuM + 554 - 150, AuRowY + 6, 144, 28, TextAnchor.MiddleCenter);
-            // raid protection: bought here with SC, by the day
-            if (config.RpEnabled)
-            {
+                // raid protection: bought here with SC, by the day
                 float y = AuProtY, rx = AuM + 554 - 12 - 170; var left = RpLeft(tc); var on = left > TimeSpan.Zero;
                 var f = Foundations(tc); var d = RpDaysOf(p); var price = RpPrice(f, d); var coins = CoinsOf(p);
                 var full = left.TotalDays + d > config.RpMaxBanked + 0.0001;
@@ -6445,15 +6568,15 @@ namespace Oxide.Plugins
                 if (full) AuBtn(c, name, "au_buy_off.png", $"MAX {config.RpMaxBanked} DAYS", 14, ColMuted, null, rx, y + 50, 170, 34);
                 else if (coins < price) AuBtn(c, name, "au_buy_off.png", $"NEED {price} SC", 15, ColBad, null, rx, y + 50, 170, 34);
                 else AuBtn(c, name, "au_buy.png", $"BUY · {price} SC", 15, ColOnGreen, "cropcircles.cupboard buy", rx, y + 50, 170, 34);
-            }
-            // the cupboard heading, over Rust's slots
-            string msg; auMsg.TryGetValue(AuId(tc), out msg);
-            var used = tc.inventory == null ? 0 : tc.inventory.itemList.Count(i => i.position < 24);
-            AuText(c, name, "CUPBOARD", 15, ColText, AuM + 4, 408, 200, 31);
-            AuText(c, name, msg ?? $"{used} / 24 SLOTS", msg != null ? 12 : 13, msg != null ? ColBad : ColMuted, AuPW - 340, 408, 326, 31, TextAnchor.MiddleRight);
-            if (into != null) return;
-            CuiHelper.AddUi(p, c);
-            CuiHelper.DestroyUi(p, old);
+            }, into);
+            UiSwap(p, AuBg, AuBg, AuBg + ".Head", (c, name) =>
+            {
+                // the cupboard heading, over Rust's slots
+                string msg; auMsg.TryGetValue(AuId(tc), out msg);
+                var used = tc.inventory == null ? 0 : tc.inventory.itemList.Count(i => i.position < 24);
+                AuText(c, name, "CUPBOARD", 15, ColText, AuM + 4, 408, 200, 31);
+                AuText(c, name, msg ?? $"{used} / 24 SLOTS", msg != null ? 12 : 13, msg != null ? ColBad : ColMuted, AuPW - 340, 408, 326, 31, TextAnchor.MiddleRight);
+            }, into);
         }
 
         #endregion
