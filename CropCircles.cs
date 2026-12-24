@@ -273,6 +273,7 @@ namespace Oxide.Plugins
             [JsonProperty("Vending machines: Workshop skin on every vending machine, players' and the monuments' (Outpost, Bandit Camp...) (0 = off)")] public ulong VendingSkin = 3862543593;
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
+            [JsonProperty("Furnaces: Workshop skin on every small furnace (0 = off; publish images/furnace_skin.png in Rust's Workshop editor and put its ID here)")] public ulong FurnaceSkin = 0;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Pisscord: copy in-game global chat into #general")] public bool PisscordGameChat = true;
             [JsonProperty("Pisscord: #general messages kept (the whole wipe, up to this many)")] public int PisscordKept = 2000;
@@ -652,6 +653,7 @@ namespace Oxide.Plugins
             PowerAllDesks();                                   // dealer PC desks need no power
             SkinAllVending();                                  // vending machines already out get the Crop Circles skin
             SkinAllBoxes();                                    // and large wood boxes theirs
+            SkinAllFurnaces();                                 // and furnaces theirs
             foreach (var p in BasePlayer.activePlayerList)       // desks already in inventories get the Dealers PC name too
                 foreach (var box in new[] { p.inventory.containerMain, p.inventory.containerBelt, p.inventory.containerWear })
                     if (box?.itemList != null) foreach (var it in box.itemList.ToList()) NameDeskItem(it);
@@ -2443,6 +2445,16 @@ namespace Oxide.Plugins
             box.skinID = skin; box.SendNetworkUpdateImmediate();
         }
         private void SkinAllBoxes() { if (config.BoxSkin != 0 || config.SmallBoxSkin != 0) foreach (var b in BaseNetworkable.serverEntities.OfType<BoxStorage>().ToList()) SkinBox(b); }
+
+        // the Crop Circles furnace skin (images/furnace_skin.png, once published to the Workshop): on every small furnace when
+        // it's placed, and on the ones already out when the plugin loads; a furnace a player gave their own skin keeps it
+        private void OnEntitySpawned(BaseOven oven) { NextTick(() => SkinFurnace(oven)); }
+        private void SkinFurnace(BaseOven oven)
+        {
+            if (config.FurnaceSkin == 0 || oven == null || oven.IsDestroyed || oven.ShortPrefabName != "furnace" || oven.skinID != 0) return;
+            oven.skinID = config.FurnaceSkin; oven.SendNetworkUpdateImmediate();
+        }
+        private void SkinAllFurnaces() { if (config.FurnaceSkin != 0) foreach (var o in BaseNetworkable.serverEntities.OfType<BaseOven>().ToList()) SkinFurnace(o); }
 
         // The Twitch Rivals desk item shows as "Dealers PC" in inventories (config: "Dealer PC: desk item name"). Rust shows
         // an item's custom name in place of its own, so it's set when the item lands in any container. The placed desk's own

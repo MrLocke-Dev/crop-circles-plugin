@@ -298,3 +298,10 @@ every large wood box by default (`Large wood boxes: Workshop skin ...` in the co
 on `models/box_wooden.obj` + `models/wooden_box_bc.png`): Rust's own texture with the wood recoloured purple; this box has
 no iron, so the green goes on the planks' worn edges (found from Rust's normal map, `models/wooden_box_nrm.png`). Leaves on
 the planks. It's published as Workshop item **3862561242**, and the plugin puts it on every small wood storage box by default (`Wood storage boxes: Workshop skin ...` in the config, 0 = off).
+
+## Furnace skin
+
+`images/furnace_skin.png` is the Workshop skin for the small furnace, made the same way (`gen/furnace_skin.py` on
+`models/furnace.obj` + `models/furnace_v3_bc.png`): Rust's own texture with the orange clay recoloured purple and the pale
+base stones neon green; the soot, the fire mouth and the mortar stay Rust's. Leaves on the clay. Publish it as a Furnace
+item and put its ID in the config (`Furnaces: Workshop skin ...`, 0 = off).
