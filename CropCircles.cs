@@ -6567,6 +6567,7 @@ namespace Oxide.Plugins
             AuText(c, ShopUi, npc ? "Buy with what's in your inventory" : "A player's vending machine", 14, ColMuted, AuM + 58, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular, fade);
             AuText(c, ShopUi, "FOR SALE", 12, ColMuted, ShPW - AuM - 186, 16, 186, 16, TextAnchor.MiddleRight, FontBold, fade);
             AuText(c, ShopUi, n == 1 ? "1 OFFER" : $"{n} OFFERS", 17, ColText, ShPW - AuM - 186, 32, 186, 24, TextAnchor.MiddleRight, FontBold, fade);
+            AuBox(c, ShopUi, AuLine, 0, 74, ShPW, 1, fade);   // the line under the header, on top, as the cupboard's
             if (n == 0) AuText(c, ShopUi, "NOTHING FOR SALE RIGHT NOW", 13, ColMuted, 0, ShRow0 + 20, ShPW, 40, TextAnchor.MiddleCenter, FontBold, fade);
             // the rows, in a list under the header (it scrolls when there are more than 7, as Rust's does)
             var listH = ShPH - ShRow0 - AuM; var contentH = Mathf.Max(listH, n * ShRowStep - (ShRowStep - ShRowH));

@@ -20,8 +20,7 @@ def rr(c, x, y, w, h, r):
 leaf_src = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
 
 # the whole background, made exactly like the Auto Upgrade panel's frame (gen/cupboard_art.py): solid #14111A, a 2-wide
-# #35303D edge, 16 corners, and the same four faint leaves (top right, one by the title, both bottom corners), plus the
-# same kind of line under the header. 582 x 721 at 1x: 6 bigger than Rust's panel all round. Our rows and buttons go on it.
+# #35303D edge, 16 corners, and the same four faint leaves (top right, one by the title, both bottom corners). 582 x 721 at 1x: 6 bigger than Rust's panel all round. Our rows and buttons go on it.
 for old in ['shop_ov_top.png', 'shop_ov_l.png', 'shop_ov_r.png', 'shop_ov_fill.png', 'shop_ov_foot.png']:
     if os.path.exists(os.path.join(D, old)): os.remove(os.path.join(D, old))
 W, H = 582 * 2, 721 * 2
@@ -36,7 +35,7 @@ for x, y, sz, rot, a in LEAVES:
     glow.alpha_composite(t, (x * 2 - (m.size[0] - sz * 2) // 2, y * 2 - (m.size[1] - sz * 2) // 2))
 inner = Image.new('L', bg.size, 0); ImageDraw.Draw(inner).rounded_rectangle([4, 4, W - 5, H - 5], radius=28, fill=255)
 glow.putalpha(Image.fromarray(np.minimum(np.array(glow.split()[3]), np.array(inner)))); bg.alpha_composite(glow)
-ImageDraw.Draw(bg).rectangle([0, 80 * 2, W, 80 * 2 + 1], fill=(0x35, 0x30, 0x3D, 255))   # the line under the header, where the cupboard's is (74 in the panel)
+# (the line under the header is drawn on top by the plugin, as the cupboard's is)
 bg.save(os.path.join(D, 'shop_bg.png'))
 
 # each offer's card (550x80, the cupboard cards' look). The - / amount / + and BUY use the cupboard's own pictures
