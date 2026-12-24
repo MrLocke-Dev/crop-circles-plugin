@@ -4903,7 +4903,7 @@ namespace Oxide.Plugins
         private const string PcChatInputUi = "CropCircles.Laptop.ChatInput";
         private static readonly string[] ChatColours = { "#FF6B6B", "#F0B232", "#4FC3F7", "#EB6FB5", "#B57BFF", "#FF9A4D", "#6FE0C0" };   // the theme's accents (green is The Plug's)
         private static readonly string[] ChatChannels = { "welcome", "rules", "general" };
-        private string ChanOf(BasePlayer p) { string ch; return pcChan.TryGetValue(p.userID, out ch) ? ch : "welcome"; }
+        private string ChanOf(BasePlayer p) { string ch; return pcChan.TryGetValue(p.userID, out ch) ? ch : "general"; }   // opens on #general, where everyone talks
         private static string ChanTopic(string ch) => ch == "welcome" ? "Start here." : ch == "rules" ? "Read these before you play." : "Talk shop. Don't snitch.";
 
         // Pisscord in the plugin's theme: four rounded cards side by side (server rail, channels, chat, members), the
@@ -5074,7 +5074,7 @@ namespace Oxide.Plugins
             var player = arg.Player();
             if (player == null || !AppOpen(player, "chat") || ChanOf(player) != "general") return;
             var text = Clean(arg.Args == null ? "" : string.Join(" ", arg.Args), 90);
-            pcChatEdit.Remove(player.userID);              // let go of the keyboard
+            if (text.Length == 0) pcChatEdit.Remove(player.userID);   // clicked away: let go of the keyboard (after sending, the box stays ready for the next one)
             CuiHelper.DestroyUi(player, PcChatInputUi);
             var ci = new CuiElementContainer(); DrawChatInput(ci, player); CuiHelper.AddUi(player, ci);
             if (text.Length == 0) return;
