@@ -366,3 +366,15 @@ the top corners, a medium one mid-door and a big one low down. It's Workshop ite
 metal double door texture is the single door's with its mirror image beside it, so this skin is the sheet metal door
 skin and its mirror, and both doors match exactly, like the armored double door. It's Workshop item 3862610805, and the plugin puts it on every sheet
 metal double door by default (config key `Sheet metal double doors: Workshop skin on every sheet metal double door`, 0 = off).
+
+### Wooden door skins
+
+`images/wood_door_skin.png` (2048 × 2048, like Rust's) is made by `gen/wood_door_skin.py`. Rust's wooden door uses a
+shared sheet, so `gen/uv_bake.py` works out where each texel sits on the door, and the skin is laid out like the armored
+door: a thick neon green frame round both faces, the edges, the back's cross braces and the handle neon green; every
+other part of the door one flat purple, the double door's panel colour; the armored door's leaves on both faces.
+
+`images/wood_door_double_skin.png` (2048 × 1024) is made by `gen/wood_door_double_skin.py`: Rust's wooden double door
+texture is the single door's sheet at half width with its mirror beside it, so this is the wooden door skin the same
+way, and both doors match. Upload them in Rust's Workshop editor. Once they have Workshop IDs, the plugin can put them
+on every wooden door and wooden double door by default.
