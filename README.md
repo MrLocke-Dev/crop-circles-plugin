@@ -240,8 +240,7 @@ drawn invisibly off-screen and left there until they leave, so their game keeps 
 ## Dealer PC start-up and log-in
 
 Each time you sit at the desk the PC starts up (dark screen, logo, loading bar, about 2 seconds), then shows a log-in
-screen on its wallpaper: the time and date, your name, LOG IN, and three cards along the bottom (your SC, players
-online, time until wipe). LOG IN shows "Hello, [name]" for a moment, then a fresh desktop: nothing
+screen on its wallpaper: the time and date, your name and LOG IN, centred. LOG IN shows "Hello, [name]" for a moment, then a fresh desktop: nothing
 stays open once you get up (windows, Toke's page and history, GrowTube's page and Pisscord's channel all reset). Config: `Dealer PC: start-up and log-in screens each time you sit down`, `start-up seconds`, `start-up title`,
 `log-in subtitle`.
 
