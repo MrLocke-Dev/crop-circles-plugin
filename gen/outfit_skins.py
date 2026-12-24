@@ -69,13 +69,14 @@ def chestplate():
     out, metal = metal_and_cloth('platearmour', (0, 0, 530, 1024))
     return leaves(out, metal, [(270, 240, 220, -8), (150, 400, 90, 20), (400, 120, 80, -20),
                                (280, 760, 210, 10), (400, 600, 80, -15), (150, 900, 80, 25)])
-def boots():                                                # tan leather -> purple; sole, laces, grey band kept
+def boots():                                                # tan leather -> purple; socks (top band) and soles a darker purple; laces kept
     rgb, h, s, v, lum = load('boots')
     leather = np.ones_like(lum); leather[:24] = 0; leather[226:] = 0; leather[172:, 108:] = 0     # the boot shell (not the top band, the welt strip, the grey heel panel)
     sole = band(h, 150, 170, 260, 280) * ramp(s, .08, .14); leather *= 1 - cv2.dilate(sole, np.ones((3, 3), np.uint8))   # the blue-grey sole
-    lace = np.zeros_like(lum); lace[5:120, 100:160] = 1; leather *= 1 - lace * (1 - band(h, 10, 15, 45, 55) * ramp(s, .1, .16))   # the laces stay
+    lace = np.zeros_like(lum); lace[35:120, 100:160] = 1; lacekeep = lace * (1 - band(h, 10, 15, 45, 55) * ramp(s, .1, .16)); leather *= 1 - lacekeep   # the laces stay
     leather = cv2.GaussianBlur(leather, (0, 0), .8)
-    out = compose(rgb, [(leather, paint(lum, leather, PURPLE, 1.1))])
+    dark = np.clip(1 - leather - lacekeep, 0, 1)                              # the socks, soles, welt and heel rubber
+    out = compose(rgb, [(leather, paint(lum, leather, PURPLE, 1.1)), (dark, paint(lum, dark, PURPLE, .7))])
     return leaves(out, leather, [(60, 105, 34, -15), (195, 105, 34, 15), (128, 160, 30, 0)])
 def signpaint(rgb, h, s, v):                                # painted sign colours (white, yellow, blue, green, red), not rust or leather
     white = (1 - ramp(s, .14, .22)) * ramp(v, .55, .65)
@@ -98,7 +99,7 @@ def gloves():                                               # brown leather and 
     sign = np.maximum(sign, clean(olive, 150)); sign[:, :820] = 0
     leather = ramp(v, .03, .06) * (1 - rust * ramp(v, .25, .3)); leather[:, 820:1760] = 0   # the two glove shells (left) and the side bands (right edge)
     leather = clean(leather, 400)
-    out = compose(rgb, [(sign, paint(lum, sign, PURPLE, 1.1)), (leather, paint(lum, leather, PURPLE, .9))])
+    out = compose(rgb, [(sign, paint(lum, sign, PURPLE, .75)), (leather, paint(lum, leather, PURPLE, .7))])
     ok = np.clip(sign + leather, 0, 1)
     return leaves(out, ok, [(300, 560, 220, -15), (420, 1400, 220, 10), (1000, 390, 200, 0), (1000, 830, 200, 15),
                             (1580, 1150, 180, -10), (1500, 1500, 160, 20), (1300, 120, 110, 0)])

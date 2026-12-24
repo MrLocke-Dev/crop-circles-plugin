@@ -316,7 +316,7 @@ sleeping bag by default (`Sleeping bags: Workshop skin ...`, 0 = off).
 ## Outfit skins
 
 One Crop Circles outfit, seven pieces, made by `gen/outfit_skins.py` from Rust's own textures in `models/` (the main colour
-recoloured purple, wear and shading kept, rust, laces, soles and buckles left as Rust's, the only green the weed leaves):
+recoloured purple, the boot socks and soles and the gloves a darker purple, wear and shading kept, rust, laces, soles and buckles left as Rust's, the only green the weed leaves):
 `images/outfit_hoodie_skin.png`, `outfit_pants_skin.png`, `outfit_facemask_skin.png` (metal facemask),
 `outfit_chestplate_skin.png` (metal chest plate), `outfit_boots_skin.png`, `outfit_kilt_skin.png` (roadsign kilt) and
 `outfit_gloves_skin.png` (roadsign gloves). Each has a check render beside Rust's original (`outfit_<piece>_compare.png`).
