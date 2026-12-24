@@ -313,6 +313,13 @@ item: it's Workshop item 3862566605, on every small furnace by default (`Small f
 (the only green outside is the leaves) and the fur lining (the inside) neon green. Leaves on the leather. It's Workshop item 3862569070, on every
 sleeping bag by default (`Sleeping bags: Workshop skin ...`, 0 = off).
 
+## Armored door skin
+
+`images/door_skin.png` is the Workshop skin for the armored door (`gen/door_skin.py` on `models/door_toptier.obj` +
+`models/metal_door_tier2_bc.png`), made like the vending machine and the boxes: the riveted panels purple and the frame,
+edges, slot surrounds, hinge and lock plates neon green, rust and rivets kept, leaves on the panels. It isn't on the
+Workshop yet, so the plugin doesn't put it on anything yet.
+
 ## Outfit skins
 
 One Crop Circles outfit, seven pieces, made by `gen/outfit_skins.py` from Rust's own textures in `models/` (the main colour
