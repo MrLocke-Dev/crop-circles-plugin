@@ -2464,9 +2464,7 @@ namespace Oxide.Plugins
             laptopDesk[player.userID] = desk;
             PowerDesk(desk);   // switched on as you sit down
             if (player.IsAdmin && config.LaptopNoPower) DeskReport(desk);
-            // the PC comes back as you left it (windows, Toke's page, Pisscord's channel); only half-done things reset
-            TokeView tv0; if (tokeView.TryGetValue(player.userID, out tv0)) { tv0.Menu = false; tv0.Edit = ""; }
-            TubeView tu0; if (tubeView.TryGetValue(player.userID, out tu0)) tu0.Edit = false;
+            ResetPc(player.userID);   // every visit starts fresh: log in, then an empty desktop
             startShown.Remove(player.userID);
 
             // The whole screen becomes a computer monitor like Rust's own Computer Station screen (pc_screen.png is
@@ -2496,8 +2494,8 @@ namespace Oxide.Plugins
         }
 
         // ---- start-up and log-in: each time you sit down the PC starts up (a dark screen, the logo and a loading bar),
-        // then shows the log-in screen (the time, your name and LOG IN). After LOG IN the desktop comes back as you left
-        // it. Until then no app windows are drawn (apps count as not open), and Shut down gets you up.
+        // then shows the log-in screen (the time, your name and LOG IN). After LOG IN the desktop starts
+        // fresh (nothing stays open once you get up). Until then no app windows are drawn (apps count as not open), and Shut down gets you up.
         private const string PcLoginUi = "CropCircles.Laptop.Login";
         private readonly HashSet<ulong> pcLocked = new HashSet<ulong>();
         private readonly Dictionary<ulong, Timer> pcBootTimers = new Dictionary<ulong, Timer>();
@@ -2599,9 +2597,7 @@ namespace Oxide.Plugins
             Txt(c, LaptopUi + ".Clock", $"{now:HH:mm}\n<size=10><color=#A99FB8>{now:dd/MM/yyyy}</color></size>", 12, FontBold, TextAnchor.MiddleRight, ColText, 0, 0, 106, 36, 36);
         }
 
-        // Each player's PC as they left it: which windows are open or minimised and in what order, Toke Browser's page
-        // and history, the Pisscord channel and Toke's scam marking. Kept in data/CropCircles_PcState.json, so it also
-        // comes back after a restart.
+        // Kept in data/CropCircles_PcState.json: only Toke's scam marking now (windows and pages reset every visit).
         private class PcState { public Dictionary<string, PcApp> Apps = new Dictionary<string, PcApp>(); public List<string> Z = new List<string>(); public TokeView Toke; public string Chan; public bool Scams; }
         private void SavePcState()
         {
@@ -2628,11 +2624,7 @@ namespace Oxide.Plugins
             foreach (var kv in all)
             {
                 var st = kv.Value; if (st == null) continue;
-                var apps = (st.Apps ?? new Dictionary<string, PcApp>()).Where(a => Array.IndexOf(PcApps, a.Key) >= 0).ToDictionary(a => a.Key, a => a.Value);
-                if (apps.Count > 0) { pcApps[kv.Key] = apps; pcZ[kv.Key] = (st.Z ?? new List<string>()).Where(apps.ContainsKey).ToList(); }
-                if (st.Toke != null) { st.Toke.Menu = false; st.Toke.Edit = ""; tokeView[kv.Key] = st.Toke; }
-                if (!string.IsNullOrEmpty(st.Chan)) pcChan[kv.Key] = st.Chan;
-                if (st.Scams) tokeMarkScams.Add(kv.Key);
+                if (st.Scams) tokeMarkScams.Add(kv.Key);   // (windows and pages aren't kept: every visit starts fresh)
             }
         }
         private readonly Dictionary<ulong, Dictionary<string, PcApp>> pcApps = new Dictionary<ulong, Dictionary<string, PcApp>>();
@@ -5779,10 +5771,18 @@ namespace Oxide.Plugins
             UiSend(player, PcFrame("dealer"), LaptopStockUi, c);
         }
 
+        // Nothing stays open once you get up: open windows, Toke Browser's page and history, GrowTube's page and Pisscord's
+        // channel all go back to the start (Toke's scam marking is a setting, so it stays).
+        private void ResetPc(ulong id)
+        {
+            pcApps.Remove(id); pcZ.Remove(id); tokeView.Remove(id); tubeView.Remove(id); pcChan.Remove(id);
+        }
+
         private void CloseLaptop(BasePlayer player)
         {
             if (player == null || !laptopDesk.Remove(player.userID)) return;
-            SavePcState();   // open windows stay open for next time
+            ResetPc(player.userID);
+            SavePcState();
             iconClick.Remove(player.userID);
             iconClickId.Remove(player.userID);
             pcChatLast.Remove(player.userID);
