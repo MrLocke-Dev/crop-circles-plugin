@@ -203,8 +203,13 @@ namespace Oxide.Plugins
             {
                 "/info|Reopen this panel", "/rules|Jump to the rules",
                 "/grow|Jump to the grow guide", "/wipe|Next wipe time in chat", "/kits|Claim your kits",
+                "/outpost|Teleport to Outpost", "/bandit|Teleport to Bandit Camp",
                 "[/tpr]|[Your teleport plugin]", "[/home]|[Your homes plugin]"
             };
+
+            [JsonProperty("Monument teleport (/outpost, /bandit): on")] public bool MonumentTpEnabled = true;
+            [JsonProperty("Monument teleport: countdown (seconds; cancelled if you move or get hurt)")] public int MonumentTpCountdown = 10;
+            [JsonProperty("Monument teleport: cooldown (minutes)")] public float MonumentTpCooldown = 10f;
 
             [JsonProperty("Shop currency (Scrap, Economics, ServerRewards)")] public string Currency = "Scrap";
             [JsonProperty("Scrap item shortname")] public string ScrapItem = "scrap";
@@ -384,7 +389,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 24 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 25 };
 
         protected override void LoadConfig()
         {
@@ -564,6 +569,16 @@ namespace Oxide.Plugins
                     config.Commands?.RemoveAll(cmd => cmd != null && cmd.StartsWith("/shop|"));
                     config.ConfigVersion = 24;
                     Puts("Config updated to version 24: /shop is gone from the commands list (clones are on Silk Road now).");
+                }
+                if (config.ConfigVersion < 25)
+                {
+                    if (config.Commands != null && !config.Commands.Any(cmd => cmd != null && (cmd.StartsWith("/outpost|") || cmd.StartsWith("/bandit|"))))
+                    {
+                        var at = config.Commands.FindIndex(cmd => cmd != null && cmd.StartsWith("["));
+                        config.Commands.InsertRange(at < 0 ? config.Commands.Count : at, new[] { "/outpost|Teleport to Outpost", "/bandit|Teleport to Bandit Camp" });
+                    }
+                    config.ConfigVersion = 25;
+                    Puts("Config updated to version 25: /outpost and /bandit are on the commands list.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -6591,6 +6606,91 @@ namespace Oxide.Plugins
         [ChatCommand("kit")] private void ChatKit(BasePlayer player, string command, string[] args) => OpenWelcome(player, "kits");
         [ChatCommand("rules")] private void ChatRules(BasePlayer player, string command, string[] args) => OpenWelcome(player, "rules");
         [ChatCommand("grow")] private void ChatGrow(BasePlayer player, string command, string[] args) => OpenWelcome(player, "grow");
+
+        // ---------------- Monument teleport ----------------
+        // /outpost and /bandit: a countdown (cancelled if you move or get hurt), then a safe spot at the monument; not while
+        // hostile (the safe zone's turrets would shoot), wounded or in a vehicle; one use per cooldown, shared by both
+        private readonly Dictionary<ulong, Timer> mtpTimers = new Dictionary<ulong, Timer>();
+        private readonly Dictionary<ulong, DateTime> mtpLast = new Dictionary<ulong, DateTime>();
+
+        [ChatCommand("outpost")] private void ChatOutpost(BasePlayer player, string command, string[] args) => StartMonumentTp(player, "Outpost", "compound");
+        [ChatCommand("bandit")] private void ChatBandit(BasePlayer player, string command, string[] args) => StartMonumentTp(player, "Bandit Camp", "bandit_town");
+
+        private MonumentInfo FindMonument(string key) =>
+            TerrainMeta.Path?.Monuments?.FirstOrDefault(m => m != null && m.name != null && m.name.IndexOf(key, StringComparison.OrdinalIgnoreCase) >= 0);
+
+        private void StartMonumentTp(BasePlayer player, string place, string key)
+        {
+            if (player == null) return;
+            if (!config.MonumentTpEnabled) { player.ChatMessage("Teleporting to monuments is off on this server."); return; }
+            var mon = FindMonument(key);
+            if (mon == null) { player.ChatMessage($"There's no {place} on this map."); return; }
+            if (mtpTimers.ContainsKey(player.userID)) { player.ChatMessage("You're already teleporting."); return; }
+            DateTime last;
+            if (mtpLast.TryGetValue(player.userID, out last))
+            {
+                var left = last.AddMinutes(config.MonumentTpCooldown) - DateTime.UtcNow;
+                if (left.TotalSeconds > 0) { player.ChatMessage($"You can teleport again in <color=#F5C542>{(left.TotalMinutes >= 1 ? $"{(int)left.TotalMinutes}m {left.Seconds}s" : $"{left.Seconds}s")}</color>."); return; }
+            }
+            var why = MonumentTpBlocked(player);
+            if (why != null) { player.ChatMessage(why); return; }
+            var start = player.transform.position; var hp = player.health; var left2 = Math.Max(1, config.MonumentTpCountdown);
+            player.ChatMessage($"Teleporting to <color=#9BE33A>{place}</color> in {left2}s. Don't move.");
+            Timer t = null;
+            t = timer.Every(1f, () =>
+            {
+                if (player == null || !player.IsConnected) { CancelMonumentTp(player?.userID ?? 0); return; }
+                if ((player.transform.position - start).sqrMagnitude > 1f) { CancelMonumentTp(player.userID); player.ChatMessage("Teleport cancelled: you moved."); return; }
+                if (player.health < hp - 0.5f) { CancelMonumentTp(player.userID); player.ChatMessage("Teleport cancelled: you got hurt."); return; }
+                var w = MonumentTpBlocked(player);
+                if (w != null) { CancelMonumentTp(player.userID); player.ChatMessage("Teleport cancelled. " + w); return; }
+                hp = Math.Max(hp, player.health);
+                if (--left2 > 0) return;
+                CancelMonumentTp(player.userID);
+                Vector3 dest;
+                if (!SafeSpotAt(mon, out dest)) { player.ChatMessage($"Couldn't find a safe spot at {place}. Try again in a moment."); return; }
+                if (player.isMounted) player.EnsureDismounted();
+                player.Teleport(dest);
+                mtpLast[player.userID] = DateTime.UtcNow;
+                player.ChatMessage($"Welcome to <color=#9BE33A>{place}</color>.");
+            });
+            mtpTimers[player.userID] = t;
+        }
+
+        private string MonumentTpBlocked(BasePlayer p)
+        {
+            if (p.IsDead() || p.IsWounded()) return "You can't teleport while wounded.";
+            if (p.isMounted || p.GetParentEntity() is BaseVehicle) return "Get out of the vehicle first.";
+            if (p.IsHostile()) return "You're marked hostile, so the safe zone would shoot you. Wait until it wears off.";
+            return null;
+        }
+
+        private void CancelMonumentTp(ulong id)
+        {
+            Timer t;
+            if (mtpTimers.TryGetValue(id, out t)) { t?.Destroy(); mtpTimers.Remove(id); }
+        }
+
+        // a spot on the ground (or a walkway) near the monument's middle, out of the water and with room to stand
+        private bool SafeSpotAt(MonumentInfo mon, out Vector3 dest)
+        {
+            var c = mon.transform.position; var mask = LayerMask.GetMask("Terrain", "World", "Construction", "Default");
+            for (var r = 0f; r <= 40f; r += 4f)
+                for (var a = 0; a < (r == 0 ? 1 : 12); a++)
+                {
+                    var ang = a * Mathf.PI / 6f;
+                    var p = c + new Vector3(Mathf.Cos(ang) * r, 0, Mathf.Sin(ang) * r);
+                    var ground = TerrainMeta.HeightMap.GetHeight(p);
+                    RaycastHit hit;
+                    if (!Physics.Raycast(new Vector3(p.x, ground + 30f, p.z), Vector3.down, out hit, 40f, mask, QueryTriggerInteraction.Ignore)) continue;
+                    if (hit.point.y - ground > 4f) continue;                                   // a roof, not the ground or a walkway
+                    if (TerrainMeta.WaterMap.GetHeight(hit.point) > hit.point.y + 0.5f) continue; // in the water
+                    var spot = hit.point + Vector3.up * 0.2f;
+                    if (Physics.CheckCapsule(spot + Vector3.up * 0.5f, spot + Vector3.up * 1.6f, 0.4f, mask, QueryTriggerInteraction.Ignore)) continue;   // room to stand
+                    dest = spot; return true;
+                }
+            dest = Vector3.zero; return false;
+        }
 
         [ChatCommand("wipe")]
         private void ChatWipe(BasePlayer player, string command, string[] args)

@@ -312,3 +312,10 @@ item: it's Workshop item 3862566605, on every small furnace by default (`Small f
 + `models/sleepingbag_leather_bc.png`): Rust's own texture with the brown leather, patches and stitching recoloured purple
 (the only green outside is the leaves) and the fur lining (the inside) neon green. Leaves on the leather. It's Workshop item 3862569070, on every
 sleeping bag by default (`Sleeping bags: Workshop skin ...`, 0 = off).
+
+## Monument teleport
+
+`/outpost` and `/bandit` teleport you to a safe spot at Outpost or Bandit Camp after a countdown (10 s by default, cancelled
+if you move or get hurt). Not while hostile (the safe zone's turrets would shoot), wounded or in a vehicle. One use per
+cooldown (10 minutes by default), shared by both. All three are in the config (`Monument teleport: ...`). Both commands are
+on the welcome panel's Commands tab.
