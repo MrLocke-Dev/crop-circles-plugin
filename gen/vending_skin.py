@@ -1,6 +1,6 @@
 # The vending machine skin (images/vending_skin.png, 2048x2048), painted on the model's own texture layout
-# (models/vending_machine.obj): the panels' dark body and edges, neon green round the screen, buttons and tray,
-# and faint leaves, like the Crop Circles UI (no logos or text). Load it in Rust's Workshop editor as the diffuse texture.
+# (models/vending_machine.obj): Rust's own texture with its blue paint turned the UI's purple and its white paint neon
+# green, everything else (rust, scratches, red parts) left as it is, and faint leaves on the paint. Load it in Rust's Workshop editor as the diffuse texture.
 import os, sys, numpy as np, cairocffi as cairo
 from PIL import Image, ImageDraw, ImageFont
 G = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(G); D = os.path.join(R, 'images'); sys.path.insert(0, G)
@@ -9,22 +9,25 @@ V, T, F, O = load(os.path.join(R, 'models', 'vending_machine.obj'))
 S = 2048
 BODY, EDGE, NEON, DEEP = (0x1E, 0x1A, 0x26), (0x35, 0x30, 0x3D), (0x9B, 0xE3, 0x3A), (0x14, 0x11, 0x1A)
 
-# 1. every face, by which way it points: big flat panels are the body, everything else the edge colour; on the front,
-#    the walls of the screen, button and tray recesses are neon green, so they read as glowing outlines
-s = cairo.ImageSurface(cairo.FORMAT_RGB24, S, S); c = cairo.Context(s); c.set_source_rgb(*[v / 255 for v in BODY]); c.paint()
-c.set_line_join(cairo.LINE_JOIN_ROUND)
-for (vi, ti), o in zip(F, O):
-    if o != 'vendingmachine_LOD0': continue
-    p = V[vi]; n = np.cross(p[1] - p[0], p[2] - p[0]); n /= np.linalg.norm(n) + 1e-12; cu = T[ti].mean(0)
-    front = .25 < cu[0] < .575 and cu[1] < .525
-    if front and n[2] < 0.9 and 0.2 < p[:, 2].mean() < 0.425: col = NEON          # recess walls on the front
-    elif front and n[2] >= 0.9 and p[:, 2].mean() < 0.36: col = DEEP         # the backs of the recesses
-    elif max(abs(n)) > 0.9: col = BODY
-    else: col = EDGE
-    uv = T[ti]; c.move_to(uv[0][0] * S, (1 - uv[0][1]) * S)
-    for k in (1, 2): c.line_to(uv[k][0] * S, (1 - uv[k][1]) * S)
-    c.close_path(); c.set_source_rgb(*[v / 255 for v in col]); c.set_line_width(2.5); c.fill_preserve(); c.stroke()
-s.write_to_png('/tmp/vending_base.png'); img = Image.open('/tmp/vending_base.png').convert('RGBA')
+# 1. Rust's own texture (models/vendingmachine_bc.png), with only its blue paint and its white paint recoloured; the rust,
+#    scratches, grime, red parts, rubber and everything else stay as they are. Each colour keeps its light and dark
+#    (the paint's wear) by scaling the new colour by how light each pixel is next to that paint's usual lightness.
+src = Image.open(os.path.join(R, 'models', 'vendingmachine_bc.png')).convert('RGB'); S = src.size[0]
+rgb = np.asarray(src).astype(np.float32) / 255
+mx, mn = rgb.max(2), rgb.min(2); val = mx; sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+r_, g_, b_ = rgb[..., 0], rgb[..., 1], rgb[..., 2]; dl = np.maximum(mx - mn, 1e-6)
+hue = np.where(mx == r_, ((g_ - b_) / dl) % 6, np.where(mx == g_, (b_ - r_) / dl + 2, (r_ - g_) / dl + 4)) * 60
+def ramp(x, a, b): return np.clip((x - a) / (b - a), 0, 1)
+blue = ramp(sat, .18, .32) * ramp(hue, 170, 182) * (1 - ramp(hue, 218, 230))               # the blue paint
+white = (1 - ramp(sat, .14, .24)) * ramp(val, .50, .62)                                      # the white paint
+lum = rgb @ np.array([.299, .587, .114], np.float32)
+def paint(mask, hexcol):
+    ref = np.median(lum[mask > .9]); col = np.array(hexcol, np.float32) / 255
+    return np.clip(col * (lum / ref)[..., None], 0, 1)
+PAINT_BLUE, PAINT_WHITE = (0x2A, 0x24, 0x33), NEON          # blue -> the UI's panel purple, white -> neon green
+out = rgb * (1 - blue[..., None] - white[..., None]).clip(0, 1) + paint(blue, PAINT_BLUE) * blue[..., None] + paint(white, PAINT_WHITE) * white[..., None]
+img = Image.fromarray((out * 255).astype(np.uint8)).convert('RGBA')
+BODYMASK = blue > .5   # leaves only go on the (once blue) paint
 
 # 2. decals, placed in metres on each side and mapped into the texture (u = a*x + b, v = c*y + d, from the model)
 leaf = Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')
@@ -49,8 +52,8 @@ def put(side, pic, a, b, size, alpha=1.0, rot=0, only_body=True):
     m = clip_mask(side)
     mine = (np.array(own[SIDEK[side]]) > 0) & ~others[SIDEK[side]]
     m = Image.fromarray(np.minimum(np.array(m), mine * 255).astype(np.uint8))
-    if only_body:   # not over the recesses and edges: only where the panel is the body colour
-        body = (np.abs(np.array(base)[:, :, :3].astype(int) - BODY).sum(2) < 6); m = Image.fromarray(np.minimum(np.array(m), body * 255).astype(np.uint8))
+    if only_body:   # only on the painted panels, not the rust, rubber or trim
+        m = Image.fromarray(np.minimum(np.array(m), BODYMASK * 255).astype(np.uint8))
     layer.putalpha(Image.fromarray(np.minimum(np.array(layer.split()[3]), np.array(m)).astype(np.uint8))); img.alpha_composite(layer)
 def tinted(pic, rgb):
     t = Image.new('RGBA', pic.size, rgb + (255,)); t.putalpha(pic.split()[3]); return t
@@ -93,5 +96,5 @@ for side, a, b, size, rot, al in [('left', 0.04, 1.25, 0.62, 8, .16), ('right', 
                                   ('front', 0.24, 1.03, 0.42, 0, .20), ('front', 0.06, 0.82, 0.14, -30, .18), ('front', 0.50, 1.28, 0.13, 30, .18),
                                   ('top', 0.00, 0.04, 0.36, 90, .18), ('top', -0.40, 0.28, 0.16, 140, .18), ('top', 0.38, -0.22, 0.16, -40, .18)]:
     put(side, LEAF, a, b, size, al, rot)
-img.convert('RGB').save(os.path.join(D, 'vending_skin.png'))
+img.convert('RGB').resize((2048, 2048), Image.LANCZOS).save(os.path.join(D, 'vending_skin.png'))
 print('ok')
