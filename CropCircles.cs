@@ -272,6 +272,7 @@ namespace Oxide.Plugins
             [JsonProperty("Shops: the Crop Circles layer over the shop screen of vending machines and the Outpost / Bandit Camp shops")] public bool ShopsEnabled = true;
             [JsonProperty("Vending machines: Workshop skin on every vending machine, players' and the monuments' (Outpost, Bandit Camp...) (0 = off)")] public ulong VendingSkin = 3862543593;
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
+            [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off; publish images/small_box_skin.png in Rust's Workshop editor and put its ID here)")] public ulong SmallBoxSkin = 0;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Pisscord: copy in-game global chat into #general")] public bool PisscordGameChat = true;
             [JsonProperty("Pisscord: #general messages kept (the whole wipe, up to this many)")] public int PisscordKept = 2000;
@@ -2436,10 +2437,12 @@ namespace Oxide.Plugins
         private void OnEntitySpawned(BoxStorage box) { NextTick(() => SkinBox(box)); }
         private void SkinBox(BoxStorage box)
         {
-            if (config.BoxSkin == 0 || box == null || box.IsDestroyed || box.ShortPrefabName != "box.wooden.large" || box.skinID != 0) return;
-            box.skinID = config.BoxSkin; box.SendNetworkUpdateImmediate();
+            if (box == null || box.IsDestroyed || box.skinID != 0) return;
+            ulong skin = box.ShortPrefabName == "box.wooden.large" ? config.BoxSkin : box.ShortPrefabName == "woodbox_deployed" ? config.SmallBoxSkin : 0;   // the large and the small wood box
+            if (skin == 0) return;
+            box.skinID = skin; box.SendNetworkUpdateImmediate();
         }
-        private void SkinAllBoxes() { if (config.BoxSkin != 0) foreach (var b in BaseNetworkable.serverEntities.OfType<BoxStorage>().ToList()) SkinBox(b); }
+        private void SkinAllBoxes() { if (config.BoxSkin != 0 || config.SmallBoxSkin != 0) foreach (var b in BaseNetworkable.serverEntities.OfType<BoxStorage>().ToList()) SkinBox(b); }
 
         // The Twitch Rivals desk item shows as "Dealers PC" in inventories (config: "Dealer PC: desk item name"). Rust shows
         // an item's custom name in place of its own, so it's set when the item lands in any container. The placed desk's own

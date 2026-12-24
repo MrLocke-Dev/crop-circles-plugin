@@ -291,3 +291,10 @@ as a new Workshop item and put its ID in the config.
 Rust's own texture with only the wood recoloured purple and the black iron bands neon green; the rust spots, rope and
 nails stay Rust's, and the panels get weed leaves. It's published as Workshop item **3862548694**, and the plugin puts it on
 every large wood box by default (`Large wood boxes: Workshop skin ...` in the config, 0 = off). A box a player gave their own skin keeps it.
+
+## Wood storage box skin
+
+`images/small_box_skin.png` is the Workshop skin for the small wood storage box, made the same way (`gen/small_box_skin.py`
+on `models/box_wooden.obj` + `models/wooden_box_bc.png`): Rust's own texture with the wood recoloured purple; this box has
+no iron, so the green goes on the planks' worn edges (found from Rust's normal map, `models/wooden_box_nrm.png`). Leaves on
+the planks. Publish it as a Wood Storage Box item and put its ID in the config (`Wood storage boxes: Workshop skin ...`, 0 = off).
