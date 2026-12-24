@@ -6645,7 +6645,9 @@ namespace Oxide.Plugins
         private static int ShopCurrency(BasePlayer p, ProtoBuf.VendingMachine.SellOrder o)
         {
             var bp = ItemManager.blueprintBaseDef.itemid;
-            IEnumerable<Item> list = o.currencyIsBP ? p.inventory.FindItemsByItemID(bp).Where(x => x.blueprintTarget == o.currencyID) : p.inventory.FindItemsByItemID(o.currencyID);
+            // read the containers themselves (Rust keeps changing its find-items calls between updates)
+            var all = new[] { p.inventory.containerMain, p.inventory.containerBelt, p.inventory.containerWear }.Where(x => x != null).SelectMany(x => x.itemList);
+            var list = o.currencyIsBP ? all.Where(x => x.info.itemid == bp && x.blueprintTarget == o.currencyID) : all.Where(x => x.info.itemid == o.currencyID);
             return list.Where(x => !x.hasCondition || (x.conditionNormalized >= 0.5f && x.maxConditionNormalized > 0.5f)).Sum(x => x.amount);
         }
         private static int ShopMost(BasePlayer p, VendingMachine m, ProtoBuf.VendingMachine.SellOrder o)
