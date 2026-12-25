@@ -294,6 +294,8 @@ namespace Oxide.Plugins
             [JsonProperty("Outfit: Workshop skin on every pair of boots (0 = off)")] public ulong OutfitBootsSkin = 3862598650;
             [JsonProperty("Outfit: Workshop skin on every roadsign kilt (0 = off)")] public ulong OutfitKiltSkin = 3862599031;
             [JsonProperty("Outfit: Workshop skin on every pair of roadsign gloves (0 = off)")] public ulong OutfitGlovesSkin = 3862599476;
+            [JsonProperty("Outfit: Workshop skin on every roadsign jacket (0 = off)")] public ulong OutfitJacketSkin = 3862617808;
+            [JsonProperty("Outfit: Workshop skin on every coffee can helmet (0 = off)")] public ulong OutfitHelmetSkin = 3862618566;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Pisscord: copy in-game global chat into #general")] public bool PisscordGameChat = true;
             [JsonProperty("Pisscord: #general messages kept (the whole wipe, up to this many)")] public int PisscordKept = 2000;
@@ -2496,6 +2498,8 @@ namespace Oxide.Plugins
                 case "shoes.boots": return config.OutfitBootsSkin;
                 case "roadsign.kilt": return config.OutfitKiltSkin;
                 case "roadsign.gloves": return config.OutfitGlovesSkin;
+                case "roadsign.jacket": return config.OutfitJacketSkin;
+                case "coffeecan.helmet": return config.OutfitHelmetSkin;
                 default: return 0;
             }
         }
