@@ -340,7 +340,7 @@ side, back and three-quarter: the Crop Circles outfit on top, and below it the r
 can helmet and roadsign jacket in place of the metal facemask and chest plate.
 
 The roadsign outfit's two new pieces come from `gen/outfit_skins.py` the same way: `images/outfit_jacket_skin.png`
-(roadsign jacket: the sign plates purple, lettering showing through darker, rusty straps kept, leaves on the plates) and
+(roadsign jacket: the sign plates purple, as bright as the kilt, the dark STOP red lifted to match, lettering showing through darker, rusty straps kept, leaves on the plates) and
 `images/outfit_helmet_skin.png` (coffee can helmet: the red paint and white lettering purple, rust kept, leaves on the
 can). Upload them in Rust's Workshop editor. Once they have Workshop IDs, the plugin can put them on every roadsign
 jacket and coffee can helmet by default.

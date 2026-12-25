@@ -110,7 +110,10 @@ def jacket():                                               # the roadsign jacke
     pale = (1 - ramp(s, .24, .3)) * ramp(v, .28, .34)                                             # white plates and grey cloth
     sign = clean(np.clip(signpaint(rgb, h, s, v) + red + yellow + pale, 0, 1), 60)
     sign = cv2.morphologyEx(sign, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    out = compose(rgb, [(sign, paint(lum, sign, PURPLE, .8))])
+    # the red (STOP) plates are dark paint: give them their own brightness reference so they match the kilt's purple
+    redp = cv2.morphologyEx(clean(red, 60), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)) * sign
+    rest = sign * (1 - redp)
+    out = compose(rgb, [(redp, paint(lum, redp, PURPLE, 1.4)), (rest, paint(lum, rest, PURPLE, 1.1))])
     return leaves(out, sign, [(237, 720, 120, 0), (500, 890, 100, -10), (750, 930, 110, 10), (610, 110, 90, 0),
                               (948, 285, 70, 0), (948, 450, 60, -10), (925, 578, 50, 10), (650, 205, 50, -10),
                               (110, 720, 60, 10), (350, 720, 60, -10), (90, 920, 60, 0), (270, 940, 60, 0)])
