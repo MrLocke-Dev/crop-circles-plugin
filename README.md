@@ -376,5 +376,6 @@ other part of the door one flat purple, the double door's panel colour; the armo
 
 `images/wood_door_double_skin.png` (2048 × 1024) is made by `gen/wood_door_double_skin.py`: Rust's wooden double door
 texture is the single door's sheet at half width with its mirror beside it, so this is the wooden door skin the same
-way, and both doors match. Upload them in Rust's Workshop editor. Once they have Workshop IDs, the plugin can put them
-on every wooden door and wooden double door by default.
+way, and both doors match. They're Workshop items 3862614352 (wooden door) and 3862614705 (wooden double
+door), and the plugin puts them on every wooden door and wooden double door by default (config keys `Wooden doors: …`
+and `Wooden double doors: …`, 0 = off).
