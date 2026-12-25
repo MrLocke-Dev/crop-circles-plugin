@@ -331,8 +331,8 @@ recoloured purple, the boot socks and soles and the gloves a darker purple, wear
 `images/outfit_hoodie_skin.png`, `outfit_pants_skin.png`, `outfit_facemask_skin.png` (metal facemask),
 `outfit_chestplate_skin.png` (metal chest plate), `outfit_boots_skin.png`, `outfit_kilt_skin.png` (roadsign kilt) and
 `outfit_gloves_skin.png` (roadsign gloves). Each has a check render beside Rust's original (`outfit_<piece>_compare.png`).
-They're Workshop items 3862595293 (hoodie), 3862597355 (pants), 3862597707 (facemask), 3862598134 (chest plate),
-3862598650 (boots), 3862599031 (kilt) and 3862599476 (gloves), on every one of those items by default (`Outfit: Workshop skin on
+They're Workshop items 3862599031 (hoodie), 3862598134 (pants), 3862598650 (facemask), 3862599476 (chest plate),
+3862595293 (boots), 3862597355 (kilt) and 3862597707 (gloves), on every one of those items by default (`Outfit: Workshop skin on
 every ...`, 0 = off): when an item lands in any container, and on what players carry and wear when the plugin loads or they join.
 An item a player gave their own skin keeps it.
 `images/outfit_character.png` (`gen/outfit_view.py`, `--two` for the second outfit) shows both outfits on a player, front,
@@ -342,7 +342,7 @@ can helmet and roadsign jacket in place of the metal facemask and chest plate.
 The roadsign outfit's two new pieces come from `gen/outfit_skins.py` the same way: `images/outfit_jacket_skin.png`
 (roadsign jacket: the sign plates purple, as bright as the kilt, the dark STOP red lifted to match, lettering showing through darker, rusty straps kept, leaves on the plates) and
 `images/outfit_helmet_skin.png` (coffee can helmet: the red paint and white lettering purple, rust kept, leaves on the
-can). They're Workshop items 3862617808 (roadsign jacket) and 3862618566 (coffee can helmet), and the plugin puts them
+can). They're Workshop items 3862618566 (roadsign jacket) and 3862617808 (coffee can helmet), and the plugin puts them
 on every roadsign jacket and coffee can helmet by default, worn ones too (config keys `Outfit: Workshop skin on every
 roadsign jacket` and `Outfit: Workshop skin on every coffee can helmet`, 0 = off).
 
@@ -378,6 +378,6 @@ other part of the door one flat purple, the double door's panel colour; the armo
 
 `images/wood_door_double_skin.png` (2048 × 1024) is made by `gen/wood_door_double_skin.py`: Rust's wooden double door
 texture is the single door's sheet at half width with its mirror beside it, so this is the wooden door skin the same
-way, and both doors match. They're Workshop items 3862614352 (wooden door) and 3862614705 (wooden double
+way, and both doors match. They're Workshop items 3862614705 (wooden door) and 3862614352 (wooden double
 door), and the plugin puts them on every wooden door and wooden double door by default (config keys `Wooden doors: …`
 and `Wooden double doors: …`, 0 = off).

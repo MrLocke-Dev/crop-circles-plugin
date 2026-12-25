@@ -281,17 +281,17 @@ namespace Oxide.Plugins
             [JsonProperty("Garage doors: Workshop skin on every garage door (0 = off)")] public ulong GarageDoorSkin = 3862607270;
             [JsonProperty("Sheet metal doors: Workshop skin on every sheet metal door (0 = off)")] public ulong MetalDoorSkin = 3862609420;
             [JsonProperty("Sheet metal double doors: Workshop skin on every sheet metal double door (0 = off)")] public ulong MetalDoubleDoorSkin = 3862610805;
-            [JsonProperty("Wooden doors: Workshop skin on every wooden door (0 = off)")] public ulong WoodDoorSkin = 3862614352;
-            [JsonProperty("Wooden double doors: Workshop skin on every wooden double door (0 = off)")] public ulong WoodDoubleDoorSkin = 3862614705;
-            [JsonProperty("Outfit: Workshop skin on every hoodie (0 = off)")] public ulong OutfitHoodieSkin = 3862595293;
-            [JsonProperty("Outfit: Workshop skin on every pair of pants (0 = off)")] public ulong OutfitPantsSkin = 3862597355;
-            [JsonProperty("Outfit: Workshop skin on every metal facemask (0 = off)")] public ulong OutfitFacemaskSkin = 3862597707;
-            [JsonProperty("Outfit: Workshop skin on every metal chest plate (0 = off)")] public ulong OutfitChestplateSkin = 3862598134;
-            [JsonProperty("Outfit: Workshop skin on every pair of boots (0 = off)")] public ulong OutfitBootsSkin = 3862598650;
-            [JsonProperty("Outfit: Workshop skin on every roadsign kilt (0 = off)")] public ulong OutfitKiltSkin = 3862599031;
-            [JsonProperty("Outfit: Workshop skin on every pair of roadsign gloves (0 = off)")] public ulong OutfitGlovesSkin = 3862599476;
-            [JsonProperty("Outfit: Workshop skin on every roadsign jacket (0 = off)")] public ulong OutfitJacketSkin = 3862617808;
-            [JsonProperty("Outfit: Workshop skin on every coffee can helmet (0 = off)")] public ulong OutfitHelmetSkin = 3862618566;
+            [JsonProperty("Wooden doors: Workshop skin on every wooden door (0 = off)")] public ulong WoodDoorSkin = 3862614705;
+            [JsonProperty("Wooden double doors: Workshop skin on every wooden double door (0 = off)")] public ulong WoodDoubleDoorSkin = 3862614352;
+            [JsonProperty("Outfit: Workshop skin on every hoodie (0 = off)")] public ulong OutfitHoodieSkin = 3862599031;
+            [JsonProperty("Outfit: Workshop skin on every pair of pants (0 = off)")] public ulong OutfitPantsSkin = 3862598134;
+            [JsonProperty("Outfit: Workshop skin on every metal facemask (0 = off)")] public ulong OutfitFacemaskSkin = 3862598650;
+            [JsonProperty("Outfit: Workshop skin on every metal chest plate (0 = off)")] public ulong OutfitChestplateSkin = 3862599476;
+            [JsonProperty("Outfit: Workshop skin on every pair of boots (0 = off)")] public ulong OutfitBootsSkin = 3862595293;
+            [JsonProperty("Outfit: Workshop skin on every roadsign kilt (0 = off)")] public ulong OutfitKiltSkin = 3862597355;
+            [JsonProperty("Outfit: Workshop skin on every pair of roadsign gloves (0 = off)")] public ulong OutfitGlovesSkin = 3862597707;
+            [JsonProperty("Outfit: Workshop skin on every roadsign jacket (0 = off)")] public ulong OutfitJacketSkin = 3862618566;
+            [JsonProperty("Outfit: Workshop skin on every coffee can helmet (0 = off)")] public ulong OutfitHelmetSkin = 3862617808;
             [JsonProperty("Dealer PC: start-up and log-in screens each time you sit down")] public bool PcLogin = true;
             [JsonProperty("Pisscord: copy in-game global chat into #general")] public bool PisscordGameChat = true;
             [JsonProperty("Pisscord: #general messages kept (the whole wipe, up to this many)")] public int PisscordKept = 2000;
@@ -401,7 +401,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 26 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 28 };
 
         protected override void LoadConfig()
         {
@@ -588,6 +588,28 @@ namespace Oxide.Plugins
                     config.Commands?.RemoveAll(cmd => cmd != null && (cmd.StartsWith("/outpost|") || cmd.StartsWith("/bandit|")));
                     config.ConfigVersion = 26;
                     Puts("Config updated to version 26: /outpost and /bandit are gone (the monument teleport was removed).");
+                }
+                if (config.ConfigVersion < 27)
+                {
+                    if (config.WoodDoorSkin == 3862614352UL && config.WoodDoubleDoorSkin == 3862614705UL)   // the two wooden door IDs were swapped
+                    { config.WoodDoorSkin = 3862614705UL; config.WoodDoubleDoorSkin = 3862614352UL; }
+                    config.ConfigVersion = 27;
+                    Puts("Config updated to version 27: the wooden door and wooden double door skins are the right way round.");
+                }
+                if (config.ConfigVersion < 28)
+                {
+                    // the outfit skin IDs were each on the wrong piece (a hoodie got the boots' skin, and so on): put each on its own
+                    if (config.OutfitHoodieSkin == 3862595293UL) config.OutfitHoodieSkin = 3862599031UL;
+                    if (config.OutfitPantsSkin == 3862597355UL) config.OutfitPantsSkin = 3862598134UL;
+                    if (config.OutfitFacemaskSkin == 3862597707UL) config.OutfitFacemaskSkin = 3862598650UL;
+                    if (config.OutfitChestplateSkin == 3862598134UL) config.OutfitChestplateSkin = 3862599476UL;
+                    if (config.OutfitBootsSkin == 3862598650UL) config.OutfitBootsSkin = 3862595293UL;
+                    if (config.OutfitKiltSkin == 3862599031UL) config.OutfitKiltSkin = 3862597355UL;
+                    if (config.OutfitGlovesSkin == 3862599476UL) config.OutfitGlovesSkin = 3862597707UL;
+                    if (config.OutfitJacketSkin == 3862617808UL) config.OutfitJacketSkin = 3862618566UL;
+                    if (config.OutfitHelmetSkin == 3862618566UL) config.OutfitHelmetSkin = 3862617808UL;
+                    config.ConfigVersion = 28;
+                    Puts("Config updated to version 28: each outfit skin is on its own piece of clothing.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -2496,11 +2518,17 @@ namespace Oxide.Plugins
                 default: return 0;
             }
         }
+        // Some default skin IDs were once on the wrong item (the outfit pieces' among themselves, and the two wooden doors'): an
+        // item or door that carries one of this plugin's skins that isn't its own is treated as unskinned, so it gets the right
+        // one (doors on load, items when they move, on load and when the player joins). Players' own skins are never touched.
+        private static readonly HashSet<ulong> OurSkinIds = new HashSet<ulong> { 3862595293, 3862597355, 3862597707, 3862598134,
+            3862598650, 3862599031, 3862599476, 3862617808, 3862618566, 3862614352, 3862614705 };
+        private static bool WrongOwnSkin(ulong skin, ulong right) => skin != 0 && skin != right && OurSkinIds.Contains(skin);
         private void SkinDefaultItem(Item item)
         {
-            if (item?.info == null || item.skin != 0) return;
+            if (item?.info == null) return;
             var skin = DefaultItemSkin(item.info.shortname);
-            if (skin == 0) return;
+            if (skin == 0 || (item.skin != 0 && !WrongOwnSkin(item.skin, skin))) return;
             item.skin = skin; item.MarkDirty();
             var owner = item.GetOwnerPlayer();                  // worn clothing: the player's look is redrawn for everyone
             if (owner != null && item.parent == owner.inventory.containerWear) NextTick(() => { if (owner != null && !owner.IsDestroyed) owner.SendNetworkUpdate(); });
@@ -2561,9 +2589,9 @@ namespace Oxide.Plugins
         private void OnEntitySpawned(Door door) { NextTick(() => SkinDoor(door)); }
         private void SkinDoor(Door door)
         {
-            if (door == null || door.IsDestroyed || door.skinID != 0) return;
+            if (door == null || door.IsDestroyed) return;
             var skin = door.ShortPrefabName == "door.hinged.toptier" ? config.DoorSkin : door.ShortPrefabName == "door.double.hinged.toptier" ? config.DoubleDoorSkin : door.ShortPrefabName == "wall.frame.garagedoor" ? config.GarageDoorSkin : door.ShortPrefabName == "door.hinged.metal" ? config.MetalDoorSkin : door.ShortPrefabName == "door.double.hinged.metal" ? config.MetalDoubleDoorSkin : door.ShortPrefabName == "door.hinged.wood" ? config.WoodDoorSkin : door.ShortPrefabName == "door.double.hinged.wood" ? config.WoodDoubleDoorSkin : 0UL;
-            if (skin != 0) Reskin(door, skin);
+            if (skin != 0 && (door.skinID == 0 || WrongOwnSkin(door.skinID, skin))) Reskin(door, skin);
         }
         private void SkinAllDoors() { if (config.DoorSkin != 0 || config.DoubleDoorSkin != 0 || config.GarageDoorSkin != 0 || config.MetalDoorSkin != 0 || config.MetalDoubleDoorSkin != 0 || config.WoodDoorSkin != 0 || config.WoodDoubleDoorSkin != 0) foreach (var d in BaseNetworkable.serverEntities.OfType<Door>().ToList()) SkinDoor(d); }
 
