@@ -335,7 +335,15 @@ They're Workshop items 3862595293 (hoodie), 3862597355 (pants), 3862597707 (face
 3862598650 (boots), 3862599031 (kilt) and 3862599476 (gloves), on every one of those items by default (`Outfit: Workshop skin on
 every ...`, 0 = off): when an item lands in any container, and on what players carry and wear when the plugin loads or they join.
 An item a player gave their own skin keeps it.
-`images/outfit_character.png` (`gen/outfit_view.py`) shows all seven worn together on a player, front, side, back and three-quarter, above Rust's originals.
+`images/outfit_character.png` (`gen/outfit_view.py`, `--two` for the second outfit) shows both outfits on a player, front,
+side, back and three-quarter: the Crop Circles outfit on top, and below it the roadsign outfit, the same with the coffee
+can helmet and roadsign jacket in place of the metal facemask and chest plate.
+
+The roadsign outfit's two new pieces come from `gen/outfit_skins.py` the same way: `images/outfit_jacket_skin.png`
+(roadsign jacket: the sign plates purple, lettering showing through darker, rusty straps kept, leaves on the plates) and
+`images/outfit_helmet_skin.png` (coffee can helmet: the red paint and white lettering purple, rust kept, leaves on the
+can). Upload them in Rust's Workshop editor. Once they have Workshop IDs, the plugin can put them on every roadsign
+jacket and coffee can helmet by default.
 
 ## Monument teleport
 

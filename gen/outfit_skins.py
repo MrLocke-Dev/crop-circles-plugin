@@ -103,6 +103,25 @@ def gloves():                                               # brown leather and 
     ok = np.clip(sign + leather, 0, 1)
     return leaves(out, ok, [(300, 560, 220, -15), (420, 1400, 220, 10), (1000, 390, 200, 0), (1000, 830, 200, 15),
                             (1580, 1150, 180, -10), (1500, 1500, 160, 20), (1300, 120, 110, 0)])
-PIECES = dict(hoodie=hoodie, pants=pants, facemask=facemask, chestplate=chestplate, boots=boots, kilt=kilt, gloves=gloves)
+def jacket():                                               # the roadsign jacket: sign plates -> purple (lettering stays, darker); rusty straps kept
+    rgb, h, s, v, lum = load('jacket')
+    red = ((1 - ramp(h, 10, 14)) + ramp(h, 335, 345)) * ramp(s, .62, .72) * ramp(v, .18, .24)   # STOP red (hue 0-9); rust sits at ~22
+    yellow = band(h, 29, 32, 50, 56) * ramp(s, .5, .6) * ramp(v, .42, .5)                       # yellow plates
+    pale = (1 - ramp(s, .24, .3)) * ramp(v, .28, .34)                                             # white plates and grey cloth
+    sign = clean(np.clip(signpaint(rgb, h, s, v) + red + yellow + pale, 0, 1), 60)
+    sign = cv2.morphologyEx(sign, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    out = compose(rgb, [(sign, paint(lum, sign, PURPLE, .8))])
+    return leaves(out, sign, [(237, 720, 120, 0), (500, 890, 100, -10), (750, 930, 110, 10), (610, 110, 90, 0),
+                              (948, 285, 70, 0), (948, 450, 60, -10), (925, 578, 50, 10), (650, 205, 50, -10),
+                              (110, 720, 60, 10), (350, 720, 60, -10), (90, 920, 60, 0), (270, 940, 60, 0)])
+def helmet():                                               # the coffee can helmet: red paint and the white lettering -> purple; rust kept
+    rgb, h, s, v, lum = load('helmet')
+    red = ((1 - ramp(h, 8, 12)) + ramp(h, 340, 350)) * ramp(s, .3, .38) * ramp(v, .2, .26)
+    white = (1 - ramp(s, .22, .3)) * ramp(v, .4, .48) * (1 - band(h, 180, 190, 240, 250))   # not the blue-grey background
+    sign = clean(np.clip(red + white, 0, 1), 30)
+    sign = cv2.morphologyEx(sign, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    out = compose(rgb, [(sign, paint(lum, sign, PURPLE, .9))])
+    return leaves(out, sign, [(165, 390, 70, 0), (60, 380, 45, -10), (270, 380, 45, 10), (165, 165, 60, 0)])
+PIECES = dict(hoodie=hoodie, pants=pants, facemask=facemask, chestplate=chestplate, boots=boots, kilt=kilt, gloves=gloves, jacket=jacket, helmet=helmet)
 for n in sys.argv[1:] or PIECES:
     PIECES[n]().save(os.path.join(D, f'outfit_{n}_skin.png')); print('ok', n)

@@ -1,15 +1,17 @@
 # The whole Crop Circles outfit on one figure (a quick check render, not Rust's lighting), front, side and back.
 # Rust exports each piece in its own bone space, so each is lifted onto the player here.
-# python3 gen/outfit_view.py OUT.png [--rust]   (--rust: Rust's original textures)
+# python3 gen/outfit_view.py OUT.png [--rust] [--two]   (--rust: Rust's original textures; --two: the second outfit)
 import os, sys, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 G = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(G); sys.path.insert(0, G)
 from obj_load import load
-RUST = '--rust' in sys.argv; OUT = [a for a in sys.argv[1:] if not a.startswith('--')][0]
+RUST = '--rust' in sys.argv; TWO = '--two' in sys.argv; OUT = [a for a in sys.argv[1:] if not a.startswith('--')][0]
 #        piece        texture        lift (x, y, z)
 PARTS = [('boots', 'boots', (0, 0, 0)), ('pants', 'pants', (0, 0, 0)), ('kilt', 'kilt', (0, .56, 0)),
          ('hoodie', 'hoodie', (0, .65, 0)), ('gloves', 'gloves', (0, .65, 0)), ('chestplate', 'platearmour', (0, .93, .0)),
          ('facemask', 'facemask', (0, .81, -.03))]
+if TWO:                                                    # the second outfit: coffee can helmet and roadsign jacket in place of the mask and plate
+    PARTS = PARTS[:5] + [('jacket', 'jacket', (0, .65, 0)), ('helmet', 'helmet', (0, 1.44, -.06))]
 def img(p): return np.asarray(Image.open(p).convert('RGB')).astype(np.float32) / 255
 mesh = []
 for piece, tex, off in PARTS:
