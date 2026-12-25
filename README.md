@@ -346,13 +346,6 @@ can). They're Workshop items 3862617808 (roadsign jacket) and 3862618566 (coffee
 on every roadsign jacket and coffee can helmet by default, worn ones too (config keys `Outfit: Workshop skin on every
 roadsign jacket` and `Outfit: Workshop skin on every coffee can helmet`, 0 = off).
 
-## Monument teleport
-
-`/outpost` and `/bandit` teleport you to a safe spot at Outpost or Bandit Camp after a countdown (10 s by default, cancelled
-if you move or get hurt). Not while hostile (the safe zone's turrets would shoot), wounded or in a vehicle. One use per
-cooldown (10 minutes by default), shared by both. All three are in the config (`Monument teleport: ...`). Both commands are
-on the welcome panel's Commands tab.
-
 ### Garage door skin
 
 `images/garagedoor_skin.png` (2048 × 2048, like Rust's) is made by `gen/garagedoor_skin.py` from Rust's own garage door
