@@ -6684,6 +6684,35 @@ namespace Oxide.Plugins
         [ChatCommand("rules")] private void ChatRules(BasePlayer player, string command, string[] args) => OpenWelcome(player, "rules");
         [ChatCommand("grow")] private void ChatGrow(BasePlayer player, string command, string[] args) => OpenWelcome(player, "grow");
 
+        // ---------------- /remove (admins) ----------------
+        // /remove turns remove mode on: each hammer hit removes what it hits (building blocks, doors, deployables, anything but
+        // players). /remove again turns it off, and so do 60 seconds without a hit. Nothing is refunded.
+        private readonly Dictionary<ulong, DateTime> removeUntil = new Dictionary<ulong, DateTime>();
+        private const double RemoveIdleSeconds = 60;
+
+        [ChatCommand("remove")]
+        private void ChatRemove(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            if (removeUntil.Remove(player.userID)) { player.ChatMessage("Remove mode <color=#F5C542>off</color>."); return; }
+            removeUntil[player.userID] = DateTime.UtcNow.AddSeconds(RemoveIdleSeconds);
+            player.ChatMessage("Remove mode <color=#9BE33A>on</color>: hit anything with a hammer to remove it. Type /remove again to stop (it also stops after 60 s without a hit).");
+        }
+
+        private object OnHammerHit(BasePlayer player, HitInfo info)
+        {
+            DateTime until;
+            if (player == null || !removeUntil.TryGetValue(player.userID, out until)) return null;
+            if (DateTime.UtcNow > until || !IsAdmin(player)) { removeUntil.Remove(player.userID); player.ChatMessage("Remove mode <color=#F5C542>off</color>."); return null; }
+            var ent = info?.HitEntity;
+            if (ent == null || ent.IsDestroyed || ent is BasePlayer) return null;
+            removeUntil[player.userID] = DateTime.UtcNow.AddSeconds(RemoveIdleSeconds);
+            var name = ent.ShortPrefabName;
+            ent.Kill(BaseNetworkable.DestroyMode.Gib);
+            Puts($"{player.displayName} ({player.UserIDString}) removed {name} with /remove.");
+            return true;                                        // no repair or upgrade from this hit
+        }
+
         [ChatCommand("wipe")]
         private void ChatWipe(BasePlayer player, string command, string[] args)
         {

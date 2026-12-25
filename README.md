@@ -381,3 +381,9 @@ texture is the single door's sheet at half width with its mirror beside it, so t
 way, and both doors match. They're Workshop items 3862614705 (wooden door) and 3862614352 (wooden double
 door), and the plugin puts them on every wooden door and wooden double door by default (config keys `Wooden doors: …`
 and `Wooden double doors: …`, 0 = off).
+
+## /remove (admins)
+
+Admins (the `cropcircles.admin` permission, or server admins) type `/remove` to turn remove mode on: each hit with a hammer
+removes what it hits (building blocks, doors, deployables, anything but players), with nothing refunded. `/remove` again
+turns it off, and so do 60 seconds without a hit. Every removal is logged to the server console.
