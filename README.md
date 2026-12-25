@@ -387,3 +387,19 @@ and `Wooden double doors: …`, 0 = off).
 Admins (the `cropcircles.admin` permission, or server admins) type `/remove` to turn remove mode on: each hit with a hammer
 removes what it hits (building blocks, doors, deployables, anything but players), with nothing refunded. `/remove` again
 turns it off, and so do 60 seconds without a hit. Every removal is logged to the server console.
+
+## Skin box: `/skin`
+
+`/skin` opens a panel in the tool cupboard's style (the same frame, tiles and buttons), in the middle of the screen. The
+top half shows what the player carries and wears that has more than one look (up to 24, starting on the item in hand);
+the bottom half shows that item's looks, the current one framed green:
+
+- **RUST**: no skin.
+- **CROP CIRCLES**: the server's own skin for that item (the default skins above).
+- **WORKSHOP**: extra Workshop IDs from `Skin Box: more Workshop skins` in the config, per item shortname, for example
+  `"rifle.ak": [1234567890, 2345678901]`. Only Workshop items go here, never approved store skins.
+
+A player who picks RUST on an item that has a Crop Circles skin keeps the plain look: the default skin isn't put back on
+that item (kept in `oxide/data/CropCircles_SkinBox.json`, cleared each wipe). Config: `Skin Box: /skin opens it`, and
+`Skin Box: need the cropcircles.skin permission` (off by default, so everyone can use it). Pictures: `sb_frame.png`,
+`sb_tile.png`, `sb_tile_on.png` (made by `gen/cupboard_art.py`). Design canvas board: **SkinBox**.

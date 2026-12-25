@@ -202,7 +202,7 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Commands (command|description)")] public List<string> Commands = new List<string>
             {
                 "/info|Reopen this panel", "/rules|Jump to the rules",
-                "/grow|Jump to the grow guide", "/wipe|Next wipe time in chat", "/kits|Claim your kits",
+                "/grow|Jump to the grow guide", "/wipe|Next wipe time in chat", "/kits|Claim your kits", "/skin|Change your items' skins",
                 "[/tpr]|[Your teleport plugin]", "[/home]|[Your homes plugin]"
             };
 
@@ -327,6 +327,12 @@ namespace Oxide.Plugins
             [JsonProperty("Auto Upgrade: skip blocks damaged in the last seconds (Rust's own rule is 30)")] public float AuAttackedSeconds = 30f;
             [JsonProperty("Auto Upgrade: title")] public string AuTitle = "Auto Upgrade";
             [JsonProperty("Auto Upgrade: subtitle")] public string AuSubtitle = "Upgrade the whole base, paid from this cupboard";
+            [JsonProperty("Skin Box: /skin opens it")] public bool SbEnabled = true;
+            [JsonProperty("Skin Box: need the cropcircles.skin permission (false = everyone)")] public bool SbNeedPermission = false;
+            [JsonProperty("Skin Box: title")] public string SbTitle = "Skin Box";
+            [JsonProperty("Skin Box: subtitle")] public string SbSubtitle = "Pick an item, then pick its skin";
+            [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Skin Box: more Workshop skins (item shortname: Workshop IDs; only Workshop items, never approved store skins)")]
+            public Dictionary<string, List<ulong>> SbSkins = new Dictionary<string, List<ulong>>();
             [JsonProperty("Raid Protection: can be bought at the tool cupboard (paid in SC)")] public bool RpEnabled = true;
             [JsonProperty("Raid Protection: SC per foundation per day")] public float RpPerFoundation = 1f;
             [JsonProperty("Raid Protection: damage players do to a protected base (0.2 = a fifth, so raiding costs 5x)")] public float RpDamage = 0.2f;
@@ -401,7 +407,7 @@ namespace Oxide.Plugins
             };
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 28 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 29 };
 
         protected override void LoadConfig()
         {
@@ -611,6 +617,16 @@ namespace Oxide.Plugins
                     config.ConfigVersion = 28;
                     Puts("Config updated to version 28: each outfit skin is on its own piece of clothing.");
                 }
+                if (config.ConfigVersion < 29)
+                {
+                    if (config.Commands != null && !config.Commands.Any(cmd => cmd != null && cmd.StartsWith("/skin|")))
+                    {   // after /kits, or at the end
+                        var at = config.Commands.FindIndex(cmd => cmd != null && cmd.StartsWith("/kits|"));
+                        config.Commands.Insert(at < 0 ? config.Commands.Count : at + 1, "/skin|Change your items' skins");
+                    }
+                    config.ConfigVersion = 29;
+                    Puts("Config updated to version 29: the skin box (/skin) is in, and in the commands list.");
+                }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -675,6 +691,7 @@ namespace Oxide.Plugins
             LoadPcState();
             LoadPisscord();
             AuInit();
+            SbInit();
         }
 
         // Every hemp plant on the map. Plants have no hit shape on the server, so they can't be found by looking around.
@@ -738,6 +755,7 @@ namespace Oxide.Plugins
             foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, ShopUi);
             RestoreCraftTimes();
             AuUnload();
+            SbUnload();
             if (imgLoader != null) ServerMgr.Instance.StopCoroutine(imgLoader);
             SavePcState();
             SaveCoin();
@@ -799,6 +817,7 @@ namespace Oxide.Plugins
             shopOpen.Remove(player.userID); shopQty.Remove(player.userID);
             auViewing.Remove(player.userID);
             auDays.Remove(player.userID);
+            sbOpen.Remove(player.userID);
         }
 
         private void OnPlayerDeath(BasePlayer player, HitInfo info)
@@ -808,6 +827,7 @@ namespace Oxide.Plugins
             CuiHelper.DestroyUi(player, RootUi);
             CuiHelper.DestroyUi(player, TestUi);
             openTab.Remove(player.userID);
+            SbClose(player);
         }
 
         #endregion
@@ -942,7 +962,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -2529,6 +2549,7 @@ namespace Oxide.Plugins
             if (item?.info == null) return;
             var skin = DefaultItemSkin(item.info.shortname);
             if (skin == 0 || (item.skin != 0 && !WrongOwnSkin(item.skin, skin))) return;
+            if (item.skin == 0 && sbStock != null && sbStock.Contains(item.uid.Value)) return;   // its owner picked Rust's own look in the skin box
             item.skin = skin; item.MarkDirty();
             var owner = item.GetOwnerPlayer();                  // worn clothing: the player's look is redrawn for everyone
             if (owner != null && item.parent == owner.inventory.containerWear) NextTick(() => { if (owner != null && !owner.IsDestroyed) owner.SendNetworkUpdate(); });
@@ -4546,6 +4567,7 @@ namespace Oxide.Plugins
             raidProt = new Dictionary<ulong, DateTime>();   // and no base is raid protected
             SaveProt();
             pcChat.Clear(); pcChatDirty = true; SavePisscord();   // and #general starts empty
+            sbStock = new HashSet<ulong>(); SbSave();   // last wipe's items are gone
         }
 
         private void SaveCoin() { if (coin != null) Interface.Oxide.DataFileSystem.WriteObject(Name + "_ScrapCoin", coin); }
@@ -7431,6 +7453,140 @@ namespace Oxide.Plugins
                 AuText(c, name, "CUPBOARD", 15, ColText, AuM, 408, 200, 31);
                 AuText(c, name, msg ?? $"{used} / 24 SLOTS", msg != null ? 12 : 13, msg != null ? ColBad : ColMuted, AuPW - AuM - 326, 408, 326, 31, TextAnchor.MiddleRight);
             }, into);
+        }
+
+        #endregion
+
+        #region Skin box (/skin)
+
+        // /skin opens a panel in the cupboard panel's style, in the middle of the screen: the player's items that have more
+        // than one look, and the looks of the one picked. The looks are Rust's own, the Crop Circles skin (the default skins
+        // above) and the config's extra Workshop skins. Only Workshop items: approved store skins are never offered.
+        private const string SbUi = "CropCircles.SkinBox", PermSkin = "cropcircles.skin";
+        private const float SbPW = 574, SbPH = 816, SbX0 = 11, SbS = 87, SbSG = 6, SbItemsY = 112, SbSkinsY = 526;
+        private const int SbCols = 6, SbItemRows = 4, SbSkinRows = 3;
+        private class SbState { public ulong Item; public int Page; }
+        private readonly Dictionary<ulong, SbState> sbOpen = new Dictionary<ulong, SbState>();
+        private HashSet<ulong> sbStock = new HashSet<ulong>();   // items set to Rust's own look: the default skin isn't put back on them
+
+        private void SbInit()
+        {
+            permission.RegisterPermission(PermSkin, this);
+            sbStock = Interface.Oxide.DataFileSystem.ReadObject<HashSet<ulong>>(Name + "_SkinBox") ?? new HashSet<ulong>();
+        }
+        private void SbSave() => Interface.Oxide.DataFileSystem.WriteObject(Name + "_SkinBox", sbStock);
+        private void SbUnload() { foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, SbUi); sbOpen.Clear(); SbSave(); }
+
+        private List<ulong> SbLooks(string shortname)
+        {
+            var list = new List<ulong> { 0 };
+            var ours = DefaultItemSkin(shortname); if (ours != 0) list.Add(ours);
+            List<ulong> more;
+            if (config.SbSkins != null && config.SbSkins.TryGetValue(shortname, out more) && more != null)
+                foreach (var s in more) if (s != 0 && !list.Contains(s)) list.Add(s);
+            return list;
+        }
+        private IEnumerable<Item> SbAll(BasePlayer p) => new[] { p.inventory.containerBelt, p.inventory.containerMain, p.inventory.containerWear }
+            .Where(c => c?.itemList != null).SelectMany(c => c.itemList.OrderBy(i => i.position));
+        private List<Item> SbItems(BasePlayer p) => SbAll(p).Where(i => i?.info != null && SbLooks(i.info.shortname).Count > 1).ToList();
+
+        [ChatCommand("skin")]
+        private void ChatSkin(BasePlayer p, string command, string[] args)
+        {
+            if (!config.SbEnabled) { p.ChatMessage("The skin box is off on this server."); return; }
+            if (config.SbNeedPermission && !IsAdmin(p) && !permission.UserHasPermission(p.UserIDString, PermSkin)) { p.ChatMessage("You need the cropcircles.skin permission."); return; }
+            if (p.IsDead() || p.IsSleeping() || p.inventory == null) return;
+            var items = SbItems(p); var held = p.GetActiveItem();   // starts on the item in hand, if it has skins
+            var st = new SbState { Item = held != null && items.Contains(held) ? held.uid.Value : items.Count > 0 ? items[0].uid.Value : 0 };
+            sbOpen[p.userID] = st; SbDraw(p);
+        }
+        private void SbClose(BasePlayer p) { if (p == null) return; sbOpen.Remove(p.userID); CuiHelper.DestroyUi(p, SbUi); }
+
+        [ConsoleCommand("cropcircles.skin")]
+        private void CcSkin(ConsoleSystem.Arg arg)
+        {
+            var p = arg.Player(); SbState st; if (p == null || arg.Args == null || arg.Args.Length == 0 || !sbOpen.TryGetValue(p.userID, out st)) return;
+            var a = arg.Args; ulong v; int n;
+            switch (a[0])
+            {
+                case "close": SbClose(p); return;
+                case "pick": if (a.Length > 1 && ulong.TryParse(a[1], out v)) { st.Item = v; st.Page = 0; SbDraw(p); } return;
+                case "page": if (a.Length > 1 && int.TryParse(a[1], out n)) { st.Page = Math.Max(0, st.Page + n); SbDraw(p); } return;
+                case "set":
+                    if (a.Length > 1 && ulong.TryParse(a[1], out v))
+                    {
+                        var it = SbAll(p).FirstOrDefault(i => i.uid.Value == st.Item);
+                        if (it?.info != null && SbLooks(it.info.shortname).Contains(v)) SbApply(p, it, v);
+                        SbDraw(p);
+                    }
+                    return;
+            }
+        }
+        private void SbApply(BasePlayer p, Item it, ulong skin)
+        {
+            if (it.skin == skin) return;
+            it.skin = skin;
+            var held = it.GetHeldEntity(); if (held != null) { held.skinID = skin; held.SendNetworkUpdate(); }   // a weapon in hand changes too
+            it.MarkDirty();
+            var stock = skin == 0 && DefaultItemSkin(it.info.shortname) != 0;
+            if (stock ? sbStock.Add(it.uid.Value) : sbStock.Remove(it.uid.Value)) SbSave();
+            if (it.parent == p.inventory.containerWear) p.SendNetworkUpdate();   // worn clothing: redrawn for everyone
+        }
+        private string SbLookName(string shortname, ulong skin) => skin == 0 ? "RUST" : skin == DefaultItemSkin(shortname) ? "CROP CIRCLES" : "WORKSHOP";
+
+        private void SbDraw(BasePlayer p)
+        {
+            SbState st; if (p == null || !sbOpen.TryGetValue(p.userID, out st)) return;
+            CuiHelper.DestroyUi(p, SbUi);
+            var c = new CuiElementContainer();
+            c.Add(new CuiElement { Parent = "Overlay", Name = SbUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5",
+                OffsetMin = $"{F(-SbPW / 2 * AuK)} {F(-SbPH / 2 * AuK)}", OffsetMax = $"{F(SbPW / 2 * AuK)} {F(SbPH / 2 * AuK)}" }, new CuiNeedsCursorComponent() } });
+            const float E = 6;   // the cupboard panel's rounded frame, whole (nothing of Rust's under this one)
+            AuPic(c, SbUi, "sb_frame.png", -E, -E, SbPW + 2 * E, SbPH + 2 * E);
+            AuPic(c, SbUi, "logo.png", AuM, 14, 46, 46);
+            AuText(c, SbUi, config.SbTitle, 26, ColNeon, AuM + 58, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker);
+            AuText(c, SbUi, config.SbSubtitle, 14, ColMuted, AuM + 58, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular);
+            AuBtn(c, SbUi, "au_sq.png", "X", 16, ColText, "cropcircles.skin close", SbPW - AuM - 28, 23, 28, 28);
+            AuBox(c, SbUi, AuLine, 0, 74, SbPW, 1);
+
+            // the player's items with skins (belt, then backpack, then what they wear)
+            var items = SbItems(p); var it = items.FirstOrDefault(i => i.uid.Value == st.Item);
+            if (it == null && items.Count > 0) { it = items[0]; st.Item = it.uid.Value; st.Page = 0; }
+            AuText(c, SbUi, "YOUR ITEMS", 15, ColText, AuM, 80, 200, 28);
+            AuText(c, SbUi, $"{items.Count} WITH SKINS", 13, ColMuted, SbPW - AuM - 200, 80, 200, 28, TextAnchor.MiddleRight);
+            if (items.Count == 0) AuText(c, SbUi, "NOTHING YOU CARRY HAS SKINS", 14, ColMuted, SbX0, SbItemsY, SbCols * (SbS + SbSG) - SbSG, SbItemRows * (SbS + SbSG) - SbSG, TextAnchor.MiddleCenter);
+            for (var k = 0; k < Math.Min(items.Count, SbCols * SbItemRows); k++)
+            {
+                var i = items[k]; float x = SbX0 + k % SbCols * (SbS + SbSG), y = SbItemsY + k / SbCols * (SbS + SbSG);
+                AuPic(c, SbUi, i == it ? "sb_tile_on.png" : "sb_tile.png", x, y, SbS, SbS);
+                c.Add(new CuiElement { Parent = SbUi, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = i.info.itemid, SkinId = i.skin }, AuR(x + 12, y + 12, 63, 63) } });
+                if (i.amount > 1) AuText(c, SbUi, "x" + i.amount.ToString("N0", CultureInfo.InvariantCulture), 12, ColText, x, y + 66, SbS - 6, 18, TextAnchor.MiddleRight);
+                AuHit(c, SbUi, "cropcircles.skin pick " + i.uid.Value, x, y, SbS, SbS);
+            }
+            AuBox(c, SbUi, AuLine, 0, 488, SbPW, 1);
+
+            // the looks of the picked item, the one it has framed in green
+            AuText(c, SbUi, it == null ? "SKINS" : "SKINS · " + it.info.displayName.english.ToUpper(), 15, ColText, AuM, 494, 360, 28);
+            if (it == null) { CuiHelper.AddUi(p, c); return; }
+            var looks = SbLooks(it.info.shortname); const int per = SbCols * SbSkinRows;
+            var pages = (looks.Count + per - 1) / per; st.Page = Mathf.Clamp(st.Page, 0, pages - 1);
+            if (pages > 1)
+            {
+                float rx = SbPW - AuM - 28;
+                AuBtn(c, SbUi, "au_sq.png", ">", 16, ColText, "cropcircles.skin page 1", rx, 494, 28, 28);
+                AuText(c, SbUi, $"{st.Page + 1} / {pages}", 13, ColMuted, rx - 70, 494, 66, 28, TextAnchor.MiddleCenter);
+                AuBtn(c, SbUi, "au_sq.png", "<", 16, ColText, "cropcircles.skin page -1", rx - 102, 494, 28, 28);
+            }
+            else AuText(c, SbUi, looks.Count + " SKINS", 13, ColMuted, SbPW - AuM - 200, 494, 200, 28, TextAnchor.MiddleRight);
+            for (var k = 0; k < per && st.Page * per + k < looks.Count; k++)
+            {
+                var s = looks[st.Page * per + k]; float x = SbX0 + k % SbCols * (SbS + SbSG), y = SbSkinsY + k / SbCols * (SbS + SbSG);
+                AuPic(c, SbUi, s == it.skin ? "sb_tile_on.png" : "sb_tile.png", x, y, SbS, SbS);
+                c.Add(new CuiElement { Parent = SbUi, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = it.info.itemid, SkinId = s }, AuR(x + 16, y + 8, 55, 55) } });
+                AuText(c, SbUi, SbLookName(it.info.shortname, s), 12, s == it.skin ? ColNeon : ColMuted, x, y + 64, SbS, 16, TextAnchor.MiddleCenter);
+                AuHit(c, SbUi, "cropcircles.skin set " + s, x, y, SbS, SbS);
+            }
+            CuiHelper.AddUi(p, c);
         }
 
         #endregion

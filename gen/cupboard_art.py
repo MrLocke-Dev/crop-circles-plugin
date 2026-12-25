@@ -71,3 +71,11 @@ for name, box in {'au_frame_top.png': (0, 0, 586, 445), 'au_frame_bot.png': (0, 
                   'au_frame_l.png': (0, 445, 17, 811), 'au_frame_r.png': (569, 445, 586, 811)}.items():
     f.crop(tuple(v * 2 for v in box)).save(os.path.join(D, name))
 print('frame ok')
+# The skin box (/skin) uses the same panel whole (it isn't over Rust's slots, so nothing is cut out of it), and slot tiles:
+#   sb_frame.png 586x828   sb_tile.png 87x87 (#201B29, #35303D edge)   sb_tile_on.png 87x87 (the picked one: green edge)
+f.save(os.path.join(D, 'sb_frame.png'))
+surface('sb_tile.png', 87, 87, 8, 0x201B29, 0x35303D)
+s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 87 * 2, 87 * 2); c = cairo.Context(s)
+rr(c, 0, 0, 174, 174, 16); rgb(c, 0x9BE33A); c.fill(); rr(c, 5, 5, 164, 164, 12); rgb(c, 0x22331A); c.fill()
+s.write_to_png('/tmp/sb_on.png'); Image.open('/tmp/sb_on.png').resize((87, 87), Image.LANCZOS).save(os.path.join(D, 'sb_tile_on.png'))
+print('skin box ok')
