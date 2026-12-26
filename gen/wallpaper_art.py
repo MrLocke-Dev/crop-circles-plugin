@@ -97,22 +97,34 @@ def panda():
 save(panda(), 'pandafilm')
 print('panda ok')
 
-# ---- reflectiveness: a specular map and a normal map for each wallpaper ----
-# Specular map: RGB = how much light the surface mirrors, alpha = smoothness (how sharp the shine is). Normal map: the
-# bumps (folds, crinkles, grout) made from the texture's own shading, so the light catches them. Saved beside each
-# texture in images/wallpaper/ as <name>_spec.png and <name>_normal.png, to upload with it if the uploader takes them.
-SHINE = {   # name: (specular 0-1, smoothness 0-1, bump strength)
-    'cropcircles_wall': (.12, .35, 1.0), 'cropcircles_floor': (.35, .70, 2.0), 'cropcircles_ceiling': (.10, .30, .6),
-    'growtent_wall': (.90, .85, 3.0), 'growtent_floor': (.08, .25, 1.5), 'growtent_ceiling': (.90, .85, 3.0),
-    'pandafilm': (.50, .88, 2.5)}   # glossy plastic, like the real sheet
-def shine_maps(name, spec, gloss, bump):
-    a = np.array(Image.open(os.path.join(W, name + '.png')).convert('RGB')).astype(np.float32) / 255
+# ---- the uploader's maps: one folder per wallpaper, named for the boxes in Spray/Wallpaper Creator ----
+#   main.png       Main Texture   (the colours)
+#   bump.png       Bump Map       (a normal map: the folds, crinkles and grout catch the light)
+#   occlusion.png  Occlusion Map  (creases a little darker)
+#   gloss.png      Gloss Map      (white = shiny, black = matt)
+#   emission.png   Emission Map   (only where something glows: the neon leaves and rings)
+import shutil
+SHINE = {   # name: (gloss 0-1, bump strength, glows)
+    'cropcircles_wall': (.35, 1.0, True), 'cropcircles_floor': (.70, 2.0, False), 'cropcircles_ceiling': (.30, .6, True),
+    'growtent_wall': (.85, 3.0, False), 'growtent_floor': (.25, 1.5, False), 'growtent_ceiling': (.85, 3.0, False),
+    'pandafilm': (.88, 2.5, False)}   # panda film: glossy plastic, like the real sheet
+def maps(name, gloss, bump, glows):
+    d = os.path.join(W, name); os.makedirs(d, exist_ok=True)
+    src = os.path.join(W, name + '.png'); shutil.move(src, os.path.join(d, 'main.png'))
+    for old in ('_spec', '_normal'):
+        if os.path.exists(os.path.join(W, name + old + '.png')): os.remove(os.path.join(W, name + old + '.png'))
+    a = np.array(Image.open(os.path.join(d, 'main.png')).convert('RGB')).astype(np.float32) / 255
     h = cv2.GaussianBlur(a.mean(axis=2), (0, 0), 1.5)
-    hp = np.pad(h, 2, mode='wrap')   # wrapped, so the maps tile like the texture
-    gx = cv2.Sobel(hp, cv2.CV_32F, 1, 0, ksize=3)[2:-2, 2:-2] * bump; gy = cv2.Sobel(hp, cv2.CV_32F, 0, 1, ksize=3)[2:-2, 2:-2] * bump
+    hp = np.pad(h, 16, mode='wrap')   # wrapped, so the maps tile like the texture
+    gx = cv2.Sobel(hp, cv2.CV_32F, 1, 0, ksize=3)[16:-16, 16:-16] * bump; gy = cv2.Sobel(hp, cv2.CV_32F, 0, 1, ksize=3)[16:-16, 16:-16] * bump
     n = np.dstack([-gx, -gy, np.ones_like(gx)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
-    Image.fromarray(((n * .5 + .5) * 255).astype(np.uint8)).save(os.path.join(W, name + '_normal.png'))
-    s = np.full((N, N, 4), 0, np.uint8); s[..., :3] = int(spec * 255); s[..., 3] = int(gloss * 255)
-    Image.fromarray(s, 'RGBA').save(os.path.join(W, name + '_spec.png'))
-for k, (sp, gl, bp) in SHINE.items(): shine_maps(k, sp, gl, bp)
-print('shine ok')
+    Image.fromarray(((n * .5 + .5) * 255).astype(np.uint8)).save(os.path.join(d, 'bump.png'))
+    wide = cv2.GaussianBlur(hp, (0, 0), 8)[16:-16, 16:-16]
+    ao = np.clip(1 - np.clip(wide - h, 0, 1) * 4 * bump, .6, 1)
+    Image.fromarray((ao * 255).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'occlusion.png'))
+    Image.fromarray(np.full((N, N), int(gloss * 255), np.uint8), 'L').convert('RGB').save(os.path.join(d, 'gloss.png'))
+    if glows:   # the neon green bits glow, softly
+        m = np.clip((a[..., 1] - np.maximum(a[..., 0], a[..., 2]) - .12) * 4, 0, 1)[..., None]
+        Image.fromarray((np.clip(a * m * .7, 0, 1) * 255).astype(np.uint8)).save(os.path.join(d, 'emission.png'))
+for k, (gl, bp, gw) in SHINE.items(): maps(k, gl, bp, gw)
+print('maps ok')

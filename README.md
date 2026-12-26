@@ -235,8 +235,12 @@ skips that check while it's loaded, by patching Rust's `BuildingBlock.CheckWallp
 Carbon, no other plugin needed). If it can't, the console says so and outside wallpaper won't last.
 
 The skins are in `Wallpaper: skins` (name, picture, Workshop ID). The defaults use the textures in
-`images/wallpaper/` (1024x1024, they tile, made by `gen/wallpaper_art.py`): LEAF WALL, DARK TILES, CROP RINGS,
-MYLAR SEAMS, BLACK TARP, MYLAR, PANDA FILM (the white side of black-and-white grow poly). Each texture has a `_spec.png` (specular: RGB = how much it mirrors, alpha = smoothness) and a `_normal.png` (bumps) beside it for reflectiveness: mylar and panda film are glossy (panda film is shiny plastic), the tiles a little; the rest are near matt. Upload each to the Steam Workshop as a Rust wallpaper (with its maps, if the uploader takes them) and put its ID in the config; until
+`images/wallpaper/<name>/main.png` (1024x1024, they tile, made by `gen/wallpaper_art.py`): LEAF WALL, DARK TILES, CROP RINGS,
+MYLAR SEAMS, BLACK TARP, MYLAR, PANDA FILM (the white side of black-and-white grow poly). Each wallpaper has its own folder in `images/wallpaper/`, with a file for each box in Spray/Wallpaper Creator:
+`main.png` (Main Texture), `bump.png` (Bump Map), `occlusion.png` (Occlusion Map), `gloss.png` (Gloss Map: mylar and
+panda film are glossy, the tiles a little, the rest near matt) and, for LEAF WALL and CROP RINGS, `emission.png`
+(Emission Map: the neon leaves and rings glow). In the uploader set **Item Type** to the wallpaper type (Wall, Floor or
+Ceiling), not Spray Can Decal. Upload each to the Steam Workshop as a Rust wallpaper (with its maps, if the uploader takes them) and put its ID in the config; until
 then its tile says COMING SOON. Add as many skins as you like: the list pages 16 at a time.
 
 ## Redraws
