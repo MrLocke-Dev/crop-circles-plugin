@@ -7247,14 +7247,52 @@ namespace Oxide.Plugins
         // Rust's wallpaper calls are found by name, so a Rust update that renames them shows UNAVAILABLE instead of breaking.
         private readonly Dictionary<ulong, int> auTab = new Dictionary<ulong, int>();
         private int AuTabOf(BasePlayer p) { int t; return config.WpEnabled && auTab.TryGetValue(p.userID, out t) ? t : 0; }
-        private static readonly System.Reflection.MethodInfo WpSetM = typeof(BuildingBlock).GetMethod("SetWallpaper", AuFlags, null, new[] { typeof(ulong), typeof(int) }, null);
-        private static readonly System.Reflection.MethodInfo WpRemoveM = typeof(BuildingBlock).GetMethod("RemoveWallpaper", AuFlags, null, new[] { typeof(int) }, null);
-        private static readonly System.Reflection.FieldInfo[] WpIdF = { typeof(BuildingBlock).GetField("wallpaperID", AuFlags), typeof(BuildingBlock).GetField("wallpaperID2", AuFlags) };
+        // Rust's wallpaper calls, looked for on BuildingBlock and the classes it comes from, by name and loosely by shape
+        // (Rust has changed them before): SetWallpaper takes the wallpaper's ID first; any other values are filled in
+        // by type (an int is the side, a bool is false). cropcircles.wpinfo lists what this Rust version has.
+        private const System.Reflection.BindingFlags WpFlags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly;
+        private static IEnumerable<Type> WpTypes() { for (var t = typeof(BuildingBlock); t != null && t != typeof(object); t = t.BaseType) yield return t; }
+        private static System.Reflection.MethodInfo WpFind(string name, Func<System.Reflection.ParameterInfo[], bool> fits) =>
+            WpTypes().SelectMany(t => t.GetMethods(WpFlags)).Where(m => m.Name == name && fits(m.GetParameters())).OrderBy(m => m.GetParameters().Length).FirstOrDefault();
+        private static readonly System.Reflection.MethodInfo WpSetM = WpFind("SetWallpaper", ps => ps.Length >= 1 && ps[0].ParameterType == typeof(ulong));
+        private static readonly System.Reflection.MethodInfo WpRemoveM = WpFind("RemoveWallpaper", ps => ps.All(q => q.ParameterType == typeof(int) || q.ParameterType == typeof(bool)));
+        private static readonly System.Reflection.FieldInfo[] WpIdF = { WpField("wallpaperID"), WpField("wallpaperID2") };
+        private static System.Reflection.FieldInfo WpField(string n) => WpTypes().Select(t => t.GetField(n, WpFlags)).FirstOrDefault(f => f != null);
+        private static object[] WpArgs(System.Reflection.MethodInfo m, ulong? id, int side)
+        {
+            var ps = m.GetParameters(); var a = new object[ps.Length]; var k = 0;
+            if (id.HasValue) a[k++] = id.Value;
+            var sideUsed = false;
+            for (; k < ps.Length; k++)
+            {
+                var t = ps[k].ParameterType;
+                if (t == typeof(int) && !sideUsed) { a[k] = side; sideUsed = true; }
+                else if (ps[k].HasDefaultValue) a[k] = ps[k].DefaultValue;
+                else a[k] = t.IsValueType ? Activator.CreateInstance(t) : null;
+            }
+            return a;
+        }
+        private static void WpSetOn(BuildingBlock b, ulong id, int side) => WpSetM.Invoke(b, WpArgs(WpSetM, id, side));
+        private static void WpRemoveOn(BuildingBlock b, int side) => WpRemoveM.Invoke(b, WpArgs(WpRemoveM, null, side));
+        private static string WpSig(System.Reflection.MethodInfo m) => m == null ? "not found" : m.DeclaringType.Name + "." + m.Name + "(" + string.Join(", ", m.GetParameters().Select(q => q.ParameterType.Name + " " + q.Name)) + ")";
+        private string WpInfo()
+        {
+            var lines = new List<string> { "SetWallpaper: " + WpSig(WpSetM), "RemoveWallpaper: " + WpSig(WpRemoveM),
+                "fields: " + string.Join(", ", WpIdF.Select(f => f == null ? "-" : f.Name)) };
+            foreach (var t in WpTypes())
+            {
+                foreach (var m in t.GetMethods(WpFlags).Where(m => m.Name.IndexOf("allpaper", StringComparison.OrdinalIgnoreCase) >= 0)) lines.Add("  method " + WpSig(m));
+                foreach (var f in t.GetFields(WpFlags).Where(f => f.Name.IndexOf("allpaper", StringComparison.OrdinalIgnoreCase) >= 0)) lines.Add("  field " + t.Name + "." + f.Name + " : " + f.FieldType.Name);
+            }
+            return string.Join("\n", lines);
+        }
+        [ConsoleCommand("cropcircles.wpinfo")]
+        private void CcWpInfo(ConsoleSystem.Arg arg) { if (arg.Connection != null && !IsAdmin(arg.Player())) return; arg.ReplyWith("Wallpaper (Rust's own calls):\n" + WpInfo()); }
         private bool wpWarned;
         private bool WpWorks()
         {
             if (WpSetM != null) return true;
-            if (!wpWarned) { wpWarned = true; PrintWarning("Wallpaper: Rust's BuildingBlock.SetWallpaper(ulong, int) wasn't found, so BASE SKINS can't paper anything."); }
+            if (!wpWarned) { wpWarned = true; PrintWarning("Wallpaper: Rust's SetWallpaper wasn't found, so BASE SKINS can't paper anything. What this Rust version has:\n" + WpInfo()); }
             return false;
         }
         private static ulong? WpOn(BuildingBlock b, int side)
@@ -7378,13 +7416,13 @@ namespace Oxide.Plugins
                 if (f.B == null || f.B.IsDestroyed) { job.Total = Math.Max(job.Done, job.Total - 1); continue; }
                 try
                 {
-                    if (job.Skin == null) WpRemoveM.Invoke(f.B, new object[] { f.Side });
+                    if (job.Skin == null) WpRemoveOn(f.B, f.Side);
                     else
                     {   // cloth is paid by the surface, rounded up, so a discount never makes a surface free unless it's 100%
                         var cost = AuPay(Math.Max(0, config.WpCloth), job.Disc);
                         if (cost > 0 && AuHas(tc, cloth) < cost) { WpEndJob(job, "cloth"); return; }
                         if (cost > 0) tc.inventory.Take(null, cloth, cost);
-                        WpSetM.Invoke(f.B, new object[] { WpIdFor(job.Skin, f.Place), f.Side });
+                        WpSetOn(f.B, WpIdFor(job.Skin, f.Place), f.Side);
                     }
                     job.Done++;
                 }
