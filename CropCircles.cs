@@ -7857,7 +7857,7 @@ namespace Oxide.Plugins
         private void CcSkin(ConsoleSystem.Arg arg)
         {
             var p = arg.Player(); SbState st; if (p == null || arg.Args == null || arg.Args.Length == 0 || !sbOpen.TryGetValue(p.userID, out st)) return;
-            var a = arg.Args; ulong v; int n;
+            var a = arg.Args.Select(x => x.ToString()).ToArray(); ulong v; int n;   // as text, like the cupboard's commands (switch needs strings)
             switch (a[0])
             {
                 case "close": SbClose(p); return;
