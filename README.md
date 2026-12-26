@@ -235,11 +235,11 @@ skips that check while it's loaded, by patching Rust's `BuildingBlock.CheckWallp
 Carbon, no other plugin needed). If it can't, the console says so and outside wallpaper won't last.
 
 The skins are in `Wallpaper: skins` (name, picture, Workshop IDs). The default is **PANDA FILM**: the glossy white side
-of black-and-white grow poly, with silver duct tape round every edge (so the tape runs along each block joint), made by
+of black-and-white grow poly, 2048x2048 (tick High Quality in the uploader), with silver duct tape round every edge (so the tape runs along each block joint), made by
 `gen/wallpaper_art.py`. It's uploaded three times, once per wallpaper type: `images/wallpaper/pandafilm/` (Wall),
 `pandafilm_floor/` (Floor) and `pandafilm_ceiling/` (Ceiling). Each folder has a file for each box in
 Spray/Wallpaper Creator: `main.png` (Main Texture), `bump.png` (Bump Map), `occlusion.png` (Occlusion Map) and
-`gloss.png` (Gloss Map). Set **Item Type** to Wall, Floor or Ceiling, not Spray Can Decal. A skin has `Workshop ID` (the
+`gloss.png` (Gloss Map). `pandafilm_room.png` is a check render of a room papered with it (`gen/wallpaper_room.py`). Set **Item Type** to Wall, Floor or Ceiling, not Spray Can Decal. A skin has `Workshop ID` (the
 wall one), `Floor Workshop ID` and `Ceiling Workshop ID` (0 = use the wall one); until it has one, its card says
 COMING SOON. Add as many skins as you like: the list pages 16 at a time.
 

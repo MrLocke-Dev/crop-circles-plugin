@@ -1,91 +1,108 @@
-# The custom wallpapers for the cupboard's BASE SKINS panel: panda film, 1024x1024 and seamless (it tiles). Full size in images/wallpaper/ (these are uploaded to the Workshop), and a
-# 128x128 copy of each in images/ (wp_<set>_<surface>.png) for the cupboard's cards, on the canvas and in game.
-import os, math, numpy as np, cv2
+# The custom wallpaper for the cupboard's BASE SKINS panel: PANDA FILM, the glossy white side of black-and-white grow
+# poly, with silver duct tape round every edge. 2048x2048 (tick High Quality in the uploader) and seamless: one picture
+# per 3 m block face, so the tape runs along every block joint and meets up between walls, floors and ceilings.
+#
+# Everything is built from a height field first (the sheet's drape, its packing creases, small crinkles, the tape and its
+# cloth weave), so the colours, the bump map, the shading and the gloss all agree with each other.
+#
+# Writes one folder per upload, with a file for each box in Spray/Wallpaper Creator:
+#   images/wallpaper/pandafilm/          (Wall)      main.png, bump.png, occlusion.png, gloss.png
+#   images/wallpaper/pandafilm_floor/    (Floor)     the same sheet
+#   images/wallpaper/pandafilm_ceiling/  (Ceiling)   the same sheet
+# and images/wp_pandafilm.png (128x128) for the panel's card, on the canvas and in game.
+import os, shutil, numpy as np, cv2
 from PIL import Image
 D = os.path.join(os.path.dirname(__file__), '..', 'images'); W = os.path.join(D, 'wallpaper'); os.makedirs(W, exist_ok=True)
-N = 1024
-leaf = np.array(Image.open(os.path.join(D, 'leaf.png')).convert('RGBA')).astype(np.float32) / 255
-def col(h): return np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255], np.float32) / 255
-def fill(h): return np.ones((N, N, 3), np.float32) * col(h)
-def blend(img, mask, h, a=1.0):
-    m = np.clip(mask * a, 0, 1)[..., None]; return img * (1 - m) + col(h) * m
-def tile_stamp(mask, src, cx, cy, size, rot):
-    # puts src's alpha on mask at (cx, cy), wrapping round the edges so the picture tiles
-    s = cv2.resize(src, (size, size), interpolation=cv2.INTER_AREA)
-    M = cv2.getRotationMatrix2D((size / 2, size / 2), rot, 1.0); s = cv2.warpAffine(s, M, (size, size))
-    x0, y0 = int(cx - size / 2), int(cy - size / 2)
-    for dx in (-N, 0, N):
-        for dy in (-N, 0, N):
-            x, y = x0 + dx, y0 + dy
-            xa, ya, xb, yb = max(x, 0), max(y, 0), min(x + size, N), min(y + size, N)
-            if xa < xb and ya < yb: mask[ya:yb, xa:xb] = np.maximum(mask[ya:yb, xa:xb], s[ya - y:yb - y, xa - x:xb - x])
+N = 2048
 yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
-def noise(scale, seed):
-    r = np.random.default_rng(seed).random((N // scale, N // scale)).astype(np.float32)
+def col(h): return np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255], np.float32) / 255
+def noise(cells_x, cells_y, seed):
+    # smooth noise that tiles: random values on a coarse grid, wrapped and scaled up with cubic smoothing
+    r = np.random.default_rng(seed).random((cells_y, cells_x)).astype(np.float32)
     r = np.tile(r, (3, 3)); r = cv2.resize(r, (N * 3, N * 3), interpolation=cv2.INTER_CUBIC)[N:2 * N, N:2 * N]
-    return (r - r.min()) / (r.max() - r.min())
+    return (r - r.min()) / (r.max() - r.min()) * 2 - 1
+def wrapblur(a, s):
+    p = int(s * 4) + 2; return cv2.GaussianBlur(np.pad(a, p, mode='wrap'), (0, 0), s)[p:-p, p:-p]
+def grad(h):
+    hp = np.pad(h, 2, mode='wrap')
+    return cv2.Sobel(hp, cv2.CV_32F, 1, 0, ksize=3)[2:-2, 2:-2] / 8, cv2.Sobel(hp, cv2.CV_32F, 0, 1, ksize=3)[2:-2, 2:-2] / 8
 
-def save(img, name):
-    out = (np.clip(img, 0, 1) * 255).astype(np.uint8)
-    Image.fromarray(out).save(os.path.join(W, name + '.png'))
-    Image.fromarray(out).resize((128, 128), Image.LANCZOS).save(os.path.join(D, 'wp_' + name + '.png'))
+# ---- the sheet ----
+# drape: long soft folds, mostly up and down (a sheet hangs), a few wider swells
+drape = noise(5, 2, 31) * 1.0 + noise(9, 4, 32) * .45 + noise(3, 3, 37) * .5
+drape = wrapblur(drape, 18) * 9.0
+# packing creases: the roll was folded, so faint straight lines cross the sheet (each a sharp little ridge)
+crease = np.zeros((N, N), np.float32)
+rng = np.random.default_rng(40)
+for k in range(2):   # across: soft ridges, fading in and out along their length
+    y0 = rng.uniform(300, N - 300); wob = noise(4, 1, 50 + k) * 10; fade = np.clip(noise(5, 1, 70 + k) * 1.2 + .4, 0, 1)
+    crease += np.exp(-((yy - y0 - wob) ** 2) / 60.0) * fade * rng.uniform(.5, .8)
+for k in range(2):   # down
+    x0 = rng.uniform(300, N - 300); wob = noise(1, 4, 60 + k) * 10; fade = np.clip(noise(1, 5, 80 + k) * 1.2 + .4, 0, 1)
+    crease += np.exp(-((xx - x0 - wob) ** 2) / 60.0) * fade * rng.uniform(.5, .8)
+# small crinkles where it's been handled: short, soft, here and there
+crinkle = (noise(48, 48, 33) * .6 + noise(96, 96, 34) * .4) * np.clip(noise(6, 6, 35) * 1.4 + .3, 0, 1)
+crinkle = wrapblur(crinkle, 1.6)
+sheet_h = drape + crease * 1.6 + crinkle * 1.1
 
-# ---- Panda film: the white side of black-and-white grow poly, soft folds and a taped seam ----
-def panda():
-    n1, n2 = noise(256, 31), noise(128, 32)                   # big, smooth folds: the sheet hangs loose
-    folds = cv2.GaussianBlur(n1 * .6 + n2 * .4, (0, 0), 12)
-    gx = cv2.Sobel(folds, cv2.CV_32F, 1, 0, ksize=7); gx = gx / (gx.std() + 1e-6)
-    shade = np.clip(.92 + .035 * gx, .82, 1.0)              # the light catching the folds
-    sheen = np.clip(cv2.GaussianBlur(noise(4, 33), (0, 0), 30) - .5, 0, 1) * .12   # a faint plastic sheen
-    img = np.clip(shade[..., None] * col(0xEDEEEB) + sheen[..., None], 0, 1)
-    # silver duct tape round all four edges of the block (half of each strip on each side of the join), so the tape
-    # runs along every joint and meets up between walls, floors and ceilings
-    edge = np.minimum(np.minimum(xx, N - 1 - xx), np.minimum(yy, N - 1 - yy))
-    ragged = 34 + 6 * (noise(64, 41) - .5) + .8 * (noise(2, 44) - .5)   # the tape's edge wanders a little, with tiny fibres
-    tape = np.clip(ragged - edge, 0, 1)
-    weave = (np.sin(xx * 1.6) * np.sin(yy * 1.6)) * .025 + (noise(4, 42) - .5) * .06   # the cloth weave showing through
-    wrinkle = cv2.GaussianBlur(noise(16, 43), (0, 0), 3) - .5
-    silver = np.clip(col(0xA3A6AB) * (1 + weave + wrinkle * .18)[..., None], 0, 1)
-    img = img * (1 - tape[..., None]) + silver * tape[..., None]
-    img = blend(img, np.clip(1.5 - np.abs(ragged - edge), 0, 1) * (edge < ragged + 2), 0x6E7176, .45)   # its edge, a shade darker
-    TAPE['pandafilm'] = tape
-    return img
-TAPE = {}
-save(panda(), 'pandafilm')
-print('panda ok')
+# ---- the duct tape, round all four edges (half of each strip on each side of the joint) ----
+edge = np.minimum(np.minimum(xx, N - 1 - xx), np.minimum(yy, N - 1 - yy))
+width = 64 + noise(24, 24, 41) * 4 + noise(256, 256, 44) * 1.2        # the edge wanders a little and has tiny fibres
+tape = np.clip((width - edge) / 1.2, 0, 1)
+# two layers where the strips cross at the corners
+ex, ey = np.minimum(xx, N - 1 - xx), np.minimum(yy, N - 1 - yy)
+both = np.clip((width - ex) / 1.2, 0, 1) * np.clip((width - ey) / 1.2, 0, 1)
+# the cloth scrim in the tape: a fine square weave, a little uneven
+wx, wy = xx + noise(64, 64, 45) * 1.5, yy + noise(64, 64, 46) * 1.5
+weave = (np.sin(wx * 2 * np.pi / 7.0) ** 2 + np.sin(wy * 2 * np.pi / 7.0) ** 2) * .5
+# wrinkles across the tape where it was pressed down by hand
+along = np.where(ex < ey, yy, xx)                                      # the direction the strip runs
+wrinkle = np.sin(along * 2 * np.pi / rng.uniform(90, 110) + noise(6, 6, 47) * 4) * np.clip(noise(10, 10, 48), 0, 1)
+tape_h = 2.2 + both * .6 + weave * .18 + wrinkle * .55
+height = sheet_h * (1 - tape) + (sheet_h * .25 + tape_h) * tape       # the tape follows the sheet's folds a little
 
-# ---- the uploader's maps: one folder per wallpaper, named for the boxes in Spray/Wallpaper Creator ----
-#   main.png       Main Texture   (the colours)
-#   bump.png       Bump Map       (a normal map: the folds, crinkles and grout catch the light)
-#   occlusion.png  Occlusion Map  (creases a little darker)
-#   gloss.png      Gloss Map      (white = shiny, black = matt)
-#   emission.png   Emission Map   (only where something glows: the neon leaves and rings)
-import shutil
-SHINE = {   # name: (gloss 0-1, bump strength, glows)
-    'pandafilm': (.88, 2.5, False)}   # panda film: glossy plastic, like the real sheet
-def maps(name, gloss, bump, glows):
-    d = os.path.join(W, name); os.makedirs(d, exist_ok=True)
-    src = os.path.join(W, name + '.png'); shutil.move(src, os.path.join(d, 'main.png'))
-    for old in ('_spec', '_normal'):
-        if os.path.exists(os.path.join(W, name + old + '.png')): os.remove(os.path.join(W, name + old + '.png'))
-    a = np.array(Image.open(os.path.join(d, 'main.png')).convert('RGB')).astype(np.float32) / 255
-    h = cv2.GaussianBlur(a.mean(axis=2), (0, 0), 1.5)
-    hp = np.pad(h, 16, mode='wrap')   # wrapped, so the maps tile like the texture
-    gx = cv2.Sobel(hp, cv2.CV_32F, 1, 0, ksize=3)[16:-16, 16:-16] * bump; gy = cv2.Sobel(hp, cv2.CV_32F, 0, 1, ksize=3)[16:-16, 16:-16] * bump
-    n = np.dstack([-gx, -gy, np.ones_like(gx)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
-    Image.fromarray(((n * .5 + .5) * 255).astype(np.uint8)).save(os.path.join(d, 'bump.png'))
-    wide = cv2.GaussianBlur(hp, (0, 0), 8)[16:-16, 16:-16]
-    ao = np.clip(1 - np.clip(wide - h, 0, 1) * 4 * bump, .6, 1)
-    Image.fromarray((ao * 255).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'occlusion.png'))
-    g = np.full((N, N), gloss, np.float32)
-    if name in TAPE: g = g * (1 - TAPE[name]) + .5 * TAPE[name]   # duct tape: a duller shine than the poly
-    Image.fromarray((g * 255).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'gloss.png'))
-    if glows:   # the neon green bits glow, softly
-        m = np.clip((a[..., 1] - np.maximum(a[..., 0], a[..., 2]) - .12) * 4, 0, 1)[..., None]
-        Image.fromarray((np.clip(a * m * .7, 0, 1) * 255).astype(np.uint8)).save(os.path.join(d, 'emission.png'))
-for k, (gl, bp, gw) in SHINE.items(): maps(k, gl, bp, gw)
-# panda film is uploaded three times, once per wallpaper type (the Workshop keeps walls, floors and ceilings apart):
-# the same sheet in pandafilm/ (Wall), pandafilm_floor/ (Floor) and pandafilm_ceiling/ (Ceiling)
-for t in ('floor', 'ceiling'):
-    d = os.path.join(W, 'pandafilm_' + t); shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(W, 'pandafilm'), d)
-print('maps ok')
+# ---- colours ----
+nx, ny = grad(height); nz = np.ones_like(nx)
+ln = np.sqrt(nx * nx + ny * ny + nz * nz); nx, ny, nz = nx / ln, ny / ln, nz / ln
+L = np.array([-.45, -.55, .7]); L /= np.linalg.norm(L)              # a soft light from the top left, baked in lightly
+lit = np.clip(nx * L[0] + ny * L[1] + nz * L[2], 0, 1)
+shade = .86 + .14 * (lit - lit.mean()) / (lit.std() * 3 + 1e-6)
+# the poly: a cool off-white, faintly milky where it's thin, a few greyish handling marks
+poly = np.ones((N, N, 3), np.float32) * col(0xF1F2EF)
+milky = np.clip(noise(7, 7, 51), 0, 1)[..., None] * .025
+grime = np.clip(noise(12, 12, 52) - .55, 0, 1)[..., None] * .10 * np.clip(noise(3, 3, 53) + .2, 0, 1)[..., None]
+poly = poly - milky - grime * np.array([1, 1, .9])
+poly *= shade[..., None]
+# the tape: silver grey, the weave showing, darker on the double layer, a light edge where it lifts
+silver = np.ones((N, N, 3), np.float32) * col(0xA8A9AB)
+silver *= (1 + (weave - .5) * .06 + wrinkle * .05 - both * .08)[..., None]
+silver *= (.8 + .4 * shade)[..., None]
+lip = np.clip(1 - np.abs(edge - width) / 2.0, 0, 1)
+silver += (lip * .08)[..., None]
+img = poly * (1 - tape[..., None]) + silver * tape[..., None]
+# the thin black of the other side showing right at the joint, and a soft shadow on the poly beside the tape
+gap = np.clip(1 - edge / 1.5, 0, 1); img = img * (1 - gap[..., None] * .5) + col(0x2A2A2C) * gap[..., None] * .5
+shadow = np.clip(1 - (edge - width) / 6, 0, 1) * (1 - tape); img *= (1 - shadow * .10)[..., None]
+img = np.clip(img, 0, 1)
+
+# ---- the maps ----
+def write(folder):
+    d = os.path.join(W, folder); os.makedirs(d, exist_ok=True)
+    Image.fromarray((img * 255 + .5).astype(np.uint8)).save(os.path.join(d, 'main.png'))
+    # bump: a tangent-space normal map from the height field
+    gx, gy = grad(height); s = 1.4
+    n = np.dstack([-gx * s, -gy * s, np.ones_like(gx)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
+    Image.fromarray(((n * .5 + .5) * 255 + .5).astype(np.uint8)).save(os.path.join(d, 'bump.png'))
+    # occlusion: deep spots a little darker (the troughs of the folds, under the tape's lip, the double layer's edges)
+    wide = wrapblur(height, 10)
+    ao = np.clip(1 - np.clip(wide - height, 0, None) * .22 - shadow * .15, .6, 1)
+    Image.fromarray((ao * 255 + .5).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'occlusion.png'))
+    # gloss: the poly is shiny, the tape a duller satin, handling marks a little duller
+    g = .88 - grime[..., 0] * .8
+    g = g * (1 - tape) + (.52 + (weave - .5) * .06) * tape
+    Image.fromarray((np.clip(g, 0, 1) * 255 + .5).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'gloss.png'))
+for f in ('pandafilm', 'pandafilm_floor', 'pandafilm_ceiling'): write(f)
+Image.fromarray((img * 255 + .5).astype(np.uint8)).resize((128, 128), Image.LANCZOS).save(os.path.join(D, 'wp_pandafilm.png'))
+for old in os.listdir(W):   # nothing else left behind
+    if old.endswith('.png') and old != 'pandafilm_room.png': os.remove(os.path.join(W, old))
+print('ok')
