@@ -217,7 +217,9 @@ Opening a tool cupboard you're authorised on shows a panel over Rust's loot scre
 
 ## Tool cupboard: Base skins (wallpaper)
 
-The cupboard panel has a **BASE SKINS** button at the top right (it becomes **BACK** on the wallpaper cards). BASE SKINS puts Rust's own wallpaper on every wall face,
+The cupboard panel has a **BASE SKINS** button at the top right. It opens the base skins panel over the whole cupboard
+panel, in the skin box's look: the sets as tiles (and REMOVE), the picked set's wall, floor and ceiling, what it costs
+this base, and the cloth in the cupboard. **BACK** closes it. PAPER puts Rust's own wallpaper on every wall face,
 floor and ceiling of the base at once, using the server's custom Workshop wallpapers: two sets, **Crop Circles** (the
 UI's purple with neon leaves, tiles, crop-circle rings) and **Grow Tent** (silver mylar, black tarp floor), plus a
 **REMOVE** card that takes it all off for free.

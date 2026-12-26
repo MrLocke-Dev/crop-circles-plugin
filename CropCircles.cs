@@ -335,8 +335,9 @@ namespace Oxide.Plugins
             public Dictionary<string, List<ulong>> SbSkins = new Dictionary<string, List<ulong>>();
             [JsonProperty("Wallpaper: the cupboard has a WALLPAPER tab")] public bool WpEnabled = true;
             [JsonProperty("Wallpaper: cloth per surface (paid from the cupboard; group discounts apply)")] public int WpCloth = 5;
-            [JsonProperty("Wallpaper: title")] public string WpTitle = "Wallpaper";
+            [JsonProperty("Wallpaper: title")] public string WpTitle = "Base Skins";
             [JsonProperty("Wallpaper: subtitle")] public string WpSubtitle = "Wallpaper the whole base, paid from this cupboard";
+            [JsonProperty("Wallpaper: note")] public string WpNote = "Twig isn't papered. Rust takes wallpaper off faces that are outside.";
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Wallpaper: wall sides to paper (0 and 1 are a wall's two faces; Rust takes it off a face that's outside)")]
             public List<int> WpWallSides = new List<int> { 0, 1 };
             [JsonProperty("Wallpaper: floor side (the top of floors and foundations: 0 or 1)")] public int WpFloorSide = 0;
@@ -430,7 +431,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling wallpaper (Workshop ID)")] public ulong Ceiling;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 30 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 31 };
 
         protected override void LoadConfig()
         {
@@ -651,6 +652,11 @@ namespace Oxide.Plugins
                     Puts("Config updated to version 29: the skin box (/skin) is in, and in the commands list.");
                 }
                 if (config.ConfigVersion < 30) { config.ConfigVersion = 30; Puts("Config updated to version 30: the cupboard has a WALLPAPER tab."); }
+                if (config.ConfigVersion < 31)
+                {
+                    if (config.WpTitle == "Wallpaper") config.WpTitle = "Base Skins";
+                    config.ConfigVersion = 31; Puts("Config updated to version 31: the cupboard's BASE SKINS panel.");
+                }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -986,7 +992,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "au_tab.png", "au_tab_on.png", "au_card3.png", "au_btn_w.png", "au_btn_w_off.png", "au_btn_w_stop.png", "wp_cropcircles_wall.png", "wp_cropcircles_floor.png", "wp_cropcircles_ceiling.png", "wp_growtent_wall.png", "wp_growtent_floor.png", "wp_growtent_ceiling.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "au_btn_w.png", "au_btn_w_off.png", "au_btn_w_stop.png", "wp_cropcircles_wall.png", "wp_cropcircles_floor.png", "wp_cropcircles_ceiling.png", "wp_growtent_wall.png", "wp_growtent_floor.png", "wp_growtent_ceiling.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -7322,65 +7328,114 @@ namespace Oxide.Plugins
             if (job.Tc != null && !job.Tc.IsDestroyed) { if (outOf != null) auMsg[AuId(job.Tc)] = "Out of cloth: put more in, then PAPER again"; AuRefresh(job.Tc); }
         }
 
-        // one of the WALLPAPER tab's three cards: the two sets, then REMOVE
-        private const float WpCW = 180, WpGap = 7;
-        private void WpCard(CuiElementContainer c, string name, BasePlayer p, BuildingPrivlidge tc, int i, List<BuildingBlock> all, int disc)
+        // ---------------- the base skins panel ----------------
+
+        // BASE SKINS opens this over the whole cupboard panel (its slots too), in the skin box's look: the sets as tiles
+        // (and REMOVE), the picked one's wall, floor and ceiling, then what it costs this base. BACK closes it.
+        private const string AuSk = "CropCircles.Cupboard.Skins";
+        private float SkBtnX => AuM + 3 * (AuCW + AuGap) + 10;
+        private readonly Dictionary<ulong, int> skPick = new Dictionary<ulong, int>();
+        private void SkShow(BasePlayer p, BuildingPrivlidge tc)
         {
-            float x = AuM + i * (WpCW + WpGap), y = AuCY, w = WpCW;
-            WpJob job; wpJobs.TryGetValue(AuId(tc), out job); var mine = job != null && job.Set == i; var busy = job != null || auJobs.ContainsKey(AuId(tc));
-            var set = i == 2 ? null : WpSetAt(i);
-            if (i != 2 && set == null) return;   // fewer than two sets in the config
-            AuPic(c, name, "au_card3.png", x, y, w, AuCH);
-            AuText(c, name, i == 2 ? "REMOVE" : set.Name, 15, ColText, x + 12, y + 8, w - 24, 20);
-            if (disc > 0 && i != 2) AuText(c, name, disc >= 100 ? "FREE" : "-" + disc + "%", 13, ColNeon, x + w - 62, y + 8, 50, 20, TextAnchor.MiddleRight);
-            if (set != null && !string.IsNullOrEmpty(set.Pictures))
-                for (var k = 0; k < 3; k++) AuPic(c, name, $"wp_{set.Pictures}_{(k == 0 ? "wall" : k == 1 ? "floor" : "ceiling")}.png", x + 19 + k * 50, y + 30, 42, 42);
-            else if (i == 2) AuText(c, name, "BACK TO BARE WALLS", 12, ColMuted, x, y + 30, w, 42, TextAnchor.MiddleCenter);
-            if (mine)
+            SkHide(p); auTab[p.userID] = 1;
+            var c = new CuiElementContainer();
+            var screen = new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((AuPX - 960) * AuK)} {F((1080 - AuPY - AuPH) * AuK)}", OffsetMax = $"{F((AuPX + AuPW - 960) * AuK)} {F((1080 - AuPY) * AuK)}" };
+            c.Add(new CuiElement { Parent = "Overlay", Name = AuSk, Components = { screen } });   // added after the cupboard panel, so on top of it
+            const float E = 6;   // the skin box's frame, whole
+            AuPic(c, AuSk, "sb_frame.png", -E, -E, AuPW + 2 * E, AuPH + 2 * E);
+            AuPic(c, AuSk, "logo.png", AuM, 14, 46, 46);
+            AuText(c, AuSk, config.WpTitle, 26, ColNeon, AuM + 58, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker);
+            AuText(c, AuSk, config.WpSubtitle, 13, ColMuted, AuM + 58, 40, 306, 20, TextAnchor.MiddleLeft, FontRegular);
+            AuBtn(c, AuSk, "au_btn_off.png", "BACK", 15, ColText, "cropcircles.cupboard tab 0", SkBtnX, 22, 114, 30);
+            AuBox(c, AuSk, AuLine, 0, 74, AuPW, 1);
+            SkDraw(p, tc, c);
+            CuiHelper.AddUi(p, c);
+        }
+        private void SkHide(BasePlayer p)
+        {
+            if (p == null) return;
+            auTab.Remove(p.userID);
+            CuiHelper.DestroyUi(p, AuSk); UiForget(p, AuSk);
+        }
+        private int SkPickOf(BasePlayer p) { int i; return skPick.TryGetValue(p.userID, out i) && i >= 0 && i < 3 && (i == 2 || WpSetAt(i) != null) ? i : 0; }
+        private void SkDraw(BasePlayer p, BuildingPrivlidge tc, CuiElementContainer into = null)
+        {
+            if (p == null || tc == null || tc.IsDestroyed || AuTabOf(p) != 1) return;
+            var all = AuBlocks(tc); var disc = AuDiscount(p); var pick = SkPickOf(p);
+            UiSwap(p, AuSk, AuSk, AuSk + ".Body", (c, name) =>
             {
-                AuText(c, name, i == 2 ? "REMOVING" : "PAPERING", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
-                AuText(c, name, $"{job.Done} / {job.Total}", 22, ColText, x, y + 88, w, 24, TextAnchor.MiddleCenter);
-                AuBox(c, name, AuChip, x + 12, y + 116, w - 24, 6);
-                if (job.Done > 0) AuBox(c, name, "#9BE33A", x + 12, y + 116, (w - 24) * Mathf.Clamp01((float)job.Done / Math.Max(1, job.Total)), 6);
-                AuBtn(c, name, "au_btn_w_stop.png", "STOP", 15, ColBad, "cropcircles.cupboard wpstop", x + 10, y + 132, 160, 30);
-                return;
-            }
-            if (!WpWorks() || (i == 2 && WpRemoveM == null))
-            {
-                AuText(c, name, "RUST'S WALLPAPER", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
-                AuText(c, name, "NOT FOUND", 14, ColBad, x, y + 88, w, 24, TextAnchor.MiddleCenter);
-                AuBtn(c, name, "au_btn_w_off.png", "UNAVAILABLE", 13, ColMuted, null, x + 10, y + 132, 160, 30);
-                return;
-            }
-            if (set != null && !WpReady(set))
-            {   // the set's Workshop IDs aren't in the config yet
-                AuText(c, name, "WORKSHOP IDS", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
-                AuText(c, name, "NOT ADDED YET", 14, ColMuted, x, y + 88, w, 24, TextAnchor.MiddleCenter);
-                AuBtn(c, name, "au_btn_w_off.png", "COMING SOON", 13, ColMuted, null, x + 10, y + 132, 160, 30);
-                return;
-            }
-            var todo = WpTodo(all, set).Count;
-            if (todo == 0)
-            {
-                AuText(c, name, i == 2 ? "NO WALLPAPER" : "ALL SURFACES", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
-                AuText(c, name, i == 2 ? "ON THIS BASE" : "PAPERED", 14, ColMuted, x, y + 88, w, 24, TextAnchor.MiddleCenter);
-                AuBtn(c, name, "au_btn_w_off.png", "DONE", 15, ColNeon, null, x + 10, y + 132, 160, 30);
-                return;
-            }
-            AuText(c, name, $"{todo} SURFACES", 12, ColMuted, x, y + 74, w, 14, TextAnchor.MiddleCenter);
-            if (i == 2)
-            {
-                AuText(c, name, "FREE", 22, ColText, x, y + 88, w, 24, TextAnchor.MiddleCenter);
-                if (busy) AuBtn(c, name, "au_btn_w_off.png", "REMOVE", 15, ColMuted, null, x + 10, y + 132, 160, 30);
-                else AuBtn(c, name, "au_btn_w.png", "REMOVE", 15, ColOnGreen, "cropcircles.cupboard wp 2", x + 10, y + 132, 160, 30);
-                return;
-            }
-            var cost = AuPay(todo * Math.Max(0, config.WpCloth), disc); var have = AuHas(tc, ClothId); var ok = have >= cost;
-            AuText(c, name, "x" + cost.ToString("N0", CultureInfo.InvariantCulture) + " CLOTH", 22, ok ? ColText : ColBad, x, y + 88, w, 24, TextAnchor.MiddleCenter);
-            AuText(c, name, ok ? $"TC HAS {have.ToString("N0", CultureInfo.InvariantCulture)}" : $"SHORT BY {Math.Max(0, cost - have).ToString("N0", CultureInfo.InvariantCulture)}", 12, ok ? ColMuted : ColBad, x, y + 112, w, 14, TextAnchor.MiddleCenter);
-            if (!ok) AuBtn(c, name, "au_btn_w_off.png", "NOT ENOUGH", 13, ColBad, null, x + 10, y + 132, 160, 30);
-            else if (busy) AuBtn(c, name, "au_btn_w_off.png", "PAPER", 15, ColMuted, null, x + 10, y + 132, 160, 30);
-            else AuBtn(c, name, "au_btn_w.png", "PAPER", 15, ColOnGreen, "cropcircles.cupboard wp " + i, x + 10, y + 132, 160, 30);
+                // the sets, as tiles; the picked one framed green
+                var sets = Enumerable.Range(0, 3).Where(i => i == 2 || WpSetAt(i) != null).ToList();
+                AuText(c, name, "SETS", 15, ColText, AuM, 80, 200, 28);
+                AuText(c, name, (sets.Count - 1) + " SETS", 13, ColMuted, AuPW - AuM - 200, 80, 200, 28, TextAnchor.MiddleRight);
+                for (var k = 0; k < sets.Count; k++)
+                {
+                    var i = sets[k]; var set = WpSetAt(i); float x = SbX0 + k * (SbS + SbSG), y = 112;
+                    AuPic(c, name, i == pick ? "sb_tile_on.png" : "sb_tile.png", x, y, SbS, SbS);
+                    if (set != null && !string.IsNullOrEmpty(set.Pictures)) AuPic(c, name, $"wp_{set.Pictures}_wall.png", x + 16, y + 8, 55, 55);
+                    else AuText(c, name, "NONE", 12, ColMuted, x, y + 8, SbS, 55, TextAnchor.MiddleCenter);
+                    AuText(c, name, i == 2 ? "REMOVE" : set.Name, 12, i == pick ? ColNeon : ColMuted, x, y + 64, SbS, 16, TextAnchor.MiddleCenter);
+                    AuHit(c, name, "cropcircles.cupboard skpick " + i, x, y, SbS, SbS);
+                }
+                AuBox(c, name, AuLine, 0, 222, AuPW, 1);
+
+                // the picked set: its wall, floor and ceiling
+                var ps = pick == 2 ? null : WpSetAt(pick);
+                AuText(c, name, ps == null ? "REMOVE" : ps.Name, 15, ColText, AuM, 232, 300, 28);
+                if (ps != null && !string.IsNullOrEmpty(ps.Pictures))
+                    for (var k = 0; k < 3; k++)
+                    {
+                        var surf = k == 0 ? "wall" : k == 1 ? "floor" : "ceiling"; float x = SbX0 + k * 189;
+                        AuPic(c, name, $"wp_{ps.Pictures}_{surf}.png", x, 264, 174, 174);
+                        AuText(c, name, surf.ToUpper(), 13, ColMuted, x, 442, 174, 20, TextAnchor.MiddleCenter);
+                    }
+                else AuText(c, name, "BACK TO BARE WALLS", 14, ColMuted, SbX0, 264, 552, 174, TextAnchor.MiddleCenter);
+                AuBox(c, name, AuLine, 0, 480, AuPW, 1);
+
+                // this base: what it takes, and the button
+                AuText(c, name, "THIS BASE", 15, ColText, AuM, 490, 200, 28);
+                if (disc > 0 && ps != null) AuText(c, name, disc >= 100 ? "FREE" : "-" + disc + "%", 13, ColNeon, AuPW - AuM - 200, 490, 200, 28, TextAnchor.MiddleRight);
+                float by = 522, bx = AuM, bw = 554, rx = bx + bw - 16 - 160;
+                AuPic(c, name, "au_prot.png", bx, by, bw, 98);
+                string l1, l2, l3 = "", btn, img, col, cmd = null; var l2col = ColText; var l3col = ColMuted; var l2px = 22f; float bar = -1;
+                WpJob job; wpJobs.TryGetValue(AuId(tc), out job); var busy = job != null || auJobs.ContainsKey(AuId(tc));
+                if (job != null && job.Set == pick)
+                { l1 = pick == 2 ? "REMOVING" : "PAPERING"; l2 = $"{job.Done} / {job.Total}"; bar = Mathf.Clamp01((float)job.Done / Math.Max(1, job.Total)); btn = "STOP"; img = "au_btn_w_stop.png"; col = ColBad; cmd = "cropcircles.cupboard wpstop"; }
+                else if (!WpWorks() || (pick == 2 && WpRemoveM == null))
+                { l1 = "RUST'S WALLPAPER"; l2 = "NOT FOUND"; l2col = ColBad; l2px = 15; btn = "UNAVAILABLE"; img = "au_btn_w_off.png"; col = ColMuted; }
+                else if (ps != null && !WpReady(ps))
+                { l1 = "WORKSHOP IDS"; l2 = "NOT ADDED YET"; l2col = ColMuted; l2px = 15; btn = "COMING SOON"; img = "au_btn_w_off.png"; col = ColMuted; }
+                else
+                {
+                    var todo = WpTodo(all, ps).Count;
+                    if (todo == 0) { l1 = pick == 2 ? "NO WALLPAPER" : "ALL SURFACES"; l2 = pick == 2 ? "ON THIS BASE" : "PAPERED"; l2col = ColMuted; l2px = 15; btn = "DONE"; img = "au_btn_w_off.png"; col = ColNeon; }
+                    else if (pick == 2)
+                    { l1 = $"{todo} SURFACES"; l2 = "FREE"; btn = "REMOVE"; if (busy) { img = "au_btn_w_off.png"; col = ColMuted; } else { img = "au_btn_w.png"; col = ColOnGreen; cmd = "cropcircles.cupboard wp 2"; } }
+                    else
+                    {
+                        var cost = AuPay(todo * Math.Max(0, config.WpCloth), disc); var have = AuHas(tc, ClothId); var ok = have >= cost;
+                        l1 = $"{todo} SURFACES"; l2 = "x" + cost.ToString("N0", CultureInfo.InvariantCulture) + " CLOTH"; l2col = ok ? ColText : ColBad;
+                        l3 = ok ? $"TC HAS {have.ToString("N0", CultureInfo.InvariantCulture)}" : $"SHORT BY {Math.Max(0, cost - have).ToString("N0", CultureInfo.InvariantCulture)}"; l3col = ok ? ColMuted : ColBad;
+                        if (!ok) { btn = "NOT ENOUGH"; img = "au_btn_w_off.png"; col = ColBad; }
+                        else if (busy) { btn = "PAPER"; img = "au_btn_w_off.png"; col = ColMuted; }
+                        else { btn = "PAPER"; img = "au_btn_w.png"; col = ColOnGreen; cmd = "cropcircles.cupboard wp " + pick; }
+                    }
+                }
+                AuText(c, name, l1, 12, ColMuted, bx + 16, by + 14, 300, 14);
+                AuText(c, name, l2, l2px, l2col, bx + 16, by + 30, 300, 28);
+                if (bar >= 0) { AuBox(c, name, AuChip, bx + 16, by + 66, 300, 6); if (bar > 0) AuBox(c, name, "#9BE33A", bx + 16, by + 66, 300 * bar, 6); }
+                else if (l3 != "") AuText(c, name, l3, 12, l3col, bx + 16, by + 62, 300, 14);
+                AuBtn(c, name, img, btn, btn.Length > 8 ? 13 : 15, col, cmd, rx, by + 34, 160, 30);
+                AuBox(c, name, AuLine, 0, 638, AuPW, 1);
+
+                // the cloth in the cupboard, and the rules
+                AuText(c, name, "IN THIS CUPBOARD", 15, ColText, AuM, 648, 300, 28);
+                AuPic(c, name, "au_row.png", AuM, 680, 554, 40);
+                var cloth = ClothId; if (cloth != 0) AuIcon(c, name, cloth, AuM + 14, 689, 22, 22);
+                AuText(c, name, "x" + AuHas(tc, cloth).ToString("N0", CultureInfo.InvariantCulture), 14, ColText, AuM + 42, 680, 120, 40);
+                AuText(c, name, $"{Math.Max(0, config.WpCloth)} CLOTH PER SURFACE", 13, ColMuted, AuM + 554 - 14 - 300, 680, 300, 40, TextAnchor.MiddleRight);
+                AuText(c, name, config.WpNote, 12, ColMuted, AuM, 732, 554, 20, TextAnchor.MiddleLeft, FontRegular);
+            }, into);
         }
 
         // how long the cupboard's contents keep the base from decaying: Rust caches it, so ask for a fresh number when it can
@@ -7489,7 +7544,8 @@ namespace Oxide.Plugins
                 case "stop": { AuJob j; if (auJobs.TryGetValue(AuId(tc), out j)) AuEndJob(j, null); } return;
                 case "days": if (a.Length > 1 && int.TryParse(a[1], out n)) { auDays[p.userID] = Mathf.Clamp(RpDaysOf(p) + n, 1, Math.Max(1, config.RpMaxDays)); AuDraw(p, tc); } return;
                 case "buy": if (config.RpEnabled) RpBuy(p, tc); return;
-                case "tab": if (a.Length > 1 && int.TryParse(a[1], out n)) { auTab[p.userID] = config.WpEnabled && n == 1 ? 1 : 0; AuDraw(p, tc); } return;
+                case "tab": if (a.Length > 1 && int.TryParse(a[1], out n)) { if (config.WpEnabled && n == 1) SkShow(p, tc); else SkHide(p); } return;
+                case "skpick": if (a.Length > 1 && int.TryParse(a[1], out n) && n >= 0 && n < 3) { skPick[p.userID] = n; SkDraw(p, tc); } return;
                 case "wp": if (config.WpEnabled && a.Length > 1 && int.TryParse(a[1], out n)) { auMsg.Remove(AuId(tc)); WpStartJob(p, tc, n); } return;
                 case "wpstop": { WpJob j; if (wpJobs.TryGetValue(AuId(tc), out j)) WpEndJob(j, null); } return;
             }
@@ -7523,7 +7579,7 @@ namespace Oxide.Plugins
         {
             auViewing.Remove(p.userID);
             CuiHelper.DestroyUi(p, AuBg); CuiHelper.DestroyUi(p, AuUnder);
-            UiForget(p, AuBg);
+            UiForget(p, AuBg); SkHide(p);
         }
         private void AuRefresh(BuildingPrivlidge tc) { foreach (var kv in auViewing.ToList()) if (kv.Value == tc) { var p = BasePlayer.FindByID(kv.Key); if (p != null) AuDraw(p, tc); } }
 
@@ -7562,26 +7618,18 @@ namespace Oxide.Plugins
         {
             if (p == null || tc == null || tc.IsDestroyed) return;
             var all = AuBlocks(tc); AuJob job; auJobs.TryGetValue(AuId(tc), out job); var disc = AuDiscount(p);
-            var tab = AuTabOf(p);
             UiSwap(p, AuBg, AuBg, AuBg + ".Top", (c, name) =>
-            {   // the title and subtitle follow the tab; the BASE SKINS / BACK button at the right (none when wallpaper is off)
-                AuText(c, name, tab == 1 ? config.WpTitle : config.AuTitle, 26, ColNeon, AuM + 58, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker);
-                AuText(c, name, tab == 1 ? config.WpSubtitle : config.AuSubtitle, 13, ColMuted, AuM + 58, 40, 306, 20, TextAnchor.MiddleLeft, FontRegular);
+            {   // the title and subtitle; BASE SKINS (none when wallpaper is off) opens the base skins panel over this one
+                AuText(c, name, config.AuTitle, 26, ColNeon, AuM + 58, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker);
+                AuText(c, name, config.AuSubtitle, 13, ColMuted, AuM + 58, 40, 306, 20, TextAnchor.MiddleLeft, FontRegular);
                 if (!config.WpEnabled) return;
-                // one button: BASE SKINS opens the wallpaper cards, BACK goes back to the upgrade cards
-                AuBtn(c, name, "au_btn_off.png", tab == 1 ? "BACK" : "BASE SKINS", 15, ColText, "cropcircles.cupboard tab " + (tab == 1 ? 0 : 1), AuM + 3 * (AuCW + AuGap) + 10, 22, 114, 30);   // the cards' button size, in line with the HQM card's button
+                AuBtn(c, name, "au_btn_off.png", "BASE SKINS", 15, ColText, "cropcircles.cupboard tab 1", SkBtnX, 22, 114, 30);   // the cards' button size, in line with the HQM card's button
             }, into);
-            for (var n = 0; n < 3; n++)
-            {
-                var i = n;
-                UiSwap(p, AuBg, AuBg, AuBg + ".Wp" + i, (c, name) => { if (tab == 1) WpCard(c, name, p, tc, i, all, disc); }, into);
-            }
             for (var n = 0; n < 4; n++)
             {
                 var i = n;
                 UiSwap(p, AuBg, AuBg, AuBg + ".Card" + i, (c, name) =>
                 {
-                    if (tab == 1) return;   // the WALLPAPER tab has its own cards here
                     float x = AuM + i * (AuCW + AuGap), y = AuCY, w = AuCW; var g = AuTargets[i];
                     var resId = ItemManager.FindItemDefinition(AuGradeRes[i])?.itemid ?? 0;
                     var nd = AuNeeded(g, all, disc); int cost; nd.Items.TryGetValue(resId, out cost); var have = AuHas(tc, resId);
@@ -7662,6 +7710,7 @@ namespace Oxide.Plugins
                 AuText(c, name, "CUPBOARD", 15, ColText, AuM, 408, 200, 31);
                 AuText(c, name, msg ?? $"{used} / 24 SLOTS", msg != null ? 12 : 13, msg != null ? ColBad : ColMuted, AuPW - AuM - 326, 408, 326, 31, TextAnchor.MiddleRight);
             }, into);
+            if (AuTabOf(p) == 1) SkDraw(p, tc, into);   // the base skins panel, when it's open
         }
 
         #endregion
