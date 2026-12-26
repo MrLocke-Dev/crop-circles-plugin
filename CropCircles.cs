@@ -339,8 +339,8 @@ namespace Oxide.Plugins
             [JsonProperty("Wallpaper: subtitle")] public string WpSubtitle = "Wallpaper the whole base, paid from this cupboard";
                         [JsonProperty("Wallpaper: keep wallpaper on outside walls (stops Rust taking it off faces that are outside)")] public bool WpKeepOutside = true;
             [JsonProperty("Wallpaper: swap a wall's inside and outside (if INSIDE WALLS papers the outside)")] public bool WpSwapSides = false;
-            [JsonProperty("Wallpaper: floor side (the top of floors and foundations: 0 or 1)")] public int WpFloorSide = 0;
-            [JsonProperty("Wallpaper: ceiling side (the underside of floors: 0 or 1)")] public int WpCeilingSide = 1;
+            [JsonProperty("Wallpaper: floor side (the top of floors and foundations: 0 or 1)")] public int WpFloorSide = 1;
+            [JsonProperty("Wallpaper: ceiling side (the underside of floors: 0 or 1)")] public int WpCeilingSide = 0;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Wallpaper: skins (Workshop ID 0 = not uploaded yet; picture: images/wp_<picture>.png)")]
             public List<WpSkin> WpSkins = new List<WpSkin>
             {
@@ -429,7 +429,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 40 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 41 };
 
         protected override void LoadConfig()
         {
@@ -708,6 +708,11 @@ namespace Oxide.Plugins
                     var pf = config.WpSkins?.FirstOrDefault(k => k != null && k.Picture == "pandafilm");
                     if (pf != null && pf.CeilingId == 0) pf.CeilingId = 3863611266UL;
                     config.ConfigVersion = 40; Puts("Config updated to version 40: PANDA FILM has its ceiling wallpaper (3863611266).");
+                }
+                if (config.ConfigVersion < 41)
+                {   // floors showed Rust's stock floor and ceilings its stock ceiling: each upload was on the other face
+                    if (config.WpFloorSide == 0 && config.WpCeilingSide == 1) { config.WpFloorSide = 1; config.WpCeilingSide = 0; }
+                    config.ConfigVersion = 41; Puts("Config updated to version 41: floor wallpaper goes on the top of floors, ceiling wallpaper underneath.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -7289,7 +7294,9 @@ namespace Oxide.Plugins
             WpTypes().SelectMany(t => t.GetMethods(WpFlags)).Where(m => m.Name == name && fits(m.GetParameters())).OrderBy(m => m.GetParameters().Length).FirstOrDefault();
         private static readonly System.Reflection.MethodInfo WpSetM = WpFind("SetWallpaper", ps => ps.Length >= 1 && ps[0].ParameterType == typeof(ulong));
         private static readonly System.Reflection.MethodInfo WpRemoveM = WpFind("RemoveWallpaper", ps => ps.All(q => q.ParameterType == typeof(int) || q.ParameterType == typeof(bool)));
-        private static readonly System.Reflection.FieldInfo[] WpIdF = { WpField("wallpaperID"), WpField("wallpaperID2") };
+        // what's on each side now: Rust's wallpaperID / wallpaperID2 are properties (not fields) in this version
+        private static readonly System.Reflection.PropertyInfo[] WpIdF = { WpProp("wallpaperID"), WpProp("wallpaperID2") };
+        private static System.Reflection.PropertyInfo WpProp(string n) => WpTypes().Select(t => t.GetProperty(n, WpFlags)).FirstOrDefault(q => q != null);
         private static System.Reflection.FieldInfo WpField(string n) => WpTypes().Select(t => t.GetField(n, WpFlags)).FirstOrDefault(f => f != null);
         private static object[] WpArgs(System.Reflection.MethodInfo m, ulong? id, int side)
         {
@@ -7347,7 +7354,7 @@ namespace Oxide.Plugins
         private static ulong? WpOn(BuildingBlock b, int side)
         {
             var f = side >= 0 && side < WpIdF.Length ? WpIdF[side] : null;
-            try { return f == null ? (ulong?)null : Convert.ToUInt64(f.GetValue(b)); } catch { return null; }
+            try { return f == null ? (ulong?)null : Convert.ToUInt64(f.GetValue(b, null)); } catch { return null; }
         }
 
         // keeping outside wallpaper: Rust's CheckWallpaper is skipped while this plugin is loaded (patched by reflection, so
