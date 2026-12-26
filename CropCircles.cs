@@ -7369,6 +7369,35 @@ namespace Oxide.Plugins
             player.ChatMessage($"{b.ShortPrefabName}: side {side} set to {id}. Now side 0 = {WpOn(b, 0)?.ToString() ?? "?"}, side 1 = {WpOn(b, 1)?.ToString() ?? "?"}");
         }
 
+        // for admins: change a base skin's Workshop IDs without editing the config file
+        //   /wpid                               lists the skins with their wall, floor and ceiling IDs
+        //   /wpid <skin number> <wall|floor|ceiling> <id>    sets one (0 = use the wall one)
+        [ChatCommand("wpid")]
+        private void ChatWpId(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            var skins = config.WpSkins ?? new List<WpSkin>();
+            if (args.Length < 3)
+            {
+                for (var i = 0; i < skins.Count; i++) if (skins[i] != null)
+                    player.ChatMessage($"{i + 1}. {skins[i].Name}: wall {skins[i].Id}, floor {skins[i].FloorId}, ceiling {skins[i].CeilingId}");
+                player.ChatMessage("Use: /wpid <skin number> <wall|floor|ceiling> <workshop id>");
+                return;
+            }
+            int n; ulong id;
+            if (!int.TryParse(args[0], out n) || n < 1 || n > skins.Count || skins[n - 1] == null || !ulong.TryParse(args[2], out id)) { player.ChatMessage("Use: /wpid <skin number> <wall|floor|ceiling> <workshop id>"); return; }
+            var sk = skins[n - 1];
+            switch (args[1].ToLower())
+            {
+                case "wall": sk.Id = id; break;
+                case "floor": sk.FloorId = id; break;
+                case "ceiling": sk.CeilingId = id; break;
+                default: player.ChatMessage("The second word is wall, floor or ceiling."); return;
+            }
+            SaveConfig();
+            player.ChatMessage($"{sk.Name}: wall {sk.Id}, floor {sk.FloorId}, ceiling {sk.CeilingId} (saved). Re-paper with it to use the new one.");
+        }
+
         // the same in chat, for admins: /wpinfo (also written to the server console, to copy from there)
         [ChatCommand("wpinfo")]
         private void ChatWpInfo(BasePlayer player, string command, string[] args)
