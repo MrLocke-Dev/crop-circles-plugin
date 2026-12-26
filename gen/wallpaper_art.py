@@ -90,12 +90,19 @@ def panda():
     shade = np.clip(.92 + .035 * gx, .82, 1.0)              # the light catching the folds
     sheen = np.clip(cv2.GaussianBlur(noise(4, 33), (0, 0), 30) - .5, 0, 1) * .12   # a faint plastic sheen
     img = np.clip(shade[..., None] * col(0xEDEEEB) + sheen[..., None], 0, 1)
-    # one taped seam per block, on its edge (half on each side of the join), so walls, floors and ceilings all have
-    # their seams on the block joints and line up with each other at the corners
-    edge = np.minimum(xx, N - 1 - xx)
-    img = blend(img, (edge < 14).astype(np.float32), 0xDADBD7, .9)
-    img = blend(img, (edge < 1.5).astype(np.float32), 0x2A2A2C, .5)   # the black side showing at the join
+    # silver duct tape round all four edges of the block (half of each strip on each side of the join), so the tape
+    # runs along every joint and meets up between walls, floors and ceilings
+    edge = np.minimum(np.minimum(xx, N - 1 - xx), np.minimum(yy, N - 1 - yy))
+    ragged = 34 + 6 * (noise(64, 41) - .5) + .8 * (noise(2, 44) - .5)   # the tape's edge wanders a little, with tiny fibres
+    tape = np.clip(ragged - edge, 0, 1)
+    weave = (np.sin(xx * 1.6) * np.sin(yy * 1.6)) * .025 + (noise(4, 42) - .5) * .06   # the cloth weave showing through
+    wrinkle = cv2.GaussianBlur(noise(16, 43), (0, 0), 3) - .5
+    silver = np.clip(col(0xA3A6AB) * (1 + weave + wrinkle * .18)[..., None], 0, 1)
+    img = img * (1 - tape[..., None]) + silver * tape[..., None]
+    img = blend(img, np.clip(1.5 - np.abs(ragged - edge), 0, 1) * (edge < ragged + 2), 0x6E7176, .45)   # its edge, a shade darker
+    TAPE['pandafilm'] = tape
     return img
+TAPE = {}
 save(panda(), 'pandafilm')
 print('panda ok')
 
@@ -124,7 +131,9 @@ def maps(name, gloss, bump, glows):
     wide = cv2.GaussianBlur(hp, (0, 0), 8)[16:-16, 16:-16]
     ao = np.clip(1 - np.clip(wide - h, 0, 1) * 4 * bump, .6, 1)
     Image.fromarray((ao * 255).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'occlusion.png'))
-    Image.fromarray(np.full((N, N), int(gloss * 255), np.uint8), 'L').convert('RGB').save(os.path.join(d, 'gloss.png'))
+    g = np.full((N, N), gloss, np.float32)
+    if name in TAPE: g = g * (1 - TAPE[name]) + .5 * TAPE[name]   # duct tape: a duller shine than the poly
+    Image.fromarray((g * 255).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'gloss.png'))
     if glows:   # the neon green bits glow, softly
         m = np.clip((a[..., 1] - np.maximum(a[..., 0], a[..., 2]) - .12) * 4, 0, 1)[..., None]
         Image.fromarray((np.clip(a * m * .7, 0, 1) * 255).astype(np.uint8)).save(os.path.join(d, 'emission.png'))
