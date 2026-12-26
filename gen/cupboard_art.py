@@ -35,6 +35,13 @@ surface('au_sq.png', 28, 28, 7, 0x2A2433, 0x35303D)
 surface('au_days.png', 106, 28, 7, 0x14111A, 0x35303D)
 surface('au_chip_ok.png', 144, 28, 14, 0x22331A)
 surface('au_chip_bad.png', 144, 28, 14, 0x3A1C26)
+# the WALLPAPER tab: the two tabs in the top bar, three wider cards, and their wider buttons
+surface('au_tab.png', 90, 28, 7, 0x2A2433, 0x35303D)
+surface('au_tab_on.png', 90, 28, 7, 0x9BE33A)
+surface('au_card3.png', 180, 170, 10, 0x201B29, 0x35303D)
+surface('au_btn_w.png', 160, 30, 8, 0x9BE33A)
+surface('au_btn_w_off.png', 160, 30, 8, 0x2A2433, 0x35303D)
+surface('au_btn_w_stop.png', 160, 30, 8, 0x4A2230, 0x6A3040)
 # the shield: green outline, a leaf inside
 S = 80; s = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S); c = cairo.Context(s)
 c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_line_width(6); rgb(c, 0x9BE33A)
