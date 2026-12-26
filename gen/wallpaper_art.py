@@ -90,9 +90,11 @@ def panda():
     shade = np.clip(.92 + .035 * gx, .82, 1.0)              # the light catching the folds
     sheen = np.clip(cv2.GaussianBlur(noise(4, 33), (0, 0), 30) - .5, 0, 1) * .12   # a faint plastic sheen
     img = np.clip(shade[..., None] * col(0xEDEEEB) + sheen[..., None], 0, 1)
-    seam = (np.abs((xx % 512) - 256) < 14).astype(np.float32)   # a taped seam every half sheet
-    img = blend(img, seam, 0xDADBD7, .9)
-    img = blend(img, (np.abs((xx % 512) - 256) < 1.5).astype(np.float32), 0x2A2A2C, .5)   # the black side showing at the join
+    # one taped seam per block, on its edge (half on each side of the join), so walls, floors and ceilings all have
+    # their seams on the block joints and line up with each other at the corners
+    edge = np.minimum(xx, N - 1 - xx)
+    img = blend(img, (edge < 14).astype(np.float32), 0xDADBD7, .9)
+    img = blend(img, (edge < 1.5).astype(np.float32), 0x2A2A2C, .5)   # the black side showing at the join
     return img
 save(panda(), 'pandafilm')
 print('panda ok')
