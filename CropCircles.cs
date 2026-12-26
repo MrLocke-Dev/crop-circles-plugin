@@ -7568,9 +7568,8 @@ namespace Oxide.Plugins
                 AuText(c, name, tab == 1 ? config.WpTitle : config.AuTitle, 26, ColNeon, AuM + 58, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker);
                 AuText(c, name, tab == 1 ? config.WpSubtitle : config.AuSubtitle, 13, ColMuted, AuM + 58, 40, 306, 20, TextAnchor.MiddleLeft, FontRegular);
                 if (!config.WpEnabled) return;
-                float tx = AuPW - AuM - 184;
                 // one button: BASE SKINS opens the wallpaper cards, BACK goes back to the upgrade cards
-                AuBtn(c, name, "au_tab.png", tab == 1 ? "BACK" : "BASE SKINS", 13, ColText, "cropcircles.cupboard tab " + (tab == 1 ? 0 : 1), tx + 94, 23, 90, 28);
+                AuBtn(c, name, "au_btn_off.png", tab == 1 ? "BACK" : "BASE SKINS", 15, ColText, "cropcircles.cupboard tab " + (tab == 1 ? 0 : 1), AuPW - AuM - 114, 22, 114, 30);   // the cards' button size
             }, into);
             for (var n = 0; n < 3; n++)
             {
