@@ -430,7 +430,9 @@ namespace Oxide.Plugins
         {
             public string Name = "";
             [JsonProperty("Picture")] public string Picture = "";
-            [JsonProperty("Workshop ID")] public ulong Id;
+            [JsonProperty("Workshop ID")] public ulong Id;   // the wall wallpaper (and floors/ceilings when they have no ID of their own)
+            [JsonProperty("Floor Workshop ID (0 = use the one above)")] public ulong FloorId;
+            [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
         protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 33 };
@@ -7324,31 +7326,39 @@ namespace Oxide.Plugins
             }
             return list;
         }
-        // the faces that would change: id 0 = take the wallpaper off
-        private List<WpFace> WpTodo(List<BuildingBlock> all, int places, ulong id)
+        // the Workshop ID a skin puts on a place: floors and ceilings use their own upload if the skin has one
+        private static ulong WpIdFor(WpSkin sk, int place)
         {
-            return WpFaces(all, places).Where(f => { var on = WpOn(f.B, f.Side); return id == 0 ? on == null || on.Value != 0 : on == null || on.Value != id; }).ToList();
+            if (sk == null) return 0;
+            var own = place == 4 ? sk.FloorId : place == 8 ? sk.CeilingId : sk.Id;
+            return own != 0 ? own : sk.Id != 0 ? sk.Id : sk.FloorId != 0 ? sk.FloorId : sk.CeilingId;
+        }
+        private static bool WpHasId(WpSkin sk) => sk != null && (sk.Id != 0 || sk.FloorId != 0 || sk.CeilingId != 0);
+        // the faces that would change: skin null = take the wallpaper off
+        private List<WpFace> WpTodo(List<BuildingBlock> all, int places, WpSkin sk)
+        {
+            return WpFaces(all, places).Where(f => { var on = WpOn(f.B, f.Side); var id = WpIdFor(sk, f.Place); return sk == null ? on == null || on.Value != 0 : on == null || on.Value != id; }).ToList();
         }
         private int ClothId => ItemManager.FindItemDefinition("cloth")?.itemid ?? 0;
         private WpSkin WpSkinAt(int i) => config.WpSkins != null && i >= 0 && i < config.WpSkins.Count ? config.WpSkins[i] : null;
 
-        private class WpJob { public BuildingPrivlidge Tc; public ulong By, Id; public int Disc, Done, Total; public Queue<WpFace> Todo; public Timer T; }
+        private class WpJob { public BuildingPrivlidge Tc; public ulong By; public WpSkin Skin; public int Disc, Done, Total; public Queue<WpFace> Todo; public Timer T; }
         private readonly Dictionary<ulong, WpJob> wpJobs = new Dictionary<ulong, WpJob>();   // by cupboard
         private void WpStartJob(BasePlayer p, BuildingPrivlidge tc)
         {
             if (!WpWorks() || auJobs.ContainsKey(AuId(tc)) || wpJobs.ContainsKey(AuId(tc))) return;
             var pick = SkPickOf(p); var places = SkPlacesOf(p); if (places == 0) return;
-            ulong id = 0;
-            if (pick >= 0) { var sk = WpSkinAt(pick); if (sk == null || sk.Id == 0) return; id = sk.Id; }
+            WpSkin skin = null;
+            if (pick >= 0) { skin = WpSkinAt(pick); if (!WpHasId(skin)) return; }
             else if (WpRemoveM == null) return;
             var all = AuBlocks(tc); var centre = tc.transform.position;
-            var todo = WpTodo(all, places, id).OrderBy(f => (f.B.transform.position - centre).sqrMagnitude).ToList();
+            var todo = WpTodo(all, places, skin).OrderBy(f => (f.B.transform.position - centre).sqrMagnitude).ToList();
             if (todo.Count == 0) return;
             var disc = AuDiscount(p);
-            if (id != 0 && AuHas(tc, ClothId) < AuPay(todo.Count * Math.Max(0, config.WpCloth), disc)) return;   // the panel shows NOT ENOUGH
-            var job = new WpJob { Tc = tc, By = p.userID, Id = id, Disc = disc, Todo = new Queue<WpFace>(todo), Total = todo.Count };
+            if (skin != null && AuHas(tc, ClothId) < AuPay(todo.Count * Math.Max(0, config.WpCloth), disc)) return;   // the panel shows NOT ENOUGH
+            var job = new WpJob { Tc = tc, By = p.userID, Skin = skin, Disc = disc, Todo = new Queue<WpFace>(todo), Total = todo.Count };
             wpJobs[AuId(tc)] = job;
-            AuSay(p, config.WpTitle, id == 0 ? $"Taking the wallpaper off {todo.Count} surfaces." : $"Papering {todo.Count} surfaces with {WpSkinAt(pick).Name}.");
+            AuSay(p, config.WpTitle, skin == null ? $"Taking the wallpaper off {todo.Count} surfaces." : $"Papering {todo.Count} surfaces with {WpSkinAt(pick).Name}.");
             job.T = timer.Every(0.1f, () => WpStep(job));
             AuRefresh(tc);
         }
@@ -7362,13 +7372,13 @@ namespace Oxide.Plugins
                 if (f.B == null || f.B.IsDestroyed) { job.Total = Math.Max(job.Done, job.Total - 1); continue; }
                 try
                 {
-                    if (job.Id == 0) WpRemoveM.Invoke(f.B, new object[] { f.Side });
+                    if (job.Skin == null) WpRemoveM.Invoke(f.B, new object[] { f.Side });
                     else
                     {   // cloth is paid by the surface, rounded up, so a discount never makes a surface free unless it's 100%
                         var cost = AuPay(Math.Max(0, config.WpCloth), job.Disc);
                         if (cost > 0 && AuHas(tc, cloth) < cost) { WpEndJob(job, "cloth"); return; }
                         if (cost > 0) tc.inventory.Take(null, cloth, cost);
-                        WpSetM.Invoke(f.B, new object[] { job.Id, f.Side });
+                        WpSetM.Invoke(f.B, new object[] { WpIdFor(job.Skin, f.Place), f.Side });
                     }
                     job.Done++;
                 }
@@ -7380,7 +7390,7 @@ namespace Oxide.Plugins
         private void WpEndJob(WpJob job, string outOf)
         {
             job.T?.Destroy(); if (job.Tc != null) wpJobs.Remove(AuId(job.Tc));
-            var p = BasePlayer.FindByID(job.By); var removing = job.Id == 0;
+            var p = BasePlayer.FindByID(job.By); var removing = job.Skin == null;
             if (outOf != null) AuSay(p, config.WpTitle, $"Stopped: the cupboard ran out of cloth. {job.Done} surfaces were papered.");
             else if (job.Todo.Count == 0) AuSay(p, config.WpTitle, removing ? $"Finished: the wallpaper is off {job.Done} surfaces." : $"Finished: {job.Done} surfaces papered.");
             else AuSay(p, config.WpTitle, removing ? $"Stopped: the wallpaper is off {job.Done} surfaces." : $"Stopped: {job.Done} surfaces were papered.");
@@ -7459,7 +7469,7 @@ namespace Oxide.Plugins
         private void SkPopDraw(CuiElementContainer c, string name, BasePlayer p, BuildingPrivlidge tc)
         {
             var all = AuBlocks(tc); var disc = AuDiscount(p); var pick = SkPickOf(p); var places = SkPlacesOf(p);
-            var ps = pick < 0 ? null : WpSkinAt(pick); ulong id = ps == null ? 0 : ps.Id;
+            var ps = pick < 0 ? null : WpSkinAt(pick);
             float X = PopX, Y = PopY;
             AuPic(c, name, "sk_pop.png", X, Y, PopW, PopH);
             // the skin
@@ -7480,16 +7490,16 @@ namespace Oxide.Plugins
             string l1, l2, l3 = "", btn, img, col, cmd = null; var l2col = ColText; var l3col = ColMuted; var l2px = 22f; float bar = -1;
             WpJob job; wpJobs.TryGetValue(AuId(tc), out job); var busy = job != null || auJobs.ContainsKey(AuId(tc));
             if (job != null)
-            { l1 = job.Id == 0 ? "REMOVING" : "PAPERING"; l2 = $"{job.Done} / {job.Total}"; bar = Mathf.Clamp01((float)job.Done / Math.Max(1, job.Total)); btn = "STOP"; img = "au_btn_w_stop.png"; col = ColBad; cmd = "cropcircles.cupboard wpstop"; }
+            { l1 = job.Skin == null ? "REMOVING" : "PAPERING"; l2 = $"{job.Done} / {job.Total}"; bar = Mathf.Clamp01((float)job.Done / Math.Max(1, job.Total)); btn = "STOP"; img = "au_btn_w_stop.png"; col = ColBad; cmd = "cropcircles.cupboard wpstop"; }
             else if (!WpWorks() || (ps == null && WpRemoveM == null))
             { l1 = "RUST'S WALLPAPER"; l2 = "NOT FOUND"; l2col = ColBad; l2px = 15; btn = "UNAVAILABLE"; img = "au_btn_w_off.png"; col = ColMuted; }
-            else if (ps != null && ps.Id == 0)
+            else if (ps != null && !WpHasId(ps))
             { l1 = "WORKSHOP ID"; l2 = "NOT ADDED YET"; l2col = ColMuted; l2px = 15; btn = "COMING SOON"; img = "au_btn_w_off.png"; col = ColMuted; }
             else if (places == 0)
             { l1 = "NOTHING PICKED"; l2 = "PICK WHERE ABOVE"; l2col = ColMuted; l2px = 15; btn = "APPLY"; img = "au_btn_w_off.png"; col = ColMuted; }
             else
             {
-                var todo = WpTodo(all, places, id).Count;
+                var todo = WpTodo(all, places, ps).Count;
                 if (todo == 0) { l1 = "NOTHING TO CHANGE"; l2 = ps == null ? "NO WALLPAPER THERE" : "ALREADY DONE"; l2col = ColMuted; l2px = 15; btn = "DONE"; img = "au_btn_w_off.png"; col = ColNeon; }
                 else if (ps == null)
                 { l1 = $"{todo} SURFACES"; l2 = "FREE"; btn = "REMOVE"; if (busy) { img = "au_btn_w_off.png"; col = ColMuted; } else { img = "au_btn_w.png"; col = ColOnGreen; cmd = "cropcircles.cupboard wp"; } }

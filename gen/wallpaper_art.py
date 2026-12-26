@@ -127,4 +127,8 @@ def maps(name, gloss, bump, glows):
         m = np.clip((a[..., 1] - np.maximum(a[..., 0], a[..., 2]) - .12) * 4, 0, 1)[..., None]
         Image.fromarray((np.clip(a * m * .7, 0, 1) * 255).astype(np.uint8)).save(os.path.join(d, 'emission.png'))
 for k, (gl, bp, gw) in SHINE.items(): maps(k, gl, bp, gw)
+# panda film is uploaded three times, once per wallpaper type (the Workshop keeps walls, floors and ceilings apart):
+# the same sheet in pandafilm/ (Wall), pandafilm_floor/ (Floor) and pandafilm_ceiling/ (Ceiling)
+for t in ('floor', 'ceiling'):
+    d = os.path.join(W, 'pandafilm_' + t); shutil.rmtree(d, ignore_errors=True); shutil.copytree(os.path.join(W, 'pandafilm'), d)
 print('maps ok')
