@@ -7389,7 +7389,7 @@ namespace Oxide.Plugins
         private const string AuSk = "CropCircles.Cupboard.Skins";
         private const int SkCols = 4, SkRows = 4, SkPer = SkCols * SkRows;
         private const float SkCW = 134, SkCH = 164, SkGap = 6, SkY0 = 112;
-        private const float PopW = 470, PopH = 430, PopX = (AuPW - PopW) / 2, PopY = 150;
+        private const float PopW = 470, PopH = 430, PopX = (AuPW - PopW) / 2, PopY = (AuPH - PopH) / 2;   // in the middle of the panel
         private float SkBtnX => AuM + 554 - 12 - 170;   // lined up with the raid protection BUY button
         private readonly Dictionary<ulong, int> skPick = new Dictionary<ulong, int>();     // the open skin: -1 = NONE
         private readonly HashSet<ulong> skPop = new HashSet<ulong>();                      // the smaller panel is open
