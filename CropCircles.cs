@@ -7564,13 +7564,13 @@ namespace Oxide.Plugins
             var all = AuBlocks(tc); AuJob job; auJobs.TryGetValue(AuId(tc), out job); var disc = AuDiscount(p);
             var tab = AuTabOf(p);
             UiSwap(p, AuBg, AuBg, AuBg + ".Top", (c, name) =>
-            {   // the title and subtitle follow the tab; the two tabs at the right (one tab only when wallpaper is off)
+            {   // the title and subtitle follow the tab; the BASE SKINS / BACK button at the right (none when wallpaper is off)
                 AuText(c, name, tab == 1 ? config.WpTitle : config.AuTitle, 26, ColNeon, AuM + 58, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker);
                 AuText(c, name, tab == 1 ? config.WpSubtitle : config.AuSubtitle, 13, ColMuted, AuM + 58, 40, 306, 20, TextAnchor.MiddleLeft, FontRegular);
                 if (!config.WpEnabled) return;
                 float tx = AuPW - AuM - 184;
-                AuBtn(c, name, tab == 0 ? "au_tab_on.png" : "au_tab.png", "UPGRADE", 13, tab == 0 ? ColOnGreen : ColText, tab == 0 ? null : "cropcircles.cupboard tab 0", tx, 23, 90, 28);
-                AuBtn(c, name, tab == 1 ? "au_tab_on.png" : "au_tab.png", "WALLPAPER", 13, tab == 1 ? ColOnGreen : ColText, tab == 1 ? null : "cropcircles.cupboard tab 1", tx + 94, 23, 90, 28);
+                // one button: BASE SKINS opens the wallpaper cards, BACK goes back to the upgrade cards
+                AuBtn(c, name, "au_tab.png", tab == 1 ? "BACK" : "BASE SKINS", 13, ColText, "cropcircles.cupboard tab " + (tab == 1 ? 0 : 1), tx + 94, 23, 90, 28);
             }, into);
             for (var n = 0; n < 3; n++)
             {

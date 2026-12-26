@@ -215,9 +215,9 @@ Opening a tool cupboard you're authorised on shows a panel over Rust's loot scre
   damage to everything in the base (`Raid Protection: damage players do`, 0.2 = raids cost 5x). Decay is unchanged.
   Raiders get a chat note. Saved in `data/CropCircles_RaidProtection.json`, cleared on wipe.
 
-## Tool cupboard: Wallpaper tab
+## Tool cupboard: Base skins (wallpaper)
 
-The cupboard panel has two tabs, **UPGRADE** and **WALLPAPER**. WALLPAPER puts Rust's own wallpaper on every wall face,
+The cupboard panel has a **BASE SKINS** button at the top right (it becomes **BACK** on the wallpaper cards). BASE SKINS puts Rust's own wallpaper on every wall face,
 floor and ceiling of the base at once, using the server's custom Workshop wallpapers: two sets, **Crop Circles** (the
 UI's purple with neon leaves, tiles, crop-circle rings) and **Grow Tent** (silver mylar, black tarp floor), plus a
 **REMOVE** card that takes it all off for free.
