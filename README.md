@@ -240,7 +240,7 @@ of black-and-white grow poly, 2048x2048 (tick High Quality in the uploader), wit
 `pandafilm_floor/` (Floor) and `pandafilm_ceiling/` (Ceiling). Each folder has a file for each box in
 Spray/Wallpaper Creator: `main.png` (Main Texture), `bump.png` (Bump Map) and `occlusion.png` (Occlusion Map). No gloss map: it made the first upload look like chrome. `pandafilm_room.png` is a check render of a room papered with it (`gen/wallpaper_room.py`). Set **Item Type** to Wall, Floor or Ceiling, not Spray Can Decal. A floor tile holds a floor or a ceiling, not both (Rust's own rule): FLOORS papers foundations and floor tiles with more of the base above them, CEILINGS the underside of floor tiles with nothing above (the top of the base) and roofs. A skin has `Workshop ID` (the
 wall one), `Floor Workshop ID` and `Ceiling Workshop ID` (0 = use the wall one); until it has one, its card says
-COMING SOON. PANDA FILM's wall upload is 3863637930 and its floor upload 3863651517 and its ceiling upload 3863665759 (main texture only). Add as many skins as you like: the list pages 16 at a time.
+COMING SOON. PANDA FILM's wall upload is 3863637930 and its floor upload 3863651517 and its ceiling upload 3863971961 (main, bump and occlusion, plus blank detail maps in its manifest so Rust's tile pattern doesn't show through; see `images/wallpaper/pandafilm_ceiling/manifest.txt`). Add as many skins as you like: the list pages 16 at a time.
 
 ## Redraws
 
