@@ -218,23 +218,26 @@ Opening a tool cupboard you're authorised on shows a panel over Rust's loot scre
 ## Tool cupboard: Base skins (wallpaper)
 
 The cupboard panel has a **BASE SKINS** button at the top right. It opens the base skins panel over the whole cupboard
-panel, in the skin box's look: the sets as tiles (and REMOVE), the picked set's wall, floor and ceiling, what it costs
-this base, and the cloth in the cupboard. **BACK** closes it. PAPER puts Rust's own wallpaper on every wall face,
-floor and ceiling of the base at once, using the server's custom Workshop wallpapers: two sets, **Crop Circles** (the
-UI's purple with neon leaves, tiles, crop-circle rings) and **Grow Tent** (silver mylar, black tarp floor), plus a
-**REMOVE** card that takes it all off for free.
+panel, in the skin box's look. **BACK** closes it.
 
-- Paid in cloth from the cupboard: `Wallpaper: cloth per surface` (5), less the player's group discount.
-- Walls: both faces (Rust itself takes wallpaper off a face that's outside). Floors and foundations: floor wallpaper on
-  top. Floors: ceiling wallpaper underneath. Twig isn't papered. The sides are in the config
-  (`Wallpaper: wall sides`, `floor side`, `ceiling side`): **check them in game the first time** and swap 0 and 1 if a
-  floor's paper ends up underneath.
-- The textures are in `images/wallpaper/` (1024x1024, they tile): `cropcircles_wall/floor/ceiling.png` and
-  `growtent_wall/floor/ceiling.png` (made by `gen/wallpaper_art.py`). Upload each to the Steam Workshop as a Rust
-  wallpaper (Wall, Floor or Ceiling), then put the six Workshop IDs in `Wallpaper: sets`. Until a set has all three IDs
-  its card says COMING SOON.
-- Rust's wallpaper calls are found by name on load; if a Rust update renames them, the cards say UNAVAILABLE and the
-  console has a warning, instead of the plugin breaking.
+1. **SKINS:** pick one wallpaper skin, or **NONE** to take wallpaper off.
+2. **WHERE:** any mix of **INSIDE WALLS**, **OUTSIDE WALLS**, **FLOORS** (the top of floors and foundations) and
+   **CEILINGS** (under floors).
+3. **APPLY** (or **REMOVE** for NONE): every one of those surfaces in the base gets that skin. Paid in cloth from the
+   cupboard, `Wallpaper: cloth per surface` (5), less the group discount. Removing is free. Twig isn't papered.
+
+A wall face counts as inside when part of the same building is above it (a floor or roof over it). If INSIDE WALLS papers
+the outside, turn on `Wallpaper: swap a wall's inside and outside`. If floor paper ends up underneath, swap
+`Wallpaper: floor side` and `ceiling side` (0 and 1). **Check both the first time in game.**
+
+Rust takes wallpaper off faces that are outside. With `Wallpaper: keep wallpaper on outside walls` (on) the plugin
+skips that check while it's loaded, by patching Rust's `BuildingBlock.CheckWallpaper` through Harmony (part of Oxide and
+Carbon, no other plugin needed). If it can't, the console says so and outside wallpaper won't last.
+
+The skins are in `Wallpaper: skins` (name, picture, Workshop ID). The six defaults use the textures in
+`images/wallpaper/` (1024x1024, they tile, made by `gen/wallpaper_art.py`): LEAF WALL, DARK TILES, CROP RINGS,
+MYLAR SEAMS, BLACK TARP, MYLAR. Upload each to the Steam Workshop as a Rust wallpaper and put its ID in the config; until
+then its tile says COMING SOON. More skins can be added (12 to a page).
 
 ## Redraws
 
