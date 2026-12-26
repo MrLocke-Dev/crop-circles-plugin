@@ -345,7 +345,7 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Wallpaper: skins (Workshop ID 0 = not uploaded yet; picture: images/wp_<picture>.png)")]
             public List<WpSkin> WpSkins = new List<WpSkin>
             {
-                new WpSkin { Name = "PANDA FILM", Picture = "pandafilm", Id = 3863637930, FloorId = 3863651517, CeilingId = 3863639004 }   // wall, floor and ceiling uploads, main texture only
+                new WpSkin { Name = "PANDA FILM", Picture = "pandafilm", Id = 3863637930, FloorId = 3863651517, CeilingId = 3863665759 }   // wall, floor and ceiling uploads, main texture only
             };
             [JsonProperty("Raid Protection: can be bought at the tool cupboard (paid in SC)")] public bool RpEnabled = true;
             [JsonProperty("Raid Protection: SC per foundation per day")] public float RpPerFoundation = 1f;
@@ -430,7 +430,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 46 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 47 };
 
         protected override void LoadConfig()
         {
@@ -741,6 +741,11 @@ namespace Oxide.Plugins
                     foreach (var k in config.WpSkins ?? new List<WpSkin>())
                         if (k != null && k.Picture == "pandafilm") { k.Id = 3863637930UL; k.FloorId = 3863651517UL; k.CeilingId = 3863639004UL; }
                     config.ConfigVersion = 46; Puts("Config updated to version 46: PANDA FILM is wall 3863637930, floor 3863651517, ceiling 3863639004.");
+                }
+                if (config.ConfigVersion < 47)
+                {   // the ceiling remade
+                    foreach (var k in config.WpSkins ?? new List<WpSkin>()) if (k != null && k.Picture == "pandafilm") k.CeilingId = 3863665759UL;
+                    config.ConfigVersion = 47; Puts("Config updated to version 47: PANDA FILM's ceiling wallpaper is 3863665759.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
