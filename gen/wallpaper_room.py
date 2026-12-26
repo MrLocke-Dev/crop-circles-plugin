@@ -4,7 +4,7 @@ import numpy as np, cv2
 from PIL import Image
 D = '/home/claude/crop-circles-plugin/images/wallpaper/'
 def load(f, rgb=True):
-    a = np.array(Image.open(f).convert('RGB')).astype(np.float32) / 255
+    a = np.array(Image.open(f).convert('RGBA')).astype(np.float32) / 255
     return a
 TEX = {k: {m: load(f'{D}{k}/{m}.png') for m in ('main', 'bump', 'occlusion', 'gloss')} for k in ('pandafilm', 'pandafilm_floor', 'pandafilm_ceiling')}
 for k in TEX: TEX[k]['bump'] = cv2.GaussianBlur(TEX[k]['bump'], (0, 0), 2.0)   # smooths the 8-bit steps in the bump map
@@ -30,12 +30,13 @@ for ax, val, sg, tex, ua, va in planes:
     uu = (p[..., ua] / 3.0) % 1; vv = 1 - (p[..., va] / 3.0) % 1   # one picture per 3 m block
     mx = (uu * N).astype(np.float32); my = (vv * N).astype(np.float32)
     def samp(img): return cv2.remap(img, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
-    alb, bump, occ, gl = samp(T['main']), samp(T['bump']) * 2 - 1, samp(T['occlusion'])[..., 0], samp(T['gloss'])[..., 0]
+    alb, bump, occ, gq = samp(T['main']), samp(T['bump']) * 2 - 1, samp(T['occlusion'])[..., 0], samp(T['gloss'])
+    gl, sp = gq[..., 3], gq[..., 0]   # alpha = smoothness, colour = how much it mirrors
     n0 = np.zeros(3); n0[ax] = sg; tu = np.zeros(3); tu[ua] = 1; tv = np.zeros(3); tv[va] = -1
     n = bump[..., 0:1] * tu + bump[..., 1:2] * tv + bump[..., 2:3] * n0
     n /= np.linalg.norm(n, axis=2, keepdims=True)
     view = -d
-    col = alb * (.16 + .0)  # ambient
+    col = alb[..., :3] * .16  # ambient
     for L, power in ((light, 1.0), (light2, .45)):
         lv = L - p; dist = np.linalg.norm(lv, axis=2, keepdims=True); lv /= dist
         att = power * 9 / (dist[..., 0] ** 2 + 2)
@@ -43,8 +44,8 @@ for ax, val, sg, tex, ua, va in planes:
         hv = lv + view; hv /= np.linalg.norm(hv, axis=2, keepdims=True)
         ndh = np.clip((n * hv).sum(2), 0, 1)
         exp = 2 ** (gl * 9 + 1)
-        spec = (gl ** 1.5) * ndh ** exp * (exp + 8) / 40
-        col = col + alb * (ndl * att)[..., None] + (spec * att)[..., None] * .55
+        spec = (sp + (1 - sp) * (1 - np.clip((hv * view).sum(2), 0, 1)) ** 5) * ndh ** exp * (exp + 8) / 8   # Fresnel: plastic shines most at a glancing angle
+        col = col + alb[..., :3] * (ndl * att)[..., None] + (spec * att)[..., None] * .55
     # the room's corners a little darker
     edge = np.minimum.reduce([p[..., 0], 9 - p[..., 0], p[..., 1], 3 - p[..., 1], p[..., 2], 9 - p[..., 2]])
     other = [i for i in range(3) if i != ax]

@@ -97,10 +97,14 @@ def write(folder):
     wide = wrapblur(height, 10)
     ao = np.clip(1 - np.clip(wide - height, 0, None) * .22 - shadow * .15, .6, 1)
     Image.fromarray((ao * 255 + .5).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'occlusion.png'))
-    # gloss: the poly is shiny, the tape a duller satin, handling marks a little duller
-    g = .88 - grime[..., 0] * .8
-    g = g * (1 - tape) + (.52 + (weave - .5) * .06) * tape
-    Image.fromarray((np.clip(g, 0, 1) * 255 + .5).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'gloss.png'))
+    # gloss: Rust reads this the way Unity's specular maps work: the colour (RGB) is how much the surface mirrors, like
+    # metal when it's bright (a white gloss map made the first upload look like chrome), and alpha is the smoothness.
+    # Plastic mirrors very little (about 4%) but is smooth, so: dark RGB, a high alpha for the poly, lower for the tape.
+    smooth = .72 - grime[..., 0] * .6
+    smooth = smooth * (1 - tape) + (.42 + (weave - .5) * .06) * tape
+    spec = np.full((N, N), .045, np.float32) * (1 - tape) + .06 * tape
+    g = np.dstack([spec, spec, spec, np.clip(smooth, 0, 1)])
+    Image.fromarray((g * 255 + .5).astype(np.uint8), 'RGBA').save(os.path.join(d, 'gloss.png'))
 for f in ('pandafilm', 'pandafilm_floor', 'pandafilm_ceiling'): write(f)
 Image.fromarray((img * 255 + .5).astype(np.uint8)).resize((128, 128), Image.LANCZOS).save(os.path.join(D, 'wp_pandafilm.png'))
 for old in os.listdir(W):   # nothing else left behind
