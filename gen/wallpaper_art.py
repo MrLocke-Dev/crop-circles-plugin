@@ -10,7 +10,7 @@
 #                                                    first upload look like chrome)
 #   images/wallpaper/pandafilm_floor/    (Floor)     the same sheet
 #   images/wallpaper/pandafilm_ceiling/  (Ceiling)   the same sheet
-# and images/wp_pandafilm.png (128x128) for the panel's card, on the canvas and in game.
+# The card picture images/wp_pandafilm.png comes from gen/wallpaper_room.py.
 import os, shutil, numpy as np, cv2
 from PIL import Image
 D = os.path.join(os.path.dirname(__file__), '..', 'images'); W = os.path.join(D, 'wallpaper'); os.makedirs(W, exist_ok=True)
@@ -100,7 +100,7 @@ def write(folder):
     ao = np.clip(1 - np.clip(wide - height, 0, None) * .22 - shadow * .15, .6, 1)
     Image.fromarray((ao * 255 + .5).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'occlusion.png'))
 for f in ('pandafilm', 'pandafilm_floor', 'pandafilm_ceiling'): write(f)
-Image.fromarray((img * 255 + .5).astype(np.uint8)).resize((128, 128), Image.LANCZOS).save(os.path.join(D, 'wp_pandafilm.png'))
+# images/wp_pandafilm.png (the card picture) is cut from the room render: run gen/wallpaper_room.py after this.
 for old in os.listdir(W):   # nothing else left behind
     if old.endswith('.png') and old != 'pandafilm_room.png': os.remove(os.path.join(W, old))
 print('ok')

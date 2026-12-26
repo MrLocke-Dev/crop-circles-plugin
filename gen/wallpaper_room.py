@@ -30,16 +30,16 @@ for ax, val, sg, tex, ua, va in planes:
     uu = (p[..., ua] / 3.0) % 1; vv = 1 - (p[..., va] / 3.0) % 1   # one picture per 3 m block
     mx = (uu * N).astype(np.float32); my = (vv * N).astype(np.float32)
     def samp(img): return cv2.remap(img, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
-    alb, bump, occ, gq = samp(T['main']), samp(T['bump']) * 2 - 1, samp(T['occlusion'])[..., 0]
+    alb, bump, occ = samp(T['main']), samp(T['bump']) * 2 - 1, samp(T['occlusion'])[..., 0]
     gl, sp = np.full(occ.shape, .5, np.float32), np.full(occ.shape, .04, np.float32)   # plain plastic, no gloss map
     n0 = np.zeros(3); n0[ax] = sg; tu = np.zeros(3); tu[ua] = 1; tv = np.zeros(3); tv[va] = -1
     n = bump[..., 0:1] * tu + bump[..., 1:2] * tv + bump[..., 2:3] * n0
     n /= np.linalg.norm(n, axis=2, keepdims=True)
     view = -d
-    col = alb[..., :3] * .16  # ambient
+    col = alb[..., :3] * (.28 + .08 * max(sg * (ax == 1), 0))  # ambient bounce off the white film, a little more on the floor
     for L, power in ((light, 1.0), (light2, .45)):
         lv = L - p; dist = np.linalg.norm(lv, axis=2, keepdims=True); lv /= dist
-        att = power * 9 / (dist[..., 0] ** 2 + 2)
+        att = power * 11 / (dist[..., 0] ** 2 + 3)
         ndl = np.clip((n * lv).sum(2), 0, 1)
         hv = lv + view; hv /= np.linalg.norm(hv, axis=2, keepdims=True)
         ndh = np.clip((n * hv).sum(2), 0, 1)
@@ -50,8 +50,11 @@ for ax, val, sg, tex, ua, va in planes:
     edge = np.minimum.reduce([p[..., 0], 9 - p[..., 0], p[..., 1], 3 - p[..., 1], p[..., 2], 9 - p[..., 2]])
     other = [i for i in range(3) if i != ax]
     cdist = np.minimum.reduce([np.minimum(p[..., i] - 0, (9 if i != 1 else 3) - p[..., i]) for i in other])
-    col *= (occ * (.55 + .45 * np.clip(cdist / .6, 0, 1)))[..., None]
+    col *= (occ * (.6 + .4 * np.clip(cdist / .6, 0, 1)))[..., None]
     out = np.where(ok[..., None], col, out)
-img = np.clip(1 - np.exp(-out * 1.25), 0, 1) ** (1 / 1.1)
+img = np.clip(1 - np.exp(-out * 1.55), 0, 1) ** (1 / 1.0)
 Image.fromarray((img * 255).astype(np.uint8)).save('/home/claude/crop-circles-plugin/images/wallpaper/pandafilm_room.png')
+# the BASE SKINS card picture: a square from the room's left corner, so it reads as a papered base, not a grey square
+Image.fromarray((img * 255).astype(np.uint8)).crop((250, 110, 830, 690)).resize((256, 256), Image.LANCZOS).save(
+    '/home/claude/crop-circles-plugin/images/wp_pandafilm.png')
 print('ok')
