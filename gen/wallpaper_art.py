@@ -104,7 +104,7 @@ print('panda ok')
 SHINE = {   # name: (specular 0-1, smoothness 0-1, bump strength)
     'cropcircles_wall': (.12, .35, 1.0), 'cropcircles_floor': (.35, .70, 2.0), 'cropcircles_ceiling': (.10, .30, .6),
     'growtent_wall': (.90, .85, 3.0), 'growtent_floor': (.08, .25, 1.5), 'growtent_ceiling': (.90, .85, 3.0),
-    'pandafilm': (.35, .60, 2.5)}
+    'pandafilm': (.50, .88, 2.5)}   # glossy plastic, like the real sheet
 def shine_maps(name, spec, gloss, bump):
     a = np.array(Image.open(os.path.join(W, name + '.png')).convert('RGB')).astype(np.float32) / 255
     h = cv2.GaussianBlur(a.mean(axis=2), (0, 0), 1.5)

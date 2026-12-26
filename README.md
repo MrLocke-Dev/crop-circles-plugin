@@ -236,7 +236,7 @@ Carbon, no other plugin needed). If it can't, the console says so and outside wa
 
 The skins are in `Wallpaper: skins` (name, picture, Workshop ID). The defaults use the textures in
 `images/wallpaper/` (1024x1024, they tile, made by `gen/wallpaper_art.py`): LEAF WALL, DARK TILES, CROP RINGS,
-MYLAR SEAMS, BLACK TARP, MYLAR, PANDA FILM (the white side of black-and-white grow poly). Each texture has a `_spec.png` (specular: RGB = how much it mirrors, alpha = smoothness) and a `_normal.png` (bumps) beside it for reflectiveness: mylar shines most, then panda film and the tiles; the rest are near matt. Upload each to the Steam Workshop as a Rust wallpaper (with its maps, if the uploader takes them) and put its ID in the config; until
+MYLAR SEAMS, BLACK TARP, MYLAR, PANDA FILM (the white side of black-and-white grow poly). Each texture has a `_spec.png` (specular: RGB = how much it mirrors, alpha = smoothness) and a `_normal.png` (bumps) beside it for reflectiveness: mylar and panda film are glossy (panda film is shiny plastic), the tiles a little; the rest are near matt. Upload each to the Steam Workshop as a Rust wallpaper (with its maps, if the uploader takes them) and put its ID in the config; until
 then its tile says COMING SOON. Add as many skins as you like: the list pages 16 at a time.
 
 ## Redraws
