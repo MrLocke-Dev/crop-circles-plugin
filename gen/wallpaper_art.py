@@ -47,10 +47,8 @@ sheet_h = drape + crease * 1.6 + crinkle * 1.1
 
 # ---- the duct tape, round all four edges (half of each strip on each side of the joint) ----
 edge = np.minimum(np.minimum(xx, N - 1 - xx), np.minimum(yy, N - 1 - yy))
-# Rust lays one picture per block face, upright, edges on the joints (checked with a test grid in game). A little of
-# each edge is hidden (the floor covers about 3% at the bottom of a wall, and walls overlap at corners), so the tape is
-# wide enough that plenty of it still shows: 120 px each side of the joint (about 18 cm, a 35 cm strip across it)
-width = 120 + noise(24, 24, 41) * 6 + noise(256, 256, 44) * 1.2       # the edge wanders a little and has tiny fibres
+# Rust lays one picture per block face, upright, edges on the joints (checked with a test grid in game)
+width = 64 + noise(24, 24, 41) * 4 + noise(256, 256, 44) * 1.2        # the edge wanders a little and has tiny fibres
 tape = np.clip((width - edge) / 1.2, 0, 1)
 # two layers where the strips cross at the corners
 ex, ey = np.minimum(xx, N - 1 - xx), np.minimum(yy, N - 1 - yy)
