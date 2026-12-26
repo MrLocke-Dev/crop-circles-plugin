@@ -344,7 +344,7 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Wallpaper: skins (Workshop ID 0 = not uploaded yet; picture: images/wp_<picture>.png)")]
             public List<WpSkin> WpSkins = new List<WpSkin>
             {
-                new WpSkin { Name = "PANDA FILM", Picture = "pandafilm", Id = 3863602741 }   // Wallpaper Wall, main texture only (floors and ceilings use it too until they have their own)
+                new WpSkin { Name = "PANDA FILM", Picture = "pandafilm", Id = 3863602741, FloorId = 3863610142 }   // wall and floor uploads, main texture only (ceilings use the wall one until they have their own)
             };
             [JsonProperty("Raid Protection: can be bought at the tool cupboard (paid in SC)")] public bool RpEnabled = true;
             [JsonProperty("Raid Protection: SC per foundation per day")] public float RpPerFoundation = 1f;
@@ -429,7 +429,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 38 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 39 };
 
         protected override void LoadConfig()
         {
@@ -696,6 +696,12 @@ namespace Oxide.Plugins
                 {
                     config.WpSkins?.RemoveAll(k => k != null && k.Id == 3863606794UL);   // the test is done: one picture per block, upright
                     config.ConfigVersion = 38; Puts("Config updated to version 38: the TEST GRID base skin is gone again.");
+                }
+                if (config.ConfigVersion < 39)
+                {
+                    var pf = config.WpSkins?.FirstOrDefault(k => k != null && k.Picture == "pandafilm");
+                    if (pf != null && pf.FloorId == 0) pf.FloorId = 3863610142UL;
+                    config.ConfigVersion = 39; Puts("Config updated to version 39: PANDA FILM has its floor wallpaper (3863610142).");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
