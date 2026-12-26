@@ -7569,7 +7569,7 @@ namespace Oxide.Plugins
                 AuText(c, name, tab == 1 ? config.WpSubtitle : config.AuSubtitle, 13, ColMuted, AuM + 58, 40, 306, 20, TextAnchor.MiddleLeft, FontRegular);
                 if (!config.WpEnabled) return;
                 // one button: BASE SKINS opens the wallpaper cards, BACK goes back to the upgrade cards
-                AuBtn(c, name, "au_btn_off.png", tab == 1 ? "BACK" : "BASE SKINS", 15, ColText, "cropcircles.cupboard tab " + (tab == 1 ? 0 : 1), AuPW - AuM - 114, 22, 114, 30);   // the cards' button size
+                AuBtn(c, name, "au_btn_off.png", tab == 1 ? "BACK" : "BASE SKINS", 15, ColText, "cropcircles.cupboard tab " + (tab == 1 ? 0 : 1), AuM + 3 * (AuCW + AuGap) + 10, 22, 114, 30);   // the cards' button size, in line with the HQM card's button
             }, into);
             for (var n = 0; n < 3; n++)
             {
