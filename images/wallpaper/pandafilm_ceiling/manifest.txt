@@ -1,0 +1,54 @@
+{
+  "Version": 3,
+  "ItemType": "Wallpaper Ceiling",
+  "AuthorId": 76561198235995410,
+  "PublishDate": "2026-12-26T22:00:31.084Z",
+  "Title": "B&W Film",
+  "Description": "Crop Circles",
+  "Tags": "Wallpaper Ceiling",
+  "Perm": "1",
+  "Groups": [
+    {
+      "Textures": {
+        "_MainTex": "_MainTex0.png",
+        "_OcclusionMap": "_OcclusionMap0.png",
+        "_BumpMap": "_BumpMap0.png",
+        "_DetailMask": "_DetailMask0.png",
+        "_DetailNormalMap": "_DetailNormalMap0.png",
+        "_DetailAlbedoMap": "_DetailAlbedoMap0.png",
+      },
+      "Floats": {
+        "_Cutoff": 1.0,
+        "_BumpScale": 1.963713,
+        "_Glossiness": 2.0,
+        "_OcclusionStrength": 1.0,
+        "_DetailNormalMapScale": 0.0,
+        "_DetailOcclusionStrength": 0.0,
+        "_DetailOverlaySmoothness": 1.0,
+        "_DetailOverlaySpecular": 1.0
+      },
+      "Colors": {
+        "_Color": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0
+        },
+        "_SpecColor": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0
+        },
+        "_EmissionColor": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0
+        },
+        "_DetailColor": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0
+        }
+      }
+    }
+  ]
+}
