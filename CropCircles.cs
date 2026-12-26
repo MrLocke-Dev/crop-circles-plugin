@@ -344,7 +344,7 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Wallpaper: skins (Workshop ID 0 = not uploaded yet; picture: images/wp_<picture>.png)")]
             public List<WpSkin> WpSkins = new List<WpSkin>
             {
-                new WpSkin { Name = "PANDA FILM", Picture = "pandafilm" }
+                new WpSkin { Name = "PANDA FILM", Picture = "pandafilm", Id = 3863588939 }   // B&W Film, Wallpaper Wall (floors and ceilings use it too until they have their own)
             };
             [JsonProperty("Raid Protection: can be bought at the tool cupboard (paid in SC)")] public bool RpEnabled = true;
             [JsonProperty("Raid Protection: SC per foundation per day")] public float RpPerFoundation = 1f;
@@ -429,7 +429,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 34 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 35 };
 
         protected override void LoadConfig()
         {
@@ -669,6 +669,12 @@ namespace Oxide.Plugins
                     var gone = new HashSet<string> { "cropcircles_wall", "cropcircles_floor", "cropcircles_ceiling", "growtent_wall", "growtent_floor", "growtent_ceiling" };
                     config.WpSkins?.RemoveAll(k => k != null && gone.Contains(k.Picture));
                     config.ConfigVersion = 34; Puts("Config updated to version 34: only the PANDA FILM base skin is left of the defaults.");
+                }
+                if (config.ConfigVersion < 35)
+                {
+                    var pf = config.WpSkins?.FirstOrDefault(k => k != null && k.Picture == "pandafilm");
+                    if (pf != null && pf.Id == 0) pf.Id = 3863588939UL;
+                    config.ConfigVersion = 35; Puts("Config updated to version 35: PANDA FILM has its Workshop wallpaper (3863588939).");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
