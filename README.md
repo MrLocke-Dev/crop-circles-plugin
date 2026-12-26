@@ -234,16 +234,14 @@ Rust takes wallpaper off faces that are outside. With `Wallpaper: keep wallpaper
 skips that check while it's loaded, by patching Rust's `BuildingBlock.CheckWallpaper` through Harmony (part of Oxide and
 Carbon, no other plugin needed). If it can't, the console says so and outside wallpaper won't last.
 
-The skins are in `Wallpaper: skins` (name, picture, Workshop ID). The defaults use the textures in
-`images/wallpaper/<name>/main.png` (1024x1024, they tile, made by `gen/wallpaper_art.py`): LEAF WALL, DARK TILES, CROP RINGS,
-MYLAR SEAMS, BLACK TARP, MYLAR, PANDA FILM (the white side of black-and-white grow poly). Each wallpaper has its own folder in `images/wallpaper/`, with a file for each box in Spray/Wallpaper Creator:
-`main.png` (Main Texture), `bump.png` (Bump Map), `occlusion.png` (Occlusion Map), `gloss.png` (Gloss Map: mylar and
-panda film are glossy, the tiles a little, the rest near matt) and, for LEAF WALL and CROP RINGS, `emission.png`
-(Emission Map: the neon leaves and rings glow). In the uploader set **Item Type** to the wallpaper type (Wall, Floor or
-Ceiling), not Spray Can Decal. The Workshop keeps walls, floors and ceilings apart, so a skin can have up to three uploads:
-`Workshop ID` (the wall one), `Floor Workshop ID` and `Ceiling Workshop ID` (0 = use the wall one). PANDA FILM has a
-folder for each: `pandafilm/` (Wall), `pandafilm_floor/` (Floor) and `pandafilm_ceiling/` (Ceiling), the same sheet. Upload each to the Steam Workshop as a Rust wallpaper (with its maps, if the uploader takes them) and put its ID in the config; until
-then its tile says COMING SOON. Add as many skins as you like: the list pages 16 at a time.
+The skins are in `Wallpaper: skins` (name, picture, Workshop IDs). The default is **PANDA FILM**: the glossy white side
+of black-and-white grow poly, with silver duct tape round every edge (so the tape runs along each block joint), made by
+`gen/wallpaper_art.py`. It's uploaded three times, once per wallpaper type: `images/wallpaper/pandafilm/` (Wall),
+`pandafilm_floor/` (Floor) and `pandafilm_ceiling/` (Ceiling). Each folder has a file for each box in
+Spray/Wallpaper Creator: `main.png` (Main Texture), `bump.png` (Bump Map), `occlusion.png` (Occlusion Map) and
+`gloss.png` (Gloss Map). Set **Item Type** to Wall, Floor or Ceiling, not Spray Can Decal. A skin has `Workshop ID` (the
+wall one), `Floor Workshop ID` and `Ceiling Workshop ID` (0 = use the wall one); until it has one, its card says
+COMING SOON. Add as many skins as you like: the list pages 16 at a time.
 
 ## Redraws
 

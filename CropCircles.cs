@@ -344,12 +344,6 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Wallpaper: skins (Workshop ID 0 = not uploaded yet; picture: images/wp_<picture>.png)")]
             public List<WpSkin> WpSkins = new List<WpSkin>
             {
-                new WpSkin { Name = "LEAF WALL", Picture = "cropcircles_wall" },
-                new WpSkin { Name = "DARK TILES", Picture = "cropcircles_floor" },
-                new WpSkin { Name = "CROP RINGS", Picture = "cropcircles_ceiling" },
-                new WpSkin { Name = "MYLAR SEAMS", Picture = "growtent_wall" },
-                new WpSkin { Name = "BLACK TARP", Picture = "growtent_floor" },
-                new WpSkin { Name = "MYLAR", Picture = "growtent_ceiling" },
                 new WpSkin { Name = "PANDA FILM", Picture = "pandafilm" }
             };
             [JsonProperty("Raid Protection: can be bought at the tool cupboard (paid in SC)")] public bool RpEnabled = true;
@@ -435,7 +429,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 33 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 34 };
 
         protected override void LoadConfig()
         {
@@ -669,6 +663,12 @@ namespace Oxide.Plugins
                 {
                     if (config.WpSkins != null && !config.WpSkins.Any(k => k != null && k.Picture == "pandafilm")) config.WpSkins.Add(new WpSkin { Name = "PANDA FILM", Picture = "pandafilm" });
                     config.ConfigVersion = 33; Puts("Config updated to version 33: a new base skin, PANDA FILM.");
+                }
+                if (config.ConfigVersion < 34)
+                {   // the first six base skins are gone (their pictures were removed); only panda film is left of the defaults
+                    var gone = new HashSet<string> { "cropcircles_wall", "cropcircles_floor", "cropcircles_ceiling", "growtent_wall", "growtent_floor", "growtent_ceiling" };
+                    config.WpSkins?.RemoveAll(k => k != null && gone.Contains(k.Picture));
+                    config.ConfigVersion = 34; Puts("Config updated to version 34: only the PANDA FILM base skin is left of the defaults.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -1007,7 +1007,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "au_btn_w.png", "au_btn_w_off.png", "au_btn_w_stop.png", "sk_card.png", "sk_pop.png", "sk_place_w.png", "sk_place_w_on.png", "wp_cropcircles_wall.png", "wp_cropcircles_floor.png", "wp_cropcircles_ceiling.png", "wp_growtent_wall.png", "wp_growtent_floor.png", "wp_growtent_ceiling.png", "wp_pandafilm.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "au_btn_w.png", "au_btn_w_off.png", "au_btn_w_stop.png", "sk_card.png", "sk_pop.png", "sk_place_w.png", "sk_place_w_on.png", "wp_pandafilm.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -7451,7 +7451,7 @@ namespace Oxide.Plugins
                     AuText(c, name, $"{page + 1} / {pages}", 13, ColMuted, rx - 70, 80, 66, 28, TextAnchor.MiddleCenter);
                     AuBtn(c, name, "au_sq.png", "<", 16, ColText, "cropcircles.cupboard skpage -1", rx - 102, 80, 28, 28);
                 }
-                else AuText(c, name, skins.Count + " SKINS", 13, ColMuted, AuPW - AuM - 200, 80, 200, 28, TextAnchor.MiddleRight);
+                else AuText(c, name, skins.Count == 1 ? "1 SKIN" : skins.Count + " SKINS", 13, ColMuted, AuPW - AuM - 200, 80, 200, 28, TextAnchor.MiddleRight);
                 for (var k = 0; k < SkPer && page * SkPer + k < count; k++)
                 {
                     var i = page * SkPer + k - 1; var sk = i < 0 ? null : skins[i];
