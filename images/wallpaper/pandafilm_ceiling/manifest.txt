@@ -22,8 +22,8 @@
         "_BumpScale": 1.963713,
         "_Glossiness": 2.0,
         "_OcclusionStrength": 1.0,
-        "_DetailNormalMapScale": 0.0,
-        "_DetailOcclusionStrength": 0.0,
+        "_DetailNormalMapScale": 2.0,
+        "_DetailOcclusionStrength": 0.489,
         "_DetailOverlaySmoothness": 1.0,
         "_DetailOverlaySpecular": 1.0
       },
