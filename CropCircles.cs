@@ -340,7 +340,7 @@ namespace Oxide.Plugins
                         [JsonProperty("Wallpaper: keep wallpaper on outside walls (stops Rust taking it off faces that are outside)")] public bool WpKeepOutside = true;
             [JsonProperty("Wallpaper: swap a wall's inside and outside (if INSIDE WALLS papers the outside)")] public bool WpSwapSides = false;
             [JsonProperty("Wallpaper: floor side (the top of floors and foundations: 0 or 1)")] public int WpFloorSide = 0;
-            [JsonProperty("Wallpaper: ceiling side (the underside of floors: 0 or 1)")] public int WpCeilingSide = 1;
+            [JsonProperty("Wallpaper: ceiling side (the underside of floors: 0 or 1)")] public int WpCeilingSide = 0;   // Rust's own tool uses the floor's one slot: a ceiling skin shows underneath
             [JsonProperty("Wallpaper: foundation side (the top of foundations: 0 or 1)")] public int WpFoundationSide = 0;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Wallpaper: skins (Workshop ID 0 = not uploaded yet; picture: images/wp_<picture>.png)")]
             public List<WpSkin> WpSkins = new List<WpSkin>
@@ -430,7 +430,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 47 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 48 };
 
         protected override void LoadConfig()
         {
@@ -746,6 +746,12 @@ namespace Oxide.Plugins
                 {   // the ceiling remade
                     foreach (var k in config.WpSkins ?? new List<WpSkin>()) if (k != null && k.Picture == "pandafilm") k.CeilingId = 3863665759UL;
                     config.ConfigVersion = 47; Puts("Config updated to version 47: PANDA FILM's ceiling wallpaper is 3863665759.");
+                }
+                if (config.ConfigVersion < 48)
+                {   // Rust's own wallpaper tool put a ceiling on side 0 of the floor: a floor tile has one slot, which shows on top
+                    // for a floor skin and underneath for a ceiling skin. Side 1 only ever showed Rust's plain ceiling tiles.
+                    config.WpCeilingSide = config.WpFloorSide;
+                    config.ConfigVersion = 48; Puts("Config updated to version 48: ceiling wallpaper uses the floor tile's one slot, like Rust's own tool.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -7311,7 +7317,8 @@ namespace Oxide.Plugins
         // ---------------- wallpaper: the whole base at once ----------------
 
         // Rust's own wallpaper (the Wallpaper Tool's), put on the base's surfaces with one Workshop wallpaper skin, where the
-        // player picks: INSIDE WALLS, OUTSIDE WALLS, FLOORS (the top of floors and foundations), CEILINGS (under floors).
+        // player picks: INSIDE WALLS, OUTSIDE WALLS, FLOORS (foundations, and floor tiles with more base above), CEILINGS (under
+        // floor tiles with nothing above them, and roofs): a floor tile holds a floor or a ceiling, not both.
         // A wall face is inside when there's part of the same building above it (a floor or roof over it). Twig isn't
         // papered. Rust takes wallpaper off a face that's outside on its next check; with "keep wallpaper on outside walls"
         // that check is skipped (a patch of Rust's BuildingBlock.CheckWallpaper through Harmony, which Oxide and Carbon have).
@@ -7526,6 +7533,17 @@ namespace Oxide.Plugins
             var e = hit.GetEntity() as BuildingBlock;
             return e != null && e.buildingID == b.buildingID;
         }
+        // is there more of the same building over this floor tile (a roof or another floor within a storey or so)?
+        private static bool WpRoomAbove(BuildingBlock b)
+        {
+            RaycastHit hit;
+            if (!Physics.Raycast(b.transform.position + Vector3.up * 0.3f, Vector3.up, out hit, 4.5f, WpMask)) return false;
+            var e = hit.GetEntity() as BuildingBlock;
+            return e != null && e.buildingID == b.buildingID;
+        }
+        private static bool WpIsFloor(BuildingBlock b) => b != null && (b.ShortPrefabName == "floor" || b.ShortPrefabName == "floor.triangle");
+        // a floor tile's other slot: ceilings used to go on side 1, where Rust only ever shows its plain ceiling tiles
+        private static bool WpStray(WpFace f) { if (!WpIsFloor(f.B)) return false; var o = WpOn(f.B, 1 - f.Side); return o != null && o.Value != 0; }
         private List<WpFace> WpFaces(List<BuildingBlock> all, int places)
         {
             var list = new List<WpFace>();
@@ -7548,10 +7566,16 @@ namespace Oxide.Plugins
                 {   // Rust lets roofs take wallpaper too: their underside is a ceiling
                     if ((places & 8) != 0) list.Add(new WpFace { B = b, Side = cs, Place = 8 });
                 }
-                else if (n == "floor" || n == "floor.triangle" || n == "foundation" || n == "foundation.triangle")
+                else if (n == "foundation" || n == "foundation.triangle")
                 {
-                    if ((places & 4) != 0) list.Add(new WpFace { B = b, Side = n.StartsWith("foundation") ? us : fs, Place = 4 });   // a foundation has only its top
-                    if ((places & 8) != 0 && n.StartsWith("floor")) list.Add(new WpFace { B = b, Side = cs, Place = 8 });
+                    if ((places & 4) != 0) list.Add(new WpFace { B = b, Side = us, Place = 4 });   // a foundation has only its top
+                }
+                else if (n == "floor" || n == "floor.triangle")
+                {   // a floor tile has one wallpaper slot: a floor skin shows on top, a ceiling skin underneath, never both.
+                    // So a tile with more of the base above it is a floor (people walk on it); one with nothing above it
+                    // (the top of the base) is the ceiling of the room below.
+                    var place = WpRoomAbove(b) ? 4 : 8;
+                    if ((places & place) != 0) list.Add(new WpFace { B = b, Side = place == 4 ? fs : cs, Place = place });
                 }
             }
             return list;
@@ -7567,7 +7591,7 @@ namespace Oxide.Plugins
         // the faces that would change: skin null = take the wallpaper off
         private List<WpFace> WpTodo(List<BuildingBlock> all, int places, WpSkin sk)
         {
-            return WpFaces(all, places).Where(f => { var on = WpOn(f.B, f.Side); var id = WpIdFor(sk, f.Place); return sk == null ? on == null || on.Value != 0 : on == null || on.Value != id; }).ToList();
+            return WpFaces(all, places).Where(f => { var on = WpOn(f.B, f.Side); var id = WpIdFor(sk, f.Place); return WpStray(f) || (sk == null ? on == null || on.Value != 0 : on == null || on.Value != id); }).ToList();
         }
         private int ClothId => ItemManager.FindItemDefinition("cloth")?.itemid ?? 0;
         private WpSkin WpSkinAt(int i) => config.WpSkins != null && i >= 0 && i < config.WpSkins.Count ? config.WpSkins[i] : null;
@@ -7602,6 +7626,7 @@ namespace Oxide.Plugins
                 if (f.B == null || f.B.IsDestroyed) { job.Total = Math.Max(job.Done, job.Total - 1); continue; }
                 try
                 {
+                    if (WpStray(f) && WpRemoveM != null) WpRemoveOn(f.B, 1 - f.Side);   // clear the old ceiling from the floor's other slot
                     if (job.Skin == null) WpRemoveOn(f.B, f.Side);
                     else
                     {   // cloth is paid by the surface, rounded up, so a discount never makes a surface free unless it's 100%
