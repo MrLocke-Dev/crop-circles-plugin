@@ -36,8 +36,10 @@ surface('au_days.png', 106, 28, 7, 0x14111A, 0x35303D)
 surface('au_chip_ok.png', 144, 28, 14, 0x22331A)
 surface('au_chip_bad.png', 144, 28, 14, 0x3A1C26)
 # the base skins panel's wide buttons (PAPER, REMOVE, STOP)
-surface('sk_place.png', 134, 40, 8, 0x2A2433, 0x35303D)      # the base skins panel's WHERE toggles: off
-surface('sk_place_on.png', 134, 40, 8, 0x22331A, 0x9BE33A)   # and on
+surface('sk_card.png', 134, 164, 10, 0x201B29, 0x35303D)     # a skin in the base skins list
+surface('sk_pop.png', 470, 430, 14, 0x1A1622, 0x4A4255)      # the smaller panel a skin opens (solid, a lighter edge)
+surface('sk_place_w.png', 211, 40, 8, 0x2A2433, 0x35303D)    # its WHERE toggles: off
+surface('sk_place_w_on.png', 211, 40, 8, 0x22331A, 0x9BE33A) # and on
 surface('au_btn_w.png', 160, 30, 8, 0x9BE33A)
 surface('au_btn_w_off.png', 160, 30, 8, 0x2A2433, 0x35303D)
 surface('au_btn_w_stop.png', 160, 30, 8, 0x4A2230, 0x6A3040)

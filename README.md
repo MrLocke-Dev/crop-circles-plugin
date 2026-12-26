@@ -220,10 +220,10 @@ Opening a tool cupboard you're authorised on shows a panel over Rust's loot scre
 The cupboard panel has a **BASE SKINS** button at the top right. It opens the base skins panel over the whole cupboard
 panel, in the skin box's look. **BACK** closes it.
 
-1. **SKINS:** pick one wallpaper skin, or **NONE** to take wallpaper off.
-2. **WHERE:** any mix of **INSIDE WALLS**, **OUTSIDE WALLS**, **FLOORS** (the top of floors and foundations) and
-   **CEILINGS** (under floors).
-3. **APPLY** (or **REMOVE** for NONE): every one of those surfaces in the base gets that skin. Paid in cloth from the
+1. The panel lists the skins, 16 to a page (NONE first, to take wallpaper off).
+2. Clicking one opens a smaller panel on top: pick **WHERE**, any mix of **INSIDE WALLS**, **OUTSIDE WALLS**,
+   **FLOORS** (the top of floors and foundations) and **CEILINGS** (under floors).
+3. **APPLY** (or **REMOVE** for NONE): every one of those surfaces in the base gets that skin. **CANCEL** or X closes it. Paid in cloth from the
    cupboard, `Wallpaper: cloth per surface` (5), less the group discount. Removing is free. Twig isn't papered.
 
 A wall face counts as inside when part of the same building is above it (a floor or roof over it). If INSIDE WALLS papers
@@ -237,7 +237,7 @@ Carbon, no other plugin needed). If it can't, the console says so and outside wa
 The skins are in `Wallpaper: skins` (name, picture, Workshop ID). The six defaults use the textures in
 `images/wallpaper/` (1024x1024, they tile, made by `gen/wallpaper_art.py`): LEAF WALL, DARK TILES, CROP RINGS,
 MYLAR SEAMS, BLACK TARP, MYLAR. Upload each to the Steam Workshop as a Rust wallpaper and put its ID in the config; until
-then its tile says COMING SOON. More skins can be added (12 to a page).
+then its tile says COMING SOON. Add as many skins as you like: the list pages 16 at a time.
 
 ## Redraws
 
