@@ -345,7 +345,7 @@ namespace Oxide.Plugins
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Wallpaper: skins (Workshop ID 0 = not uploaded yet; picture: images/wp_<picture>.png)")]
             public List<WpSkin> WpSkins = new List<WpSkin>
             {
-                new WpSkin { Name = "PANDA FILM", Picture = "pandafilm", Id = 3863637930, FloorId = 3863651517, CeilingId = 3863971961 }   // wall, floor and ceiling uploads (the ceiling with blank detail maps), main texture only
+                new WpSkin { Name = "PANDA FILM", Picture = "pandafilm", Id = 3863637930, FloorId = 3863651517, CeilingId = 3863982910 }   // wall, floor and ceiling uploads (the ceiling with blank detail maps), main texture only
             };
             [JsonProperty("Raid Protection: can be bought at the tool cupboard (paid in SC)")] public bool RpEnabled = true;
             [JsonProperty("Raid Protection: SC per foundation per day")] public float RpPerFoundation = 1f;
@@ -430,7 +430,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 49 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 50 };
 
         protected override void LoadConfig()
         {
@@ -757,6 +757,12 @@ namespace Oxide.Plugins
                 {   // the ceiling upload again, with blank detail maps so Rust's own tile pattern doesn't show through
                     foreach (var k in config.WpSkins ?? new List<WpSkin>()) if (k != null && k.Picture == "pandafilm") k.CeilingId = 3863971961UL;
                     config.ConfigVersion = 49; Puts("Config updated to version 49: PANDA FILM's ceiling wallpaper is 3863971961.");
+                }
+                if (config.ConfigVersion < 50)
+                {   // the ceiling again: the app only uploads its own five pictures, so the blank detail maps go up as the
+                    // emission and gloss pictures, renamed to the detail slots in the manifest
+                    foreach (var k in config.WpSkins ?? new List<WpSkin>()) if (k != null && k.Picture == "pandafilm") k.CeilingId = 3863982910UL;
+                    config.ConfigVersion = 50; Puts("Config updated to version 50: PANDA FILM's ceiling wallpaper is 3863982910.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
