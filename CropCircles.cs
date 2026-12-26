@@ -7510,6 +7510,10 @@ namespace Oxide.Plugins
                         if ((places & place) != 0) list.Add(new WpFace { B = b, Side = side, Place = place });
                     }
                 }
+                else if (n == "roof" || n == "roof.triangle")
+                {   // Rust lets roofs take wallpaper too: their underside is a ceiling
+                    if ((places & 8) != 0) list.Add(new WpFace { B = b, Side = cs, Place = 8 });
+                }
                 else if (n == "floor" || n == "floor.triangle" || n == "foundation" || n == "foundation.triangle")
                 {
                     if ((places & 4) != 0) list.Add(new WpFace { B = b, Side = n.StartsWith("foundation") ? us : fs, Place = 4 });   // a foundation has only its top

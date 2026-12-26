@@ -222,7 +222,7 @@ panel, in the skin box's look. **BACK** closes it.
 
 1. The panel lists the skins, 16 to a page (NONE first, to take wallpaper off).
 2. Clicking one opens a smaller panel on top: pick **WHERE**, any mix of **INSIDE WALLS**, **OUTSIDE WALLS**,
-   **FLOORS** (the top of floors and foundations) and **CEILINGS** (under floors).
+   **FLOORS** (the top of floors and foundations) and **CEILINGS** (under floors and roofs).
 3. **APPLY** (or **REMOVE** for NONE): every one of those surfaces in the base gets that skin. **CANCEL** or X closes it. Paid in cloth from the
    cupboard, `Wallpaper: cloth per surface` (5), less the group discount. Removing is free. Twig isn't papered.
 
