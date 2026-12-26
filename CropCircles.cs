@@ -7320,15 +7320,22 @@ namespace Oxide.Plugins
             return string.Join("\n", lines);
         }
         [ConsoleCommand("cropcircles.wpinfo")]
-        private void CcWpInfo(ConsoleSystem.Arg arg) { if (arg.Connection != null && !IsAdmin(arg.Player())) return; arg.ReplyWith("Wallpaper (Rust's own calls):\n" + WpInfo()); }
+        private void CcWpInfo(ConsoleSystem.Arg arg)
+        {
+            if (arg.Connection != null && !IsAdmin(arg.Player())) return;
+            var info = WpInfo(); Interface.Oxide.DataFileSystem.WriteObject(Name + "_WallpaperInfo", info.Split('\n'));
+            arg.ReplyWith("Wallpaper (Rust's own calls):\n" + info + $"\n(saved in oxide/data/{Name}_WallpaperInfo.json)");
+        }
         // the same in chat, for admins: /wpinfo (also written to the server console, to copy from there)
         [ChatCommand("wpinfo")]
         private void ChatWpInfo(BasePlayer player, string command, string[] args)
         {
             if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
             var info = WpInfo(); Puts("Wallpaper (Rust's own calls):\n" + info);
-            foreach (var line in info.Split('\n')) player.ChatMessage(line);
-            player.ChatMessage("<color=#A99FB8>(also in the server console)</color>");
+            Interface.Oxide.DataFileSystem.WriteObject(Name + "_WallpaperInfo", info.Split('\n'));   // to send as a file
+            var lines = info.Split('\n');
+            foreach (var line in lines.Take(3)) player.ChatMessage(line);
+            player.ChatMessage($"<color=#A99FB8>The whole list ({lines.Length} lines) is saved in oxide/data/{Name}_WallpaperInfo.json, to send as a file.</color>");
         }
         private bool wpWarned;
         private bool WpWorks()
