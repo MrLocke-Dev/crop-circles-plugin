@@ -241,7 +241,7 @@ of black-and-white grow poly, 2048x2048 (tick High Quality in the uploader), wit
 Spray/Wallpaper Creator: `main.png` (Main Texture), `bump.png` (Bump Map), `occlusion.png` (Occlusion Map) and
 `gloss.png` (Gloss Map: dark on purpose, because its colour is how much the surface mirrors and bright reads as metal; the smoothness is in its alpha). `pandafilm_room.png` is a check render of a room papered with it (`gen/wallpaper_room.py`). Set **Item Type** to Wall, Floor or Ceiling, not Spray Can Decal. A skin has `Workshop ID` (the
 wall one), `Floor Workshop ID` and `Ceiling Workshop ID` (0 = use the wall one); until it has one, its card says
-COMING SOON. PANDA FILM's wall upload is 3863637930 and its floor upload 3863638475 and its ceiling upload 3863639004 (main texture only). Add as many skins as you like: the list pages 16 at a time.
+COMING SOON. PANDA FILM's wall upload is 3863637930 and its floor upload 3863651517 and its ceiling upload 3863639004 (main texture only). Add as many skins as you like: the list pages 16 at a time.
 
 ## Redraws
 
