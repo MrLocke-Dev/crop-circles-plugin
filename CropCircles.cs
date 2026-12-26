@@ -7382,6 +7382,40 @@ namespace Oxide.Plugins
             if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
             var b = WpLookAt(player); if (b == null) { player.ChatMessage("Look at a building block (within 6 m)."); return; }
             player.ChatMessage($"{b.ShortPrefabName} ({b.grade}): side 0 = {WpOn(b, 0)?.ToString() ?? "?"}, side 1 = {WpOn(b, 1)?.ToString() ?? "?"}");
+            // the rest of what Rust keeps per side, to compare a wallpaper we set with one put up by Rust's own tool
+            var extra = new List<string>();
+            foreach (var f in new[] { "wallpaperRotation", "wallpaperRotation2", "wallpaperHealth", "wallpaperHealth2" })
+            {
+                var fi = WpTypes().Select(t => t.GetField(f, WpFlags)).FirstOrDefault(x => x != null);
+                if (fi != null) extra.Add(f + " = " + fi.GetValue(b));
+            }
+            if (extra.Count > 0) player.ChatMessage(string.Join(", ", extra));
+        }
+
+        // for admins: a wallpaper item that already carries a skin, to put up with Rust's own wallpaper tool and then
+        // /wplook, so we can see exactly what Rust stores for it
+        //   /wpgive <wall|floor|ceiling> <skin id> [amount]
+        [ChatCommand("wpgive")]
+        private void ChatWpGive(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            ulong skin; int amount = 5;
+            if (args.Length < 2 || !ulong.TryParse(args[1], out skin)) { player.ChatMessage("Use: /wpgive <wall|floor|ceiling> <skin id> [amount]"); return; }
+            if (args.Length > 2) int.TryParse(args[2], out amount);
+            amount = Mathf.Clamp(amount, 1, 50);
+            var kind = args[0].ToLower();
+            var papers = ItemManager.itemList.Where(d => d.shortname.StartsWith("wallpaper")).ToList();
+            ItemDefinition def = null;
+            if (kind.StartsWith("ceil")) def = papers.FirstOrDefault(d => d.shortname.Contains("ceiling"));
+            else if (kind.StartsWith("floor")) def = papers.FirstOrDefault(d => d.shortname.Contains("floor"));
+            else if (kind.StartsWith("wall")) def = papers.FirstOrDefault(d => !d.shortname.Contains("ceiling") && !d.shortname.Contains("floor") && !d.shortname.Contains("tool") && !d.shortname.Contains("planner"));
+            if (def == null) { player.ChatMessage("No such wallpaper item. Rust's wallpaper items: " + string.Join(", ", papers.Select(d => d.shortname))); return; }
+            var item = ItemManager.Create(def, amount, skin);
+            if (item == null) { player.ChatMessage("Rust couldn't make " + def.shortname + "."); return; }
+            player.GiveItem(item);
+            var tool = papers.FirstOrDefault(d => d.shortname.Contains("tool") || d.shortname.Contains("planner"));
+            if (tool != null && player.inventory.FindItemByItemID(tool.itemid) == null) { var t = ItemManager.Create(tool, 1, 0); if (t != null) player.GiveItem(t); }
+            player.ChatMessage($"Gave {amount} x {def.shortname} with skin {skin}" + (tool != null ? $" (and a {tool.shortname} if you had none)" : "") + ". Put one up with the wallpaper tool, then /wplook at it.");
         }
         [ChatCommand("wpset")]
         private void ChatWpSet(BasePlayer player, string command, string[] args)
