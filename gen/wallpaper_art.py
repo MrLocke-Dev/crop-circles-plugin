@@ -3,10 +3,11 @@
 # per 3 m block face, so the tape runs along every block joint and meets up between walls, floors and ceilings.
 #
 # Everything is built from a height field first (the sheet's drape, its packing creases, small crinkles, the tape and its
-# cloth weave), so the colours, the bump map, the shading and the gloss all agree with each other.
+# cloth weave), so the colours, the bump map, and the shading agree with each other.
 #
 # Writes one folder per upload, with a file for each box in Spray/Wallpaper Creator:
-#   images/wallpaper/pandafilm/          (Wall)      main.png, bump.png, occlusion.png, gloss.png
+#   images/wallpaper/pandafilm/          (Wall)      main.png, bump.png, occlusion.png (no gloss map: it made the
+#                                                    first upload look like chrome)
 #   images/wallpaper/pandafilm_floor/    (Floor)     the same sheet
 #   images/wallpaper/pandafilm_ceiling/  (Ceiling)   the same sheet
 # and images/wp_pandafilm.png (128x128) for the panel's card, on the canvas and in game.
@@ -98,14 +99,6 @@ def write(folder):
     wide = wrapblur(height, 10)
     ao = np.clip(1 - np.clip(wide - height, 0, None) * .22 - shadow * .15, .6, 1)
     Image.fromarray((ao * 255 + .5).astype(np.uint8), 'L').convert('RGB').save(os.path.join(d, 'occlusion.png'))
-    # gloss: Rust reads this the way Unity's specular maps work: the colour (RGB) is how much the surface mirrors, like
-    # metal when it's bright (a white gloss map made the first upload look like chrome), and alpha is the smoothness.
-    # Plastic mirrors very little (about 4%) but is smooth, so: dark RGB, a high alpha for the poly, lower for the tape.
-    smooth = .72 - grime[..., 0] * .6
-    smooth = smooth * (1 - tape) + (.42 + (weave - .5) * .06) * tape
-    spec = np.full((N, N), .045, np.float32) * (1 - tape) + .06 * tape
-    g = np.dstack([spec, spec, spec, np.clip(smooth, 0, 1)])
-    Image.fromarray((g * 255 + .5).astype(np.uint8), 'RGBA').save(os.path.join(d, 'gloss.png'))
 for f in ('pandafilm', 'pandafilm_floor', 'pandafilm_ceiling'): write(f)
 Image.fromarray((img * 255 + .5).astype(np.uint8)).resize((128, 128), Image.LANCZOS).save(os.path.join(D, 'wp_pandafilm.png'))
 for old in os.listdir(W):   # nothing else left behind

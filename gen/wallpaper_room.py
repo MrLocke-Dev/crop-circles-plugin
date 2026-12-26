@@ -1,12 +1,12 @@
 # A Rust-sized room (3x3 blocks, 9 m x 9 m, one 3 m storey) papered with panda film on the walls, floor and ceiling,
-# lit by a lamp near the ceiling, using the texture's own bump, occlusion and gloss maps.
+# lit by a lamp near the ceiling, using the texture's own bump, and occlusion maps (no gloss map: Rust's plain plastic look).
 import numpy as np, cv2
 from PIL import Image
 D = '/home/claude/crop-circles-plugin/images/wallpaper/'
 def load(f, rgb=True):
     a = np.array(Image.open(f).convert('RGBA')).astype(np.float32) / 255
     return a
-TEX = {k: {m: load(f'{D}{k}/{m}.png') for m in ('main', 'bump', 'occlusion', 'gloss')} for k in ('pandafilm', 'pandafilm_floor', 'pandafilm_ceiling')}
+TEX = {k: {m: load(f'{D}{k}/{m}.png') for m in ('main', 'bump', 'occlusion')} for k in ('pandafilm', 'pandafilm_floor', 'pandafilm_ceiling')}
 for k in TEX: TEX[k]['bump'] = cv2.GaussianBlur(TEX[k]['bump'], (0, 0), 2.0)   # smooths the 8-bit steps in the bump map
 W, H = 1600, 900
 cam = np.array([6.2, 1.55, 8.4]); look = np.array([2.6, 1.25, 0.0])
@@ -30,8 +30,8 @@ for ax, val, sg, tex, ua, va in planes:
     uu = (p[..., ua] / 3.0) % 1; vv = 1 - (p[..., va] / 3.0) % 1   # one picture per 3 m block
     mx = (uu * N).astype(np.float32); my = (vv * N).astype(np.float32)
     def samp(img): return cv2.remap(img, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
-    alb, bump, occ, gq = samp(T['main']), samp(T['bump']) * 2 - 1, samp(T['occlusion'])[..., 0], samp(T['gloss'])
-    gl, sp = gq[..., 3], gq[..., 0]   # alpha = smoothness, colour = how much it mirrors
+    alb, bump, occ, gq = samp(T['main']), samp(T['bump']) * 2 - 1, samp(T['occlusion'])[..., 0]
+    gl, sp = np.full(occ.shape, .5, np.float32), np.full(occ.shape, .04, np.float32)   # plain plastic, no gloss map
     n0 = np.zeros(3); n0[ax] = sg; tu = np.zeros(3); tu[ua] = 1; tv = np.zeros(3); tv[va] = -1
     n = bump[..., 0:1] * tu + bump[..., 1:2] * tv + bump[..., 2:3] * n0
     n /= np.linalg.norm(n, axis=2, keepdims=True)
