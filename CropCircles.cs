@@ -7418,7 +7418,7 @@ namespace Oxide.Plugins
             CuiHelper.DestroyUi(p, AuSk); UiForget(p, AuSk);
         }
         private int SkPickOf(BasePlayer p) { int i; return skPick.TryGetValue(p.userID, out i) && (i == -1 || WpSkinAt(i) != null) ? i : -1; }
-        private int SkPlacesOf(BasePlayer p) { int v; return skPlaces.TryGetValue(p.userID, out v) ? v & 15 : 1; }   // INSIDE WALLS to start
+        private int SkPlacesOf(BasePlayer p) { int v; return skPlaces.TryGetValue(p.userID, out v) ? v & 15 : 0; }   // nothing picked to start
         private void SkDraw(BasePlayer p, BuildingPrivlidge tc, CuiElementContainer into = null)
         {
             if (p == null || tc == null || tc.IsDestroyed || AuTabOf(p) != 1) return;
@@ -7613,7 +7613,7 @@ namespace Oxide.Plugins
                 case "days": if (a.Length > 1 && int.TryParse(a[1], out n)) { auDays[p.userID] = Mathf.Clamp(RpDaysOf(p) + n, 1, Math.Max(1, config.RpMaxDays)); AuDraw(p, tc); } return;
                 case "buy": if (config.RpEnabled) RpBuy(p, tc); return;
                 case "tab": if (a.Length > 1 && int.TryParse(a[1], out n)) { if (config.WpEnabled && n == 1) SkShow(p, tc); else SkHide(p); } return;
-                case "skpick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { skPick[p.userID] = n; skPop.Add(p.userID); SkDraw(p, tc); } return;
+                case "skpick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { skPick[p.userID] = n; skPlaces[p.userID] = 0; skPop.Add(p.userID); SkDraw(p, tc); } return;   // each skin opens with nothing picked
                 case "skclose": skPop.Remove(p.userID); SkDraw(p, tc); return;
                 case "skplace": if (a.Length > 1 && int.TryParse(a[1], out n) && n >= 0 && n < 4) { skPlaces[p.userID] = SkPlacesOf(p) ^ (1 << n); SkDraw(p, tc); } return;
                 case "skpage": if (a.Length > 1 && int.TryParse(a[1], out n)) { int pg; skPage.TryGetValue(p.userID, out pg); skPage[p.userID] = Math.Max(0, pg + n); skPop.Remove(p.userID); SkDraw(p, tc); } return;
