@@ -7390,7 +7390,7 @@ namespace Oxide.Plugins
         private const int SkCols = 4, SkRows = 4, SkPer = SkCols * SkRows;
         private const float SkCW = 134, SkCH = 164, SkGap = 6, SkY0 = 112;
         private const float PopW = 470, PopH = 430, PopX = (AuPW - PopW) / 2, PopY = 150;
-        private float SkBtnX => AuM + 3 * (AuCW + AuGap) + 10 + 114 - 170;
+        private float SkBtnX => AuM + 554 - 12 - 170;   // lined up with the raid protection BUY button
         private readonly Dictionary<ulong, int> skPick = new Dictionary<ulong, int>();     // the open skin: -1 = NONE
         private readonly HashSet<ulong> skPop = new HashSet<ulong>();                      // the smaller panel is open
         private readonly Dictionary<ulong, int> skPlaces = new Dictionary<ulong, int>();   // the WHERE toggles
@@ -7694,7 +7694,7 @@ namespace Oxide.Plugins
                 AuText(c, name, config.AuTitle, 26, ColNeon, AuM + 58, 10, 300, 32, TextAnchor.MiddleLeft, FontMarker);
                 AuText(c, name, config.AuSubtitle, 13, ColMuted, AuM + 58, 40, 306, 20, TextAnchor.MiddleLeft, FontRegular);
                 if (!config.WpEnabled) return;
-                AuBtn(c, name, "au_buy_off.png", "BASE SKINS", 15, ColText, "cropcircles.cupboard tab 1", SkBtnX, 20, 170, 34);   // the raid protection BUY button's size, right edge in line with the HQM card's button
+                AuBtn(c, name, "au_buy_off.png", "BASE SKINS", 15, ColText, "cropcircles.cupboard tab 1", SkBtnX, 20, 170, 34);   // the raid protection BUY button's size, lined up with it
             }, into);
             for (var n = 0; n < 4; n++)
             {
