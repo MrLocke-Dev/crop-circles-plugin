@@ -341,6 +341,7 @@ namespace Oxide.Plugins
             [JsonProperty("Wallpaper: swap a wall's inside and outside (if INSIDE WALLS papers the outside)")] public bool WpSwapSides = false;
             [JsonProperty("Wallpaper: floor side (the top of floors and foundations: 0 or 1)")] public int WpFloorSide = 1;
             [JsonProperty("Wallpaper: ceiling side (the underside of floors: 0 or 1)")] public int WpCeilingSide = 0;
+            [JsonProperty("Wallpaper: foundation side (the top of foundations: 0 or 1)")] public int WpFoundationSide = 0;
             [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace, PropertyName = "Wallpaper: skins (Workshop ID 0 = not uploaded yet; picture: images/wp_<picture>.png)")]
             public List<WpSkin> WpSkins = new List<WpSkin>
             {
@@ -7403,7 +7404,7 @@ namespace Oxide.Plugins
         private List<WpFace> WpFaces(List<BuildingBlock> all, int places)
         {
             var list = new List<WpFace>();
-            int fs = Mathf.Clamp(config.WpFloorSide, 0, 1), cs = Mathf.Clamp(config.WpCeilingSide, 0, 1);
+            int fs = Mathf.Clamp(config.WpFloorSide, 0, 1), cs = Mathf.Clamp(config.WpCeilingSide, 0, 1), us = Mathf.Clamp(config.WpFoundationSide, 0, 1);
             foreach (var b in all)
             {
                 if (b == null || b.IsDestroyed || b.grade == BuildingGrade.Enum.Twigs) continue;
@@ -7420,7 +7421,7 @@ namespace Oxide.Plugins
                 }
                 else if (n == "floor" || n == "floor.triangle" || n == "foundation" || n == "foundation.triangle")
                 {
-                    if ((places & 4) != 0) list.Add(new WpFace { B = b, Side = fs, Place = 4 });
+                    if ((places & 4) != 0) list.Add(new WpFace { B = b, Side = n.StartsWith("foundation") ? us : fs, Place = 4 });   // a foundation has only its top
                     if ((places & 8) != 0 && n.StartsWith("floor")) list.Add(new WpFace { B = b, Side = cs, Place = 8 });
                 }
             }
