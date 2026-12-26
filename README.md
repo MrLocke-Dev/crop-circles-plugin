@@ -234,9 +234,9 @@ Rust takes wallpaper off faces that are outside. With `Wallpaper: keep wallpaper
 skips that check while it's loaded, by patching Rust's `BuildingBlock.CheckWallpaper` through Harmony (part of Oxide and
 Carbon, no other plugin needed). If it can't, the console says so and outside wallpaper won't last.
 
-The skins are in `Wallpaper: skins` (name, picture, Workshop ID). The six defaults use the textures in
+The skins are in `Wallpaper: skins` (name, picture, Workshop ID). The defaults use the textures in
 `images/wallpaper/` (1024x1024, they tile, made by `gen/wallpaper_art.py`): LEAF WALL, DARK TILES, CROP RINGS,
-MYLAR SEAMS, BLACK TARP, MYLAR. Upload each to the Steam Workshop as a Rust wallpaper and put its ID in the config; until
+MYLAR SEAMS, BLACK TARP, MYLAR, PANDA FILM (the white side of black-and-white grow poly). Upload each to the Steam Workshop as a Rust wallpaper and put its ID in the config; until
 then its tile says COMING SOON. Add as many skins as you like: the list pages 16 at a time.
 
 ## Redraws

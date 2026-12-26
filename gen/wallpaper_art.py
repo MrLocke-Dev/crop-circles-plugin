@@ -81,3 +81,18 @@ save(img, 'growtent_floor')
 img = mylar(21)
 save(img, 'growtent_ceiling')
 print('ok')
+
+# ---- Panda film: the white side of black-and-white grow poly, soft folds and a taped seam ----
+def panda():
+    n1, n2 = noise(256, 31), noise(128, 32)                   # big, smooth folds: the sheet hangs loose
+    folds = cv2.GaussianBlur(n1 * .6 + n2 * .4, (0, 0), 12)
+    gx = cv2.Sobel(folds, cv2.CV_32F, 1, 0, ksize=7); gx = gx / (gx.std() + 1e-6)
+    shade = np.clip(.92 + .035 * gx, .82, 1.0)              # the light catching the folds
+    sheen = np.clip(cv2.GaussianBlur(noise(4, 33), (0, 0), 30) - .5, 0, 1) * .12   # a faint plastic sheen
+    img = np.clip(shade[..., None] * col(0xEDEEEB) + sheen[..., None], 0, 1)
+    seam = (np.abs((xx % 512) - 256) < 14).astype(np.float32)   # a taped seam every half sheet
+    img = blend(img, seam, 0xDADBD7, .9)
+    img = blend(img, (np.abs((xx % 512) - 256) < 1.5).astype(np.float32), 0x2A2A2C, .5)   # the black side showing at the join
+    return img
+save(panda(), 'pandafilm')
+print('panda ok')
