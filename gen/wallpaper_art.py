@@ -96,3 +96,23 @@ def panda():
     return img
 save(panda(), 'pandafilm')
 print('panda ok')
+
+# ---- reflectiveness: a specular map and a normal map for each wallpaper ----
+# Specular map: RGB = how much light the surface mirrors, alpha = smoothness (how sharp the shine is). Normal map: the
+# bumps (folds, crinkles, grout) made from the texture's own shading, so the light catches them. Saved beside each
+# texture in images/wallpaper/ as <name>_spec.png and <name>_normal.png, to upload with it if the uploader takes them.
+SHINE = {   # name: (specular 0-1, smoothness 0-1, bump strength)
+    'cropcircles_wall': (.12, .35, 1.0), 'cropcircles_floor': (.35, .70, 2.0), 'cropcircles_ceiling': (.10, .30, .6),
+    'growtent_wall': (.90, .85, 3.0), 'growtent_floor': (.08, .25, 1.5), 'growtent_ceiling': (.90, .85, 3.0),
+    'pandafilm': (.35, .60, 2.5)}
+def shine_maps(name, spec, gloss, bump):
+    a = np.array(Image.open(os.path.join(W, name + '.png')).convert('RGB')).astype(np.float32) / 255
+    h = cv2.GaussianBlur(a.mean(axis=2), (0, 0), 1.5)
+    hp = np.pad(h, 2, mode='wrap')   # wrapped, so the maps tile like the texture
+    gx = cv2.Sobel(hp, cv2.CV_32F, 1, 0, ksize=3)[2:-2, 2:-2] * bump; gy = cv2.Sobel(hp, cv2.CV_32F, 0, 1, ksize=3)[2:-2, 2:-2] * bump
+    n = np.dstack([-gx, -gy, np.ones_like(gx)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
+    Image.fromarray(((n * .5 + .5) * 255).astype(np.uint8)).save(os.path.join(W, name + '_normal.png'))
+    s = np.full((N, N, 4), 0, np.uint8); s[..., :3] = int(spec * 255); s[..., 3] = int(gloss * 255)
+    Image.fromarray(s, 'RGBA').save(os.path.join(W, name + '_spec.png'))
+for k, (sp, gl, bp) in SHINE.items(): shine_maps(k, sp, gl, bp)
+print('shine ok')
