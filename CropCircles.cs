@@ -7334,6 +7334,36 @@ namespace Oxide.Plugins
             var info = WpInfo(); Interface.Oxide.DataFileSystem.WriteObject(Name + "_WallpaperInfo", info.Split('\n'));
             arg.ReplyWith("Wallpaper (Rust's own calls):\n" + info + $"\n(saved in oxide/data/{Name}_WallpaperInfo.json)");
         }
+        // for admins, to find out how Rust does it: look at a wall, floor, foundation or ceiling and type
+        //   /wplook              what's on each of its two sides (its wallpaper IDs)
+        //   /wpset <id> <side>   put that Workshop wallpaper on that side (0 or 1) of it, straight away
+        //   /wpset 0 <side>      take it off that side
+        private BuildingBlock WpLookAt(BasePlayer p)
+        {
+            RaycastHit hit;
+            if (!Physics.Raycast(p.eyes.HeadRay(), out hit, 6f, LayerMask.GetMask("Construction"))) return null;
+            return hit.GetEntity() as BuildingBlock;
+        }
+        [ChatCommand("wplook")]
+        private void ChatWpLook(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            var b = WpLookAt(player); if (b == null) { player.ChatMessage("Look at a building block (within 6 m)."); return; }
+            player.ChatMessage($"{b.ShortPrefabName} ({b.grade}): side 0 = {WpOn(b, 0)?.ToString() ?? "?"}, side 1 = {WpOn(b, 1)?.ToString() ?? "?"}");
+        }
+        [ChatCommand("wpset")]
+        private void ChatWpSet(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            ulong id; int side;
+            if (args.Length < 2 || !ulong.TryParse(args[0], out id) || !int.TryParse(args[1], out side) || side < 0 || side > 1) { player.ChatMessage("Use: /wpset <workshop id> <0 or 1>   (0 as the id takes it off)"); return; }
+            var b = WpLookAt(player); if (b == null) { player.ChatMessage("Look at a building block (within 6 m)."); return; }
+            if (!WpWorks()) { player.ChatMessage("Rust's SetWallpaper wasn't found (see /wpinfo)."); return; }
+            try { if (id == 0) WpRemoveOn(b, side); else WpSetOn(b, id, side); }
+            catch (Exception ex) { player.ChatMessage("Rust said no: " + (ex.InnerException ?? ex).Message); return; }
+            player.ChatMessage($"{b.ShortPrefabName}: side {side} set to {id}. Now side 0 = {WpOn(b, 0)?.ToString() ?? "?"}, side 1 = {WpOn(b, 1)?.ToString() ?? "?"}");
+        }
+
         // the same in chat, for admins: /wpinfo (also written to the server console, to copy from there)
         [ChatCommand("wpinfo")]
         private void ChatWpInfo(BasePlayer player, string command, string[] args)
