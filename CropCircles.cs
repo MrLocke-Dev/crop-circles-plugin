@@ -337,10 +337,9 @@ namespace Oxide.Plugins
             [JsonProperty("Wallpaper: cloth per surface (paid from the cupboard; group discounts apply)")] public int WpCloth = 5;
             [JsonProperty("Wallpaper: title")] public string WpTitle = "Base Skins";
             [JsonProperty("Wallpaper: subtitle")] public string WpSubtitle = "Wallpaper the whole base, paid from this cupboard";
-            [JsonProperty("Wallpaper tool: middle mouse with Rust's Wallpaper Tool picks a base skin for it")] public bool WtEnabled = true;
+            [JsonProperty("Wallpaper tool: taking out Rust's Wallpaper Tool opens a base skin picker for it (middle mouse opens it again)")] public bool WtEnabled = true;
             [JsonProperty("Wallpaper tool: title")] public string WtTitle = "Wallpaper Tool";
             [JsonProperty("Wallpaper tool: subtitle")] public string WtSubtitle = "Pick what your wallpaper tool puts up";
-            [JsonProperty("Wallpaper tool: hint the first time a player holds the tool")] public string WtHint = "Middle mouse with the Wallpaper Tool: Crop Circles base skins.";
                         [JsonProperty("Wallpaper: keep wallpaper on outside walls (stops Rust taking it off faces that are outside)")] public bool WpKeepOutside = true;
             [JsonProperty("Wallpaper: swap a wall's inside and outside (if INSIDE WALLS papers the outside)")] public bool WpSwapSides = false;
             [JsonProperty("Wallpaper: floor side (the top of floors and foundations: 0 or 1)")] public int WpFloorSide = 0;
@@ -775,7 +774,7 @@ namespace Oxide.Plugins
                 }
                 if (config.ConfigVersion < 52)
                 {   // the new settings come in with their defaults
-                    config.ConfigVersion = 52; Puts("Config updated to version 52: middle mouse with the Wallpaper Tool picks a base skin for it.");
+                    config.ConfigVersion = 52; Puts("Config updated to version 52: taking out the Wallpaper Tool opens a base skin picker for it.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -7817,7 +7816,8 @@ namespace Oxide.Plugins
         // ---------------- Rust's Wallpaper Tool: base skins ----------------
 
         // Rust's own skin menu (right click with the tool) is built by each player's game from the skins they own, so a plugin
-        // can't add to it. Instead: middle mouse while holding the tool opens a small picker (RUST'S OWN, then each base skin).
+        // can't add to it. Instead: taking the tool out opens a small picker (RUST'S OWN, then each base skin); DONE closes it
+        // so the tool can be used, and middle mouse opens it again.
         // When a player has picked one, the wallpaper their tool puts up is swapped for that skin as Rust stores it: we note
         // which block they clicked, and a Harmony prefix on BuildingBlock.SetWallpaper changes the ID for that block.
         private static CropCircles wtSelf;
@@ -7830,15 +7830,15 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, WtHitInfo> wtHits = new Dictionary<ulong, WtHitInfo>();   // block net ID: who clicked it last
         private readonly Dictionary<ulong, int> wtPick = new Dictionary<ulong, int>();               // player: -1 = Rust's own
         private readonly Dictionary<ulong, int> wtPage = new Dictionary<ulong, int>();
-        private readonly HashSet<ulong> wtHinted = new HashSet<ulong>();
         private readonly Dictionary<ulong, float> wtLastNote = new Dictionary<ulong, float>();
 
         private static bool WtHolding(BasePlayer p) { var it = p?.GetActiveItem(); return it != null && it.info != null && it.info.shortname == WtTool; }
+        // the picker opens every time the tool is taken out, and closes when it's put away
         private void OnActiveItemChanged(BasePlayer p, Item oldItem, Item newItem)
         {
-            if (!config.WtEnabled || p == null || newItem?.info == null || newItem.info.shortname != WtTool || wtHinted.Contains(p.userID)) return;
-            wtHinted.Add(p.userID);
-            if (!string.IsNullOrEmpty(config.WtHint)) AuSay(p, config.WtTitle, config.WtHint);
+            if (!config.WtEnabled || p == null) return;
+            if (newItem?.info != null && newItem.info.shortname == WtTool) WtShow(p);
+            else if (oldItem?.info != null && oldItem.info.shortname == WtTool) WtHide(p);
         }
         private void OnPlayerInput(BasePlayer p, InputState input)
         {
