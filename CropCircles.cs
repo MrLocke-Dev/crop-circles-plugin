@@ -7871,7 +7871,33 @@ namespace Oxide.Plugins
             if (!Physics.Raycast(eyes, p.eyes.HeadForward(), out hit, 6f, WpMask)) return;
             var b = hit.GetEntity() as BuildingBlock; if (b?.net == null) return;
             wtHits[b.net.ID.Value] = new WtHitInfo { Player = p.userID, T = now, EyeY = eyes.y };
+            // and the sure way: look at the block again just after Rust has put its wallpaper up, and swap whatever is new
+            var before = new[] { WpOn(b, 0) ?? 0UL, WpOn(b, 1) ?? 0UL }; var who = p.userID; var eyeY = eyes.y;
+            timer.Once(0.3f, () => WtSwapNew(b, before, who, eyeY));
+            timer.Once(0.8f, () => WtSwapNew(b, before, who, eyeY));
             if (wtHits.Count > 512) foreach (var k in wtHits.Where(kv => now - kv.Value.T > 5f).Select(kv => kv.Key).ToList()) wtHits.Remove(k);
+        }
+        private void WtSwapNew(BuildingBlock b, ulong[] before, ulong who, float eyeY)
+        {
+            if (b == null || b.IsDestroyed || !WpWorks()) return;
+            int pick; if (!wtPick.TryGetValue(who, out pick) || pick < 0) return;
+            var sk = WpSkinAt(pick); if (sk == null) return;
+            var n = b.ShortPrefabName;
+            for (var side = 0; side < 2; side++)
+            {
+                var now = WpOn(b, side) ?? 0UL;
+                if (now == 0 || now == before[side]) continue;   // nothing new on this side
+                int place;
+                if (WpIsWall(n)) place = 1;
+                else if (n.StartsWith("foundation")) place = 4;
+                else if (n == "floor" || n == "floor.triangle") place = eyeY < b.transform.position.y ? 8 : 4;
+                else if (n.StartsWith("roof")) place = 8;
+                else return;
+                var id = WpIdFor(sk, place);
+                if (id == 0 || id == now) continue;
+                try { WpSetOn(b, id, side); if (wtDebug) Puts($"[wtdebug] {n} side {side}: Rust put up {now}, swapped to {sk.Name} {id}"); }
+                catch (Exception ex) { if (wtDebug) Puts("[wtdebug] swap failed: " + (ex.InnerException ?? ex).Message); }
+            }
         }
         // runs before Rust stores a wallpaper on a block; __0 is the wallpaper's skin ID
         private static void WtSetPrefix(BuildingBlock __instance, ref ulong __0)
