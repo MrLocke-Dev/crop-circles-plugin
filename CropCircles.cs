@@ -337,7 +337,7 @@ namespace Oxide.Plugins
             [JsonProperty("Wallpaper: cloth per surface (paid from the cupboard; group discounts apply)")] public int WpCloth = 5;
             [JsonProperty("Wallpaper: title")] public string WpTitle = "Base Skins";
             [JsonProperty("Wallpaper: subtitle")] public string WpSubtitle = "Wallpaper the whole base, paid from this cupboard";
-            [JsonProperty("Wallpaper tool: taking out Rust's Wallpaper Tool opens a base skin picker for it (middle mouse opens it again)")] public bool WtEnabled = true;
+            [JsonProperty("Wallpaper tool: right click with Rust's Wallpaper Tool also shows the base skins, over Rust's own skin menu")] public bool WtEnabled = true;
             [JsonProperty("Wallpaper tool: title")] public string WtTitle = "Wallpaper Tool";
             [JsonProperty("Wallpaper tool: subtitle")] public string WtSubtitle = "Pick what your wallpaper tool puts up";
                         [JsonProperty("Wallpaper: keep wallpaper on outside walls (stops Rust taking it off faces that are outside)")] public bool WpKeepOutside = true;
@@ -774,7 +774,7 @@ namespace Oxide.Plugins
                 }
                 if (config.ConfigVersion < 52)
                 {   // the new settings come in with their defaults
-                    config.ConfigVersion = 52; Puts("Config updated to version 52: taking out the Wallpaper Tool opens a base skin picker for it.");
+                    config.ConfigVersion = 52; Puts("Config updated to version 52: right click with the Wallpaper Tool also shows the base skins.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -1114,7 +1114,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "au_btn_w.png", "au_btn_w_off.png", "au_btn_w_stop.png", "sk_card.png", "sk_pop.png", "sk_place_w.png", "sk_place_w_on.png", "wp_pandafilm.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "au_btn_w.png", "au_btn_w_off.png", "au_btn_w_stop.png", "sk_card.png", "sk_pop.png", "wt_panel.png", "sk_place_w.png", "sk_place_w_on.png", "wp_pandafilm.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -7816,37 +7816,43 @@ namespace Oxide.Plugins
         // ---------------- Rust's Wallpaper Tool: base skins ----------------
 
         // Rust's own skin menu (right click with the tool) is built by each player's game from the skins they own, so a plugin
-        // can't add to it. Instead: taking the tool out opens a small picker (RUST'S OWN, then each base skin); DONE closes it
-        // so the tool can be used, and middle mouse opens it again.
+        // can't add to it. Instead: the same right click that opens Rust's menu also opens ours, exactly over it (1170 x 606 at
+        // 375, 237 on a 1920 x 1080 screen): RUST'S OWN, then each base skin. X, or RUST'S OWN, closes ours and leaves Rust's.
         // When a player has picked one, the wallpaper their tool puts up is swapped for that skin as Rust stores it: we note
         // which block they clicked, and a Harmony prefix on BuildingBlock.SetWallpaper changes the ID for that block.
         private static CropCircles wtSelf;
         private const string WtUi = "CropCircles.WallpaperTool";
         private const string NeonHex = "#9BE33A";   // the picked card's outline, the same green as the cupboard's progress bar
         private const string WtTool = "wallpaper.tool";
-        private const int WtCols = 3, WtRows = 2, WtPer = WtCols * WtRows;
-        private const float WtW = 470, WtH = 520, WtCardX = (WtW - (WtCols * SkCW + (WtCols - 1) * SkGap)) / 2, WtCardY = 84;
+        private const int WtCols = 7, WtRows = 2, WtPer = WtCols * WtRows;
+        private const float WtX = 375, WtY = 237, WtW = 1170, WtH = 606, WtGap = 10;   // where Rust's own skin menu is
         private class WtHitInfo { public ulong Player; public float T, EyeY; }
         private readonly Dictionary<ulong, WtHitInfo> wtHits = new Dictionary<ulong, WtHitInfo>();   // block net ID: who clicked it last
         private readonly Dictionary<ulong, int> wtPick = new Dictionary<ulong, int>();               // player: -1 = Rust's own
         private readonly Dictionary<ulong, int> wtPage = new Dictionary<ulong, int>();
         private readonly Dictionary<ulong, float> wtLastNote = new Dictionary<ulong, float>();
+        private readonly Dictionary<ulong, float> wtOpen = new Dictionary<ulong, float>();   // ours is showing (since when)
 
         private static bool WtHolding(BasePlayer p) { var it = p?.GetActiveItem(); return it != null && it.info != null && it.info.shortname == WtTool; }
-        // the picker opens every time the tool is taken out, and closes when it's put away
+        // ours closes when the tool is put away
         private void OnActiveItemChanged(BasePlayer p, Item oldItem, Item newItem)
         {
             if (!config.WtEnabled || p == null) return;
-            if (newItem?.info != null && newItem.info.shortname == WtTool) WtShow(p);
-            else if (oldItem?.info != null && oldItem.info.shortname == WtTool) WtHide(p);
+            if (oldItem?.info != null && oldItem.info.shortname == WtTool && (newItem?.info == null || newItem.info.shortname != WtTool)) WtHide(p);
         }
         private void OnPlayerInput(BasePlayer p, InputState input)
         {
             if (!config.WtEnabled || p == null || input == null) return;
-            var third = input.WasJustPressed(BUTTON.FIRE_THIRD); var primary = input.IsDown(BUTTON.FIRE_PRIMARY);
-            if (!third && !primary) return;
+            // Rust's menu is on the player's own game and closing it tells the server nothing. But nobody can walk while it's
+            // open, so a movement key means it's gone: close ours too (not in the first half second, while it's opening)
+            float since;
+            if (wtOpen.TryGetValue(p.userID, out since) && Time.realtimeSinceStartup - since > 0.5f &&
+                (input.WasJustPressed(BUTTON.FORWARD) || input.WasJustPressed(BUTTON.BACKWARD) || input.WasJustPressed(BUTTON.LEFT) || input.WasJustPressed(BUTTON.RIGHT) || input.WasJustPressed(BUTTON.JUMP)))
+            { WtHide(p); return; }
+            var second = input.WasJustPressed(BUTTON.FIRE_SECONDARY); var primary = input.IsDown(BUTTON.FIRE_PRIMARY);
+            if (!second && !primary) return;
             if (!WtHolding(p)) return;
-            if (third) { WtShow(p); return; }
+            if (second) { WtShow(p); return; }   // the same click opens Rust's menu; ours goes on top of it
             // note the block under the crosshair (at most 5 times a second while the button is held)
             float last; var now = Time.realtimeSinceStartup;
             if (wtLastNote.TryGetValue(p.userID, out last) && now - last < 0.2f) return;
@@ -7882,16 +7888,17 @@ namespace Oxide.Plugins
         {
             WtHide(p);
             var c = new CuiElementContainer();
-            c.Add(new CuiElement { Parent = "Overlay", Name = WtUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-WtW / 2 * AuK)} {F(-WtH / 2 * AuK)}", OffsetMax = $"{F(WtW / 2 * AuK)} {F(WtH / 2 * AuK)}" }, new CuiNeedsCursorComponent() } });
-            AuPic(c, WtUi, "sk_pop.png", 0, 0, WtW, WtH);
-            AuPic(c, WtUi, "logo.png", 16, 16, 46, 46);
-            AuText(c, WtUi, config.WtTitle, 24, ColNeon, 72, 14, 300, 30, TextAnchor.MiddleLeft, FontMarker);
-            AuText(c, WtUi, config.WtSubtitle, 13, ColMuted, 72, 42, 330, 20, TextAnchor.MiddleLeft, FontRegular);
-            AuBtn(c, WtUi, "au_sq.png", "X", 16, ColText, "cropcircles.wptool close", WtW - 16 - 28, 16, 28, 28);
+            c.Add(new CuiElement { Parent = "Overlay", Name = WtUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((WtX - 960) * AuK)} {F((1080 - WtY - WtH) * AuK)}", OffsetMax = $"{F((WtX + WtW - 960) * AuK)} {F((1080 - WtY) * AuK)}" }, new CuiNeedsCursorComponent() } });
+            AuPic(c, WtUi, "wt_panel.png", 0, 0, WtW, WtH);
+            AuPic(c, WtUi, "logo.png", 12, 10, 40, 40);
+            AuText(c, WtUi, config.WtTitle, 24, ColNeon, 62, 8, 400, 28, TextAnchor.MiddleLeft, FontMarker);
+            AuText(c, WtUi, config.WtSubtitle, 13, ColMuted, 62, 34, 500, 18, TextAnchor.MiddleLeft, FontRegular);
+            AuBtn(c, WtUi, "au_sq.png", "X", 16, ColText, "cropcircles.wptool close", WtW - 12 - 30, 12, 30, 30);   // where Rust's search button is
             CuiHelper.AddUi(p, c);
+            wtOpen[p.userID] = Time.realtimeSinceStartup;
             WtDraw(p);
         }
-        private void WtHide(BasePlayer p) { if (p == null) return; CuiHelper.DestroyUi(p, WtUi); UiForget(p, WtUi); }
+        private void WtHide(BasePlayer p) { if (p == null) return; wtOpen.Remove(p.userID); CuiHelper.DestroyUi(p, WtUi); UiForget(p, WtUi); }
         private void WtDraw(BasePlayer p)
         {
             var skins = config.WpSkins ?? new List<WpSkin>(); var count = skins.Count + 1;
@@ -7899,10 +7906,14 @@ namespace Oxide.Plugins
             int pick; if (!wtPick.TryGetValue(p.userID, out pick) || WpSkinAt(pick) == null) pick = -1;
             UiSwap(p, WtUi, WtUi, WtUi + ".List", (c, name) =>
             {
-                for (var k = 0; k < WtPer && page * WtPer + k < count; k++)
+                var onPage = Math.Min(WtPer, count - page * WtPer);
+                var rows = (onPage + WtCols - 1) / WtCols;
+                for (var k = 0; k < onPage; k++)
                 {
                     var i = page * WtPer + k - 1; var sk = i < 0 ? null : skins[i]; var on = i == pick;
-                    float x = WtCardX + k % WtCols * (SkCW + SkGap), y = WtCardY + k / WtCols * (SkCH + SkGap);
+                    var inRow = Math.Min(WtCols, onPage - k / WtCols * WtCols);   // each row centred, like Rust's
+                    float rowX = (WtW - (inRow * SkCW + (inRow - 1) * WtGap)) / 2, rowsY = (WtH - (rows * SkCH + (rows - 1) * WtGap)) / 2 + 8;
+                    float x = rowX + k % WtCols * (SkCW + WtGap), y = rowsY + k / WtCols * (SkCH + WtGap);
                     AuPic(c, name, "sk_card.png", x, y, SkCW, SkCH);
                     if (on) { AuBox(c, name, NeonHex, x, y, SkCW, 3); AuBox(c, name, NeonHex, x, y + SkCH - 3, SkCW, 3); AuBox(c, name, NeonHex, x, y, 3, SkCH); AuBox(c, name, NeonHex, x + SkCW - 3, y, 3, SkCH); }
                     if (sk != null && !string.IsNullOrEmpty(sk.Picture)) AuPic(c, name, $"wp_{sk.Picture}.png", x + 12, y + 12, 110, 110);
@@ -7912,15 +7923,14 @@ namespace Oxide.Plugins
                 }
                 if (pages > 1)
                 {
-                    float rx = WtW - 16 - 28, py = WtCardY + WtRows * (SkCH + SkGap) + 4;
+                    float rx = WtW - 12 - 28, py = WtH - 12 - 28;
                     AuBtn(c, name, "au_sq.png", ">", 16, ColText, "cropcircles.wptool page 1", rx, py, 28, 28);
                     AuText(c, name, $"{page + 1} / {pages}", 13, ColMuted, rx - 70, py, 66, 28, TextAnchor.MiddleCenter);
                     AuBtn(c, name, "au_sq.png", "<", 16, ColText, "cropcircles.wptool page -1", rx - 102, py, 28, 28);
                 }
                 var ps = pick < 0 ? null : WpSkinAt(pick);
-                AuText(c, name, ps == null ? "YOUR TOOL PUTS UP RUST'S OWN SKINS" : $"YOUR TOOL PUTS UP {ps.Name}", 13, ps == null ? ColMuted : ColNeon, 16, WtH - 16 - 30 - 28, WtW - 32, 20, TextAnchor.MiddleLeft);
+                AuText(c, name, ps == null ? "YOUR TOOL PUTS UP RUST'S OWN SKINS" : $"YOUR TOOL PUTS UP {ps.Name}", 13, ps == null ? ColMuted : ColNeon, 14, WtH - 12 - 28, 500, 28, TextAnchor.MiddleLeft);
             });
-            UiSwap(p, WtUi, WtUi, WtUi + ".Done", (c, name) => AuBtn(c, name, "au_btn_w.png", "DONE", 15, ColOnGreen, "cropcircles.wptool close", WtW - 16 - 160, WtH - 16 - 30, 160, 30));
         }
         [ConsoleCommand("cropcircles.wptool")]
         private void CcWpTool(ConsoleSystem.Arg arg)
@@ -7930,7 +7940,7 @@ namespace Oxide.Plugins
             switch (a.Length > 0 ? a[0] : "")
             {
                 case "close": WtHide(p); return;
-                case "pick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { wtPick[p.userID] = n; WtDraw(p); } return;
+                case "pick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { wtPick[p.userID] = n; if (n == -1) WtHide(p); else WtDraw(p); } return;   // RUST'S OWN: Rust's menu is underneath
                 case "page": if (a.Length > 1 && int.TryParse(a[1], out n)) { int pg; wtPage.TryGetValue(p.userID, out pg); wtPage[p.userID] = Math.Max(0, pg + n); WtDraw(p); } return;
             }
         }
