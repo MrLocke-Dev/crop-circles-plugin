@@ -337,6 +337,10 @@ namespace Oxide.Plugins
             [JsonProperty("Wallpaper: cloth per surface (paid from the cupboard; group discounts apply)")] public int WpCloth = 5;
             [JsonProperty("Wallpaper: title")] public string WpTitle = "Base Skins";
             [JsonProperty("Wallpaper: subtitle")] public string WpSubtitle = "Wallpaper the whole base, paid from this cupboard";
+            [JsonProperty("Wallpaper tool: middle mouse with Rust's Wallpaper Tool picks a base skin for it")] public bool WtEnabled = true;
+            [JsonProperty("Wallpaper tool: title")] public string WtTitle = "Wallpaper Tool";
+            [JsonProperty("Wallpaper tool: subtitle")] public string WtSubtitle = "Pick what your wallpaper tool puts up";
+            [JsonProperty("Wallpaper tool: hint the first time a player holds the tool")] public string WtHint = "Middle mouse with the Wallpaper Tool: Crop Circles base skins.";
                         [JsonProperty("Wallpaper: keep wallpaper on outside walls (stops Rust taking it off faces that are outside)")] public bool WpKeepOutside = true;
             [JsonProperty("Wallpaper: swap a wall's inside and outside (if INSIDE WALLS papers the outside)")] public bool WpSwapSides = false;
             [JsonProperty("Wallpaper: floor side (the top of floors and foundations: 0 or 1)")] public int WpFloorSide = 0;
@@ -430,7 +434,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 51 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 52 };
 
         protected override void LoadConfig()
         {
@@ -769,6 +773,10 @@ namespace Oxide.Plugins
                     foreach (var k in config.WpSkins ?? new List<WpSkin>()) if (k != null && k.Picture == "pandafilm") k.CeilingId = 3863989224UL;
                     config.ConfigVersion = 51; Puts("Config updated to version 51: PANDA FILM's ceiling wallpaper is 3863989224.");
                 }
+                if (config.ConfigVersion < 52)
+                {   // the new settings come in with their defaults
+                    config.ConfigVersion = 52; Puts("Config updated to version 52: middle mouse with the Wallpaper Tool picks a base skin for it.");
+                }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -900,6 +908,7 @@ namespace Oxide.Plugins
             AuUnload();
             SbUnload();
             WpUnpatch();
+            foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, WtUi);
             if (imgLoader != null) ServerMgr.Instance.StopCoroutine(imgLoader);
             SavePcState();
             SaveCoin();
@@ -7368,7 +7377,8 @@ namespace Oxide.Plugins
             }
             return a;
         }
-        private static void WpSetOn(BuildingBlock b, ulong id, int side) => WpSetM.Invoke(b, WpArgs(WpSetM, id, side));
+        private static bool wpInternal;   // our own calls: the wallpaper tool hook leaves them alone
+        private static void WpSetOn(BuildingBlock b, ulong id, int side) { wpInternal = true; try { WpSetM.Invoke(b, WpArgs(WpSetM, id, side)); } finally { wpInternal = false; } }
         private static void WpRemoveOn(BuildingBlock b, int side) => WpRemoveM.Invoke(b, WpArgs(WpRemoveM, null, side));
         private static string WpSig(System.Reflection.MethodInfo m) => m == null ? "not found" : m.DeclaringType.Name + "." + m.Name + "(" + string.Join(", ", m.GetParameters().Select(q => q.ParameterType.Name + " " + q.Name)) + ")";
         private string WpInfo()
@@ -7512,25 +7522,36 @@ namespace Oxide.Plugins
         private static bool WpSkipCheck() => !wpKeepOutside;
         private void WpPatch()
         {
-            wpKeepOutside = config.WpKeepOutside;
-            if (!config.WpEnabled || !config.WpKeepOutside) return;
-            try
+            wpKeepOutside = config.WpKeepOutside; wtSelf = this;
+            var keep = config.WpEnabled && config.WpKeepOutside; var tool = config.WtEnabled;
+            if (!keep && !tool) return;
+            var hType = AppDomain.CurrentDomain.GetAssemblies().Select(a => { try { return a.GetType("HarmonyLib.Harmony"); } catch { return null; } }).FirstOrDefault(t => t != null);
+            if (hType == null) { PrintWarning("Wallpaper: Harmony isn't loaded, so outside wallpaper won't last and the Wallpaper Tool can't put up base skins."); return; }
+            try { wpHarmony = Activator.CreateInstance(hType, new object[] { "cropcircles.wallpaper" }); }
+            catch (Exception ex) { wpHarmony = null; PrintWarning("Wallpaper: Harmony didn't start: " + (ex.InnerException ?? ex).Message); return; }
+            var hmType = hType.Assembly.GetType("HarmonyLib.HarmonyMethod");
+            var patch = hType.GetMethods().First(m => m.Name == "Patch" && m.GetParameters().Length >= 2);
+            Action<System.Reflection.MethodBase, string, string> add = (target, method, what) =>
             {
-                var target = typeof(BuildingBlock).GetMethods(AuFlags).FirstOrDefault(m => m.Name == "CheckWallpaper");
-                var hType = AppDomain.CurrentDomain.GetAssemblies().Select(a => { try { return a.GetType("HarmonyLib.Harmony"); } catch { return null; } }).FirstOrDefault(t => t != null);
-                if (target == null || hType == null) { PrintWarning("Wallpaper: outside wallpaper can't be kept (" + (target == null ? "Rust's CheckWallpaper wasn't found" : "Harmony isn't loaded") + "); Rust will take it off outside faces."); return; }
-                var hmType = hType.Assembly.GetType("HarmonyLib.HarmonyMethod");
-                var prefix = Activator.CreateInstance(hmType, new object[] { typeof(CropCircles).GetMethod(nameof(WpSkipCheck), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic) });
-                wpHarmony = Activator.CreateInstance(hType, new object[] { "cropcircles.wallpaper" });
-                var patch = hType.GetMethods().First(m => m.Name == "Patch" && m.GetParameters().Length >= 2);
-                var args = new object[patch.GetParameters().Length]; args[0] = target; args[1] = prefix;
-                patch.Invoke(wpHarmony, args);
+                try
+                {
+                    if (target == null) { PrintWarning("Wallpaper: " + what + " (Rust's method wasn't found)."); return; }
+                    var prefix = Activator.CreateInstance(hmType, new object[] { typeof(CropCircles).GetMethod(method, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic) });
+                    var args = new object[patch.GetParameters().Length]; args[0] = target; args[1] = prefix;
+                    patch.Invoke(wpHarmony, args);
+                }
+                catch (Exception ex) { PrintWarning("Wallpaper: " + what + ": " + (ex.InnerException ?? ex).Message); }
+            };
+            if (keep) add(typeof(BuildingBlock).GetMethods(AuFlags).FirstOrDefault(m => m.Name == "CheckWallpaper"), nameof(WpSkipCheck), "outside wallpaper can't be kept; Rust will take it off outside faces");
+            if (tool)
+            {
+                var set = typeof(BuildingBlock).GetMethods(AuFlags).FirstOrDefault(m => m.Name == "SetWallpaper" && m.GetParameters().Length > 0 && m.GetParameters()[0].ParameterType == typeof(ulong));
+                add(set, nameof(WtSetPrefix), "the Wallpaper Tool can't put up base skins");
             }
-            catch (Exception ex) { wpHarmony = null; PrintWarning("Wallpaper: couldn't keep outside wallpaper: " + (ex.InnerException ?? ex).Message); }
         }
         private void WpUnpatch()
         {
-            wpKeepOutside = false;
+            wpKeepOutside = false; wtSelf = null;
             try { wpHarmony?.GetType().GetMethods().FirstOrDefault(m => m.Name == "UnpatchAll" && m.GetParameters().Length == 1)?.Invoke(wpHarmony, new object[] { "cropcircles.wallpaper" }); } catch { }
             wpHarmony = null;
         }
@@ -7791,6 +7812,127 @@ namespace Oxide.Plugins
             AuText(c, name, $"{Math.Max(0, config.WpCloth)} CLOTH PER SURFACE, FROM THIS CUPBOARD", 12, ColMuted, X + 16, Y + 340, PopW - 32, 14);
             AuBtn(c, name, "au_btn_w_off.png", "CANCEL", 15, ColText, "cropcircles.cupboard skclose", X + 16, Y + PopH - 16 - 30, 160, 30);
             AuBtn(c, name, img, btn, btn.Length > 8 ? 13 : 15, col, cmd, X + PopW - 16 - 160, Y + PopH - 16 - 30, 160, 30);
+        }
+
+        // ---------------- Rust's Wallpaper Tool: base skins ----------------
+
+        // Rust's own skin menu (right click with the tool) is built by each player's game from the skins they own, so a plugin
+        // can't add to it. Instead: middle mouse while holding the tool opens a small picker (RUST'S OWN, then each base skin).
+        // When a player has picked one, the wallpaper their tool puts up is swapped for that skin as Rust stores it: we note
+        // which block they clicked, and a Harmony prefix on BuildingBlock.SetWallpaper changes the ID for that block.
+        private static CropCircles wtSelf;
+        private const string WtUi = "CropCircles.WallpaperTool";
+        private const string NeonHex = "#9BE33A";   // the picked card's outline, the same green as the cupboard's progress bar
+        private const string WtTool = "wallpaper.tool";
+        private const int WtCols = 3, WtRows = 2, WtPer = WtCols * WtRows;
+        private const float WtW = 470, WtH = 520, WtCardX = (WtW - (WtCols * SkCW + (WtCols - 1) * SkGap)) / 2, WtCardY = 84;
+        private class WtHitInfo { public ulong Player; public float T, EyeY; }
+        private readonly Dictionary<ulong, WtHitInfo> wtHits = new Dictionary<ulong, WtHitInfo>();   // block net ID: who clicked it last
+        private readonly Dictionary<ulong, int> wtPick = new Dictionary<ulong, int>();               // player: -1 = Rust's own
+        private readonly Dictionary<ulong, int> wtPage = new Dictionary<ulong, int>();
+        private readonly HashSet<ulong> wtHinted = new HashSet<ulong>();
+        private readonly Dictionary<ulong, float> wtLastNote = new Dictionary<ulong, float>();
+
+        private static bool WtHolding(BasePlayer p) { var it = p?.GetActiveItem(); return it != null && it.info != null && it.info.shortname == WtTool; }
+        private void OnActiveItemChanged(BasePlayer p, Item oldItem, Item newItem)
+        {
+            if (!config.WtEnabled || p == null || newItem?.info == null || newItem.info.shortname != WtTool || wtHinted.Contains(p.userID)) return;
+            wtHinted.Add(p.userID);
+            if (!string.IsNullOrEmpty(config.WtHint)) AuSay(p, config.WtTitle, config.WtHint);
+        }
+        private void OnPlayerInput(BasePlayer p, InputState input)
+        {
+            if (!config.WtEnabled || p == null || input == null) return;
+            var third = input.WasJustPressed(BUTTON.FIRE_THIRD); var primary = input.IsDown(BUTTON.FIRE_PRIMARY);
+            if (!third && !primary) return;
+            if (!WtHolding(p)) return;
+            if (third) { WtShow(p); return; }
+            // note the block under the crosshair (at most 5 times a second while the button is held)
+            float last; var now = Time.realtimeSinceStartup;
+            if (wtLastNote.TryGetValue(p.userID, out last) && now - last < 0.2f) return;
+            wtLastNote[p.userID] = now;
+            int pick; if (!wtPick.TryGetValue(p.userID, out pick) || pick < 0) return;
+            RaycastHit hit; var eyes = p.eyes.position;
+            if (!Physics.Raycast(eyes, p.eyes.HeadForward(), out hit, 6f, WpMask)) return;
+            var b = hit.GetEntity() as BuildingBlock; if (b?.net == null) return;
+            wtHits[b.net.ID.Value] = new WtHitInfo { Player = p.userID, T = now, EyeY = eyes.y };
+            if (wtHits.Count > 512) foreach (var k in wtHits.Where(kv => now - kv.Value.T > 5f).Select(kv => kv.Key).ToList()) wtHits.Remove(k);
+        }
+        // runs before Rust stores a wallpaper on a block; __0 is the wallpaper's skin ID
+        private static void WtSetPrefix(BuildingBlock __instance, ref ulong __0)
+        {
+            try
+            {
+                var s = wtSelf; if (s == null || wpInternal || __instance?.net == null) return;
+                WtHitInfo h; if (!s.wtHits.TryGetValue(__instance.net.ID.Value, out h) || Time.realtimeSinceStartup - h.T > 2f) return;
+                int pick; if (!s.wtPick.TryGetValue(h.Player, out pick) || pick < 0) return;
+                var sk = s.WpSkinAt(pick); if (sk == null) return;
+                var n = __instance.ShortPrefabName; int place;
+                if (WpIsWall(n)) place = 1;
+                else if (n.StartsWith("foundation")) place = 4;
+                else if (n == "floor" || n == "floor.triangle") place = h.EyeY < __instance.transform.position.y ? 8 : 4;   // from below: a ceiling
+                else if (n.StartsWith("roof")) place = 8;
+                else return;
+                var id = WpIdFor(sk, place); if (id != 0) __0 = id;
+            }
+            catch { }
+        }
+
+        private void WtShow(BasePlayer p)
+        {
+            WtHide(p);
+            var c = new CuiElementContainer();
+            c.Add(new CuiElement { Parent = "Overlay", Name = WtUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-WtW / 2 * AuK)} {F(-WtH / 2 * AuK)}", OffsetMax = $"{F(WtW / 2 * AuK)} {F(WtH / 2 * AuK)}" }, new CuiNeedsCursorComponent() } });
+            AuPic(c, WtUi, "sk_pop.png", 0, 0, WtW, WtH);
+            AuPic(c, WtUi, "logo.png", 16, 16, 46, 46);
+            AuText(c, WtUi, config.WtTitle, 24, ColNeon, 72, 14, 300, 30, TextAnchor.MiddleLeft, FontMarker);
+            AuText(c, WtUi, config.WtSubtitle, 13, ColMuted, 72, 42, 330, 20, TextAnchor.MiddleLeft, FontRegular);
+            AuBtn(c, WtUi, "au_sq.png", "X", 16, ColText, "cropcircles.wptool close", WtW - 16 - 28, 16, 28, 28);
+            CuiHelper.AddUi(p, c);
+            WtDraw(p);
+        }
+        private void WtHide(BasePlayer p) { if (p == null) return; CuiHelper.DestroyUi(p, WtUi); UiForget(p, WtUi); }
+        private void WtDraw(BasePlayer p)
+        {
+            var skins = config.WpSkins ?? new List<WpSkin>(); var count = skins.Count + 1;
+            var pages = (count + WtPer - 1) / WtPer; int page; wtPage.TryGetValue(p.userID, out page); page = Mathf.Clamp(page, 0, pages - 1);
+            int pick; if (!wtPick.TryGetValue(p.userID, out pick) || WpSkinAt(pick) == null) pick = -1;
+            UiSwap(p, WtUi, WtUi, WtUi + ".List", (c, name) =>
+            {
+                for (var k = 0; k < WtPer && page * WtPer + k < count; k++)
+                {
+                    var i = page * WtPer + k - 1; var sk = i < 0 ? null : skins[i]; var on = i == pick;
+                    float x = WtCardX + k % WtCols * (SkCW + SkGap), y = WtCardY + k / WtCols * (SkCH + SkGap);
+                    AuPic(c, name, "sk_card.png", x, y, SkCW, SkCH);
+                    if (on) { AuBox(c, name, NeonHex, x, y, SkCW, 3); AuBox(c, name, NeonHex, x, y + SkCH - 3, SkCW, 3); AuBox(c, name, NeonHex, x, y, 3, SkCH); AuBox(c, name, NeonHex, x + SkCW - 3, y, 3, SkCH); }
+                    if (sk != null && !string.IsNullOrEmpty(sk.Picture)) AuPic(c, name, $"wp_{sk.Picture}.png", x + 12, y + 12, 110, 110);
+                    else AuText(c, name, "YOUR\nRUST SKINS", 13, ColMuted, x + 12, y + 12, 110, 110, TextAnchor.MiddleCenter);
+                    AuText(c, name, sk == null ? "RUST'S OWN" : sk.Name, 13, on ? ColNeon : ColText, x, y + 128, SkCW, 24, TextAnchor.MiddleCenter);
+                    AuHit(c, name, "cropcircles.wptool pick " + i, x, y, SkCW, SkCH);
+                }
+                if (pages > 1)
+                {
+                    float rx = WtW - 16 - 28, py = WtCardY + WtRows * (SkCH + SkGap) + 4;
+                    AuBtn(c, name, "au_sq.png", ">", 16, ColText, "cropcircles.wptool page 1", rx, py, 28, 28);
+                    AuText(c, name, $"{page + 1} / {pages}", 13, ColMuted, rx - 70, py, 66, 28, TextAnchor.MiddleCenter);
+                    AuBtn(c, name, "au_sq.png", "<", 16, ColText, "cropcircles.wptool page -1", rx - 102, py, 28, 28);
+                }
+                var ps = pick < 0 ? null : WpSkinAt(pick);
+                AuText(c, name, ps == null ? "YOUR TOOL PUTS UP RUST'S OWN SKINS" : $"YOUR TOOL PUTS UP {ps.Name}", 13, ps == null ? ColMuted : ColNeon, 16, WtH - 16 - 30 - 28, WtW - 32, 20, TextAnchor.MiddleLeft);
+            });
+            UiSwap(p, WtUi, WtUi, WtUi + ".Done", (c, name) => AuBtn(c, name, "au_btn_w.png", "DONE", 15, ColOnGreen, "cropcircles.wptool close", WtW - 16 - 160, WtH - 16 - 30, 160, 30));
+        }
+        [ConsoleCommand("cropcircles.wptool")]
+        private void CcWpTool(ConsoleSystem.Arg arg)
+        {
+            var p = arg.Player(); if (p == null || !config.WtEnabled) return;
+            var a = arg.Args == null ? new string[0] : arg.Args.Select(x => x.ToString()).ToArray(); int n;
+            switch (a.Length > 0 ? a[0] : "")
+            {
+                case "close": WtHide(p); return;
+                case "pick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { wtPick[p.userID] = n; WtDraw(p); } return;
+                case "page": if (a.Length > 1 && int.TryParse(a[1], out n)) { int pg; wtPage.TryGetValue(p.userID, out pg); wtPage[p.userID] = Math.Max(0, pg + n); WtDraw(p); } return;
+            }
         }
 
         // how long the cupboard's contents keep the base from decaying: Rust caches it, so ask for a fresh number when it can
