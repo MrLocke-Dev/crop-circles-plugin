@@ -7544,8 +7544,10 @@ namespace Oxide.Plugins
             if (keep) add(typeof(BuildingBlock).GetMethods(AuFlags).FirstOrDefault(m => m.Name == "CheckWallpaper"), nameof(WpSkipCheck), "outside wallpaper can't be kept; Rust will take it off outside faces");
             if (tool)
             {
-                var set = typeof(BuildingBlock).GetMethods(AuFlags).FirstOrDefault(m => m.Name == "SetWallpaper" && m.GetParameters().Length > 0 && m.GetParameters()[0].ParameterType == typeof(ulong));
-                add(set, nameof(WtSetPrefix), "the Wallpaper Tool can't put up base skins");
+                var sets = typeof(BuildingBlock).GetMethods(AuFlags).Where(m => m.Name == "SetWallpaper" && m.GetParameters().Length > 0 && m.GetParameters()[0].ParameterType == typeof(ulong) && !m.IsAbstract).ToList();
+                if (sets.Count == 0) add(null, nameof(WtSetPrefix), "the Wallpaper Tool can't put up base skins");
+                foreach (var m in sets) add(m, nameof(WtSetPrefix), "the Wallpaper Tool can't put up base skins");
+                Puts($"Wallpaper Tool: watching {sets.Count} SetWallpaper method(s): " + string.Join("; ", sets.Select(m => m.DeclaringType.Name + "(" + string.Join(", ", m.GetParameters().Select(x => x.ParameterType.Name)) + ")")));
             }
         }
         private void WpUnpatch()
@@ -7832,6 +7834,8 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, int> wtPage = new Dictionary<ulong, int>();
         private readonly Dictionary<ulong, float> wtLastNote = new Dictionary<ulong, float>();
         private readonly Dictionary<ulong, float> wtOpen = new Dictionary<ulong, float>();   // ours is showing (since when)
+        private readonly Dictionary<ulong, Vector3> wtAim = new Dictionary<ulong, Vector3>();   // where they were looking when it opened
+        private static bool wtDebug;   // /wtdebug: say in the console what the tool does
 
         private static bool WtHolding(BasePlayer p) { var it = p?.GetActiveItem(); return it != null && it.info != null && it.info.shortname == WtTool; }
         // ours closes when the tool is put away
@@ -7843,16 +7847,21 @@ namespace Oxide.Plugins
         private void OnPlayerInput(BasePlayer p, InputState input)
         {
             if (!config.WtEnabled || p == null || input == null) return;
-            // Rust's menu is on the player's own game and closing it tells the server nothing. But nobody can walk while it's
-            // open, so a movement key means it's gone: close ours too (not in the first half second, while it's opening)
-            float since;
-            if (wtOpen.TryGetValue(p.userID, out since) && Time.realtimeSinceStartup - since > 0.5f &&
-                (input.WasJustPressed(BUTTON.FORWARD) || input.WasJustPressed(BUTTON.BACKWARD) || input.WasJustPressed(BUTTON.LEFT) || input.WasJustPressed(BUTTON.RIGHT) || input.WasJustPressed(BUTTON.JUMP)))
-            { WtHide(p); return; }
+            // Rust's menu is on the player's own game and closing it tells the server nothing. Ours uses that menu's mouse cursor
+            // (it takes none of its own), so while Rust's is open the view can't turn and nobody can walk. The moment the view
+            // turns or a movement key is pressed, Rust's menu has closed: close ours with it (not while it's still opening)
+            float since; Vector3 aim;
+            if (wtOpen.TryGetValue(p.userID, out since) && Time.realtimeSinceStartup - since > 0.3f)
+            {
+                var turned = wtAim.TryGetValue(p.userID, out aim) && input.current != null && Vector3.Angle(Quaternion.Euler(aim) * Vector3.forward, Quaternion.Euler(input.current.aimAngles) * Vector3.forward) > 1.5f;
+                if (turned || input.WasJustPressed(BUTTON.FORWARD) || input.WasJustPressed(BUTTON.BACKWARD) || input.WasJustPressed(BUTTON.LEFT) || input.WasJustPressed(BUTTON.RIGHT) || input.WasJustPressed(BUTTON.JUMP))
+                { WtHide(p); return; }
+            }
             var second = input.WasJustPressed(BUTTON.FIRE_SECONDARY); var primary = input.IsDown(BUTTON.FIRE_PRIMARY);
             if (!second && !primary) return;
             if (!WtHolding(p)) return;
-            if (second) { WtShow(p); return; }   // the same click opens Rust's menu; ours goes on top of it
+            if (second) { WtShow(p); return; }
+            if (wtDebug && input.WasJustPressed(BUTTON.FIRE_PRIMARY)) { int pk; Puts($"[wtdebug] {p.displayName} clicked with the tool; base skin picked: " + (wtPick.TryGetValue(p.userID, out pk) && pk >= 0 ? WpSkinAt(pk)?.Name ?? "?" : "none")); }   // the same click opens Rust's menu; ours goes on top of it
             // note the block under the crosshair (at most 5 times a second while the button is held)
             float last; var now = Time.realtimeSinceStartup;
             if (wtLastNote.TryGetValue(p.userID, out last) && now - last < 0.2f) return;
@@ -7870,8 +7879,10 @@ namespace Oxide.Plugins
             try
             {
                 var s = wtSelf; if (s == null || wpInternal || __instance?.net == null) return;
-                WtHitInfo h; if (!s.wtHits.TryGetValue(__instance.net.ID.Value, out h) || Time.realtimeSinceStartup - h.T > 2f) return;
-                int pick; if (!s.wtPick.TryGetValue(h.Player, out pick) || pick < 0) return;
+                WtHitInfo h; var found = s.wtHits.TryGetValue(__instance.net.ID.Value, out h);
+                if (wtDebug) s.Puts($"[wtdebug] SetWallpaper {__instance.ShortPrefabName} #{__instance.net.ID.Value} id {__0}: " + (!found ? "no tool click noted on this block" : $"clicked {Time.realtimeSinceStartup - h.T:0.00}s ago by {h.Player}"));
+                if (!found || Time.realtimeSinceStartup - h.T > 2f) return;
+                int pick; if (!s.wtPick.TryGetValue(h.Player, out pick) || pick < 0) { if (wtDebug) s.Puts("[wtdebug] that player hasn't picked a base skin"); return; }
                 var sk = s.WpSkinAt(pick); if (sk == null) return;
                 var n = __instance.ShortPrefabName; int place;
                 if (WpIsWall(n)) place = 1;
@@ -7880,6 +7891,7 @@ namespace Oxide.Plugins
                 else if (n.StartsWith("roof")) place = 8;
                 else return;
                 var id = WpIdFor(sk, place); if (id != 0) __0 = id;
+                if (wtDebug) s.Puts($"[wtdebug] swapped to {sk.Name} {id} (place {place})");
             }
             catch { }
         }
@@ -7888,7 +7900,7 @@ namespace Oxide.Plugins
         {
             WtHide(p);
             var c = new CuiElementContainer();
-            c.Add(new CuiElement { Parent = "Overlay", Name = WtUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((WtX - 960) * AuK)} {F((1080 - WtY - WtH) * AuK)}", OffsetMax = $"{F((WtX + WtW - 960) * AuK)} {F((1080 - WtY) * AuK)}" }, new CuiNeedsCursorComponent() } });
+            c.Add(new CuiElement { Parent = "Overlay", Name = WtUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((WtX - 960) * AuK)} {F((1080 - WtY - WtH) * AuK)}", OffsetMax = $"{F((WtX + WtW - 960) * AuK)} {F((1080 - WtY) * AuK)}" } } });   // no cursor of its own: it uses Rust's menu's
             AuPic(c, WtUi, "wt_panel.png", 0, 0, WtW, WtH);
             AuPic(c, WtUi, "logo.png", 12, 10, 40, 40);
             AuText(c, WtUi, config.WtTitle, 24, ColNeon, 62, 8, 400, 28, TextAnchor.MiddleLeft, FontMarker);
@@ -7896,9 +7908,10 @@ namespace Oxide.Plugins
             AuBtn(c, WtUi, "au_sq.png", "X", 16, ColText, "cropcircles.wptool close", WtW - 12 - 30, 12, 30, 30);   // where Rust's search button is
             CuiHelper.AddUi(p, c);
             wtOpen[p.userID] = Time.realtimeSinceStartup;
+            if (p.serverInput?.current != null) wtAim[p.userID] = p.serverInput.current.aimAngles;
             WtDraw(p);
         }
-        private void WtHide(BasePlayer p) { if (p == null) return; wtOpen.Remove(p.userID); CuiHelper.DestroyUi(p, WtUi); UiForget(p, WtUi); }
+        private void WtHide(BasePlayer p) { if (p == null) return; wtOpen.Remove(p.userID); wtAim.Remove(p.userID); CuiHelper.DestroyUi(p, WtUi); UiForget(p, WtUi); }
         private void WtDraw(BasePlayer p)
         {
             var skins = config.WpSkins ?? new List<WpSkin>(); var count = skins.Count + 1;
@@ -7931,6 +7944,12 @@ namespace Oxide.Plugins
                 var ps = pick < 0 ? null : WpSkinAt(pick);
                 AuText(c, name, ps == null ? "YOUR TOOL PUTS UP RUST'S OWN SKINS" : $"YOUR TOOL PUTS UP {ps.Name}", 13, ps == null ? ColMuted : ColNeon, 14, WtH - 12 - 28, 500, 28, TextAnchor.MiddleLeft);
             });
+        }
+        [ChatCommand("wtdebug")]
+        private void ChatWtDebug(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            wtDebug = !wtDebug; player.ChatMessage("Wallpaper Tool debug " + (wtDebug ? "ON: the server console shows what the tool does." : "OFF."));
         }
         [ConsoleCommand("cropcircles.wptool")]
         private void CcWpTool(ConsoleSystem.Arg arg)
