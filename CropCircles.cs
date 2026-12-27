@@ -7835,7 +7835,13 @@ namespace Oxide.Plugins
         private readonly Dictionary<ulong, float> wtLastNote = new Dictionary<ulong, float>();
         private readonly Dictionary<ulong, float> wtOpen = new Dictionary<ulong, float>();   // ours is showing (since when)
         private readonly Dictionary<ulong, Vector3> wtAim = new Dictionary<ulong, Vector3>();   // where they were looking when it opened
-        private static bool wtDebug;   // /wtdebug: say in the console what the tool does
+        private static bool wtDebug;   // /wtdebug: say what the tool does, in the server console and the admin's chat
+        private static ulong wtDebugBy;
+        private void WtDbg(string msg)
+        {
+            Puts("[wtdebug] " + msg);
+            var a = BasePlayer.FindByID(wtDebugBy); if (a != null && a.IsConnected) a.ChatMessage("<color=#A99FB8>[wtdebug] " + msg + "</color>");
+        }
 
         private static bool WtHolding(BasePlayer p) { var it = p?.GetActiveItem(); return it != null && it.info != null && it.info.shortname == WtTool; }
         // ours closes when the tool is put away
@@ -7859,9 +7865,10 @@ namespace Oxide.Plugins
             }
             var second = input.WasJustPressed(BUTTON.FIRE_SECONDARY); var primary = input.IsDown(BUTTON.FIRE_PRIMARY);
             if (!second && !primary) return;
+            if (wtDebug && p.userID == wtDebugBy && (second || input.WasJustPressed(BUTTON.FIRE_PRIMARY)) && !WtHolding(p)) { var it = p.GetActiveItem(); WtDbg($"click with {(it?.info == null ? "nothing" : it.info.shortname)} (the tool feature only watches {WtTool})"); }
             if (!WtHolding(p)) return;
             if (second) { WtShow(p); return; }
-            if (wtDebug && input.WasJustPressed(BUTTON.FIRE_PRIMARY)) { int pk; Puts($"[wtdebug] {p.displayName} clicked with the tool; base skin picked: " + (wtPick.TryGetValue(p.userID, out pk) && pk >= 0 ? WpSkinAt(pk)?.Name ?? "?" : "none")); }   // the same click opens Rust's menu; ours goes on top of it
+            if (wtDebug && input.WasJustPressed(BUTTON.FIRE_PRIMARY)) { int pk; WtDbg($"{p.displayName} clicked with the tool; base skin picked: " + (wtPick.TryGetValue(p.userID, out pk) && pk >= 0 ? WpSkinAt(pk)?.Name ?? "?" : "none")); }   // the same click opens Rust's menu; ours goes on top of it
             // note the block under the crosshair (at most 5 times a second while the button is held)
             float last; var now = Time.realtimeSinceStartup;
             if (wtLastNote.TryGetValue(p.userID, out last) && now - last < 0.2f) return;
@@ -7873,7 +7880,7 @@ namespace Oxide.Plugins
             wtHits[b.net.ID.Value] = new WtHitInfo { Player = p.userID, T = now, EyeY = eyes.y };
             // and the sure way: look at the block again just after Rust has put its wallpaper up, and swap whatever is new
             var before = new[] { WpOn(b, 0) ?? 0UL, WpOn(b, 1) ?? 0UL }; var who = p.userID; var eyeY = eyes.y;
-            if (wtDebug) Puts($"[wtdebug] tool click on {b.ShortPrefabName} #{b.net.ID.Value}: side 0 = {before[0]}, side 1 = {before[1]}");
+            if (wtDebug) WtDbg($"tool click on {b.ShortPrefabName} #{b.net.ID.Value}: side 0 = {before[0]}, side 1 = {before[1]}");
             foreach (var t in new[] { 0.3f, 0.8f, 1.5f, 2.5f }) timer.Once(t, () => WtSwapNew(b, before, who, eyeY));
             if (wtHits.Count > 512) foreach (var k in wtHits.Where(kv => now - kv.Value.T > 5f).Select(kv => kv.Key).ToList()) wtHits.Remove(k);
         }
@@ -7883,7 +7890,7 @@ namespace Oxide.Plugins
             int pick; if (!wtPick.TryGetValue(who, out pick) || pick < 0) return;
             var sk = WpSkinAt(pick); if (sk == null) return;
             var n = b.ShortPrefabName;
-            if (wtDebug) Puts($"[wtdebug] check {n} #{b.net.ID.Value}: side 0 = {WpOn(b, 0)}, side 1 = {WpOn(b, 1)}");
+            if (wtDebug) WtDbg($"check {n} #{b.net.ID.Value}: side 0 = {WpOn(b, 0)}, side 1 = {WpOn(b, 1)}");
             for (var side = 0; side < 2; side++)
             {
                 var now = WpOn(b, side) ?? 0UL;
@@ -7896,8 +7903,8 @@ namespace Oxide.Plugins
                 else return;
                 var id = WpIdFor(sk, place);
                 if (id == 0 || id == now) continue;
-                try { WpSetOn(b, id, side); if (wtDebug) Puts($"[wtdebug] {n} side {side}: Rust put up {now}, swapped to {sk.Name} {id}"); }
-                catch (Exception ex) { if (wtDebug) Puts("[wtdebug] swap failed: " + (ex.InnerException ?? ex).Message); }
+                try { WpSetOn(b, id, side); if (wtDebug) WtDbg($"{n} side {side}: Rust put up {now}, swapped to {sk.Name} {id}"); }
+                catch (Exception ex) { if (wtDebug) WtDbg("swap failed: " + (ex.InnerException ?? ex).Message); }
             }
         }
         // runs before Rust stores a wallpaper on a block; __0 is the wallpaper's skin ID
@@ -7907,9 +7914,9 @@ namespace Oxide.Plugins
             {
                 var s = wtSelf; if (s == null || wpInternal || __instance?.net == null) return;
                 WtHitInfo h; var found = s.wtHits.TryGetValue(__instance.net.ID.Value, out h);
-                if (wtDebug) s.Puts($"[wtdebug] SetWallpaper {__instance.ShortPrefabName} #{__instance.net.ID.Value} id {__0}: " + (!found ? "no tool click noted on this block" : $"clicked {Time.realtimeSinceStartup - h.T:0.00}s ago by {h.Player}"));
+                if (wtDebug) s.WtDbg($"SetWallpaper {__instance.ShortPrefabName} #{__instance.net.ID.Value} id {__0}: " + (!found ? "no tool click noted on this block" : $"clicked {Time.realtimeSinceStartup - h.T:0.00}s ago by {h.Player}"));
                 if (!found || Time.realtimeSinceStartup - h.T > 2f) return;
-                int pick; if (!s.wtPick.TryGetValue(h.Player, out pick) || pick < 0) { if (wtDebug) s.Puts("[wtdebug] that player hasn't picked a base skin"); return; }
+                int pick; if (!s.wtPick.TryGetValue(h.Player, out pick) || pick < 0) { if (wtDebug) s.WtDbg("that player hasn't picked a base skin"); return; }
                 var sk = s.WpSkinAt(pick); if (sk == null) return;
                 var n = __instance.ShortPrefabName; int place;
                 if (WpIsWall(n)) place = 1;
@@ -7918,7 +7925,7 @@ namespace Oxide.Plugins
                 else if (n.StartsWith("roof")) place = 8;
                 else return;
                 var id = WpIdFor(sk, place); if (id != 0) __0 = id;
-                if (wtDebug) s.Puts($"[wtdebug] swapped to {sk.Name} {id} (place {place})");
+                if (wtDebug) s.WtDbg($"swapped to {sk.Name} {id} (place {place})");
             }
             catch { }
         }
@@ -7977,7 +7984,9 @@ namespace Oxide.Plugins
         private void ChatWtDebug(BasePlayer player, string command, string[] args)
         {
             if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
-            wtDebug = !wtDebug; player.ChatMessage("Wallpaper Tool debug " + (wtDebug ? "ON: the server console shows what the tool does." : "OFF."));
+            wtDebug = !wtDebug; wtDebugBy = player.userID;
+            player.ChatMessage("Wallpaper Tool debug " + (wtDebug ? "ON: what the tool does shows here in chat (and in the server console)." : "OFF."));
+            if (wtDebug) { var it = player.GetActiveItem(); WtDbg($"holding: {(it?.info == null ? "nothing" : it.info.shortname)}; base skins: {(config.WpSkins?.Count ?? 0)}; tool feature on: {config.WtEnabled}; Harmony: {(wpHarmony != null ? "yes" : "no")}"); }
         }
         [ConsoleCommand("cropcircles.wptool")]
         private void CcWpTool(ConsoleSystem.Arg arg)
@@ -7987,7 +7996,7 @@ namespace Oxide.Plugins
             switch (a.Length > 0 ? a[0] : "")
             {
                 case "close": WtHide(p); return;
-                case "pick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { wtPick[p.userID] = n; if (wtDebug) Puts($"[wtdebug] {p.displayName} picked " + (n < 0 ? "RUST'S OWN" : WpSkinAt(n).Name)); if (n == -1) WtHide(p); else WtDraw(p); } return;   // RUST'S OWN: Rust's menu is underneath
+                case "pick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { wtPick[p.userID] = n; if (wtDebug) WtDbg($"{p.displayName} picked " + (n < 0 ? "RUST'S OWN" : WpSkinAt(n).Name)); if (n == -1) WtHide(p); else WtDraw(p); } return;   // RUST'S OWN: Rust's menu is underneath
                 case "page": if (a.Length > 1 && int.TryParse(a[1], out n)) { int pg; wtPage.TryGetValue(p.userID, out pg); wtPage[p.userID] = Math.Max(0, pg + n); WtDraw(p); } return;
             }
         }
