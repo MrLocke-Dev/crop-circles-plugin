@@ -7926,7 +7926,8 @@ namespace Oxide.Plugins
         {
             WtHide(p);
             var c = new CuiElementContainer();
-            c.Add(new CuiElement { Parent = "Overlay", Name = WtUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((WtX - 960) * AuK)} {F((1080 - WtY - WtH) * AuK)}", OffsetMax = $"{F((WtX + WtW - 960) * AuK)} {F((1080 - WtY) * AuK)}" } } });   // no cursor of its own: it uses Rust's menu's
+            // "Overall" is the layer above Rust's own menus: on "Overlay" ours showed on top but Rust's menu took the clicks
+            c.Add(new CuiElement { Parent = "Overall", Name = WtUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0", AnchorMax = "0.5 0", OffsetMin = $"{F((WtX - 960) * AuK)} {F((1080 - WtY - WtH) * AuK)}", OffsetMax = $"{F((WtX + WtW - 960) * AuK)} {F((1080 - WtY) * AuK)}" } } });   // no cursor of its own: it uses Rust's menu's
             AuPic(c, WtUi, "wt_panel.png", 0, 0, WtW, WtH);
             AuPic(c, WtUi, "logo.png", 12, 10, 40, 40);
             AuText(c, WtUi, config.WtTitle, 24, ColNeon, 62, 8, 400, 28, TextAnchor.MiddleLeft, FontMarker);
@@ -7985,7 +7986,7 @@ namespace Oxide.Plugins
             switch (a.Length > 0 ? a[0] : "")
             {
                 case "close": WtHide(p); return;
-                case "pick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { wtPick[p.userID] = n; if (n == -1) WtHide(p); else WtDraw(p); } return;   // RUST'S OWN: Rust's menu is underneath
+                case "pick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { wtPick[p.userID] = n; if (wtDebug) Puts($"[wtdebug] {p.displayName} picked " + (n < 0 ? "RUST'S OWN" : WpSkinAt(n).Name)); if (n == -1) WtHide(p); else WtDraw(p); } return;   // RUST'S OWN: Rust's menu is underneath
                 case "page": if (a.Length > 1 && int.TryParse(a[1], out n)) { int pg; wtPage.TryGetValue(p.userID, out pg); wtPage[p.userID] = Math.Max(0, pg + n); WtDraw(p); } return;
             }
         }
