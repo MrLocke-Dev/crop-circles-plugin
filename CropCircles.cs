@@ -7873,8 +7873,8 @@ namespace Oxide.Plugins
             wtHits[b.net.ID.Value] = new WtHitInfo { Player = p.userID, T = now, EyeY = eyes.y };
             // and the sure way: look at the block again just after Rust has put its wallpaper up, and swap whatever is new
             var before = new[] { WpOn(b, 0) ?? 0UL, WpOn(b, 1) ?? 0UL }; var who = p.userID; var eyeY = eyes.y;
-            timer.Once(0.3f, () => WtSwapNew(b, before, who, eyeY));
-            timer.Once(0.8f, () => WtSwapNew(b, before, who, eyeY));
+            if (wtDebug) Puts($"[wtdebug] tool click on {b.ShortPrefabName} #{b.net.ID.Value}: side 0 = {before[0]}, side 1 = {before[1]}");
+            foreach (var t in new[] { 0.3f, 0.8f, 1.5f, 2.5f }) timer.Once(t, () => WtSwapNew(b, before, who, eyeY));
             if (wtHits.Count > 512) foreach (var k in wtHits.Where(kv => now - kv.Value.T > 5f).Select(kv => kv.Key).ToList()) wtHits.Remove(k);
         }
         private void WtSwapNew(BuildingBlock b, ulong[] before, ulong who, float eyeY)
@@ -7883,6 +7883,7 @@ namespace Oxide.Plugins
             int pick; if (!wtPick.TryGetValue(who, out pick) || pick < 0) return;
             var sk = WpSkinAt(pick); if (sk == null) return;
             var n = b.ShortPrefabName;
+            if (wtDebug) Puts($"[wtdebug] check {n} #{b.net.ID.Value}: side 0 = {WpOn(b, 0)}, side 1 = {WpOn(b, 1)}");
             for (var side = 0; side < 2; side++)
             {
                 var now = WpOn(b, side) ?? 0UL;
