@@ -276,11 +276,11 @@ namespace Oxide.Plugins
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
             [JsonProperty("Pot grids: how much of the planter's square the pots spread across (metres; the planter is 2.7)")] public float PotGridSpan = 2.7f;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
-            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "plantpot.single";
+            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "";
             [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .1f;
             [JsonProperty("Pot grids: turn the tray upside down")] public bool PotGridTrayUpsideDown = false;
             [JsonProperty("Pot grids: pots stand on top of the tray (false = on the floor, inside it)")] public bool PotGridPotsOnTray = true;
-            [JsonProperty("Pot grids: pot height above the tray (metres; a little gap stops the two surfaces flickering)")] public float PotGridPotGap = .02f;
+            [JsonProperty("Pot grids: pot height above the tray (metres; a little gap stops the two surfaces flickering)")] public float PotGridPotGap = 0f;
             [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
             [JsonProperty("Pot grids: a hose round the pots from a fluid splitter at one corner (looks only)")] public bool PotGridHose = true;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
@@ -443,7 +443,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 61 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 62 };
 
         protected override void LoadConfig()
         {
@@ -831,6 +831,12 @@ namespace Oxide.Plugins
                 {
                     if (config.PotGridTray == "plantpot.single" && config.PotGridTrayHeight < .1f) config.PotGridTrayHeight = .1f;
                     config.ConfigVersion = 61; Puts("Config updated to version 61: pot grid saucers show 10 cm above the floor.");
+                }
+                if (config.ConfigVersion < 62)
+                {   // anything sunk into the floor flickers (the game hides it when its base is under the floor): saucers off
+                    if (config.PotGridTray == "plantpot.single") config.PotGridTray = "";
+                    config.PotGridPotGap = 0f;
+                    config.ConfigVersion = 62; Puts("Config updated to version 62: pot grid saucers off (sunk-in saucers flicker).");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
