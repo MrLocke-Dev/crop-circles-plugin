@@ -246,6 +246,7 @@ namespace Oxide.Plugins
             [JsonProperty("Top bud extra turn (degrees, added to the main bud turn)")] public float TopBudYaw = 45f;
             [JsonProperty("Top bud follows the main bud sideways position")] public bool TopFollowsMain = true;
             [JsonProperty("Show strain name in the UI when looking at a strain plant")] public bool AimLabel = true;
+            [JsonProperty("Strain name label's UI layer (Hud.Menu sits under Rust's menus and hold-E wheel; Overall is on top of everything)")] public string AimLayer = "Hud.Menu";
             [JsonProperty("Look-at label range (metres)")] public float AimRange = 3f;
             [JsonProperty("Show a label on ordinary hemp plants too")] public bool HomeGrownLabel = true;
             // Rust keeps its own plant panel shut while you hold a weapon or tool, so the label does too.
@@ -2175,7 +2176,7 @@ namespace Oxide.Plugins
             {
                 Image = { Color = "0 0 0 0" },
                 RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(x - w / 2)} {F(y - h / 2)}", OffsetMax = $"{F(x + w / 2)} {F(y + h / 2)}" }
-            }, "Overall", root);
+            }, string.IsNullOrEmpty(config.AimLayer) ? "Hud.Menu" : config.AimLayer, root);   // under Rust's menus and the hold-E wheel
             if (config.AimSolid)
                 c.Add(new CuiPanel
                 {
