@@ -246,7 +246,7 @@ namespace Oxide.Plugins
             [JsonProperty("Top bud extra turn (degrees, added to the main bud turn)")] public float TopBudYaw = 45f;
             [JsonProperty("Top bud follows the main bud sideways position")] public bool TopFollowsMain = true;
             [JsonProperty("Show strain name in the UI when looking at a strain plant")] public bool AimLabel = true;
-            [JsonProperty("Strain name label's UI layer (Hud.Menu sits under Rust's menus and hold-E wheel; Overall is on top of everything)")] public string AimLayer = "Hud.Menu";
+            [JsonProperty("Strain name label's UI layer (Hud is the lowest, under Rust's menus and hold-E wheel; then Hud.Menu, Overlay, Overall on top of everything)")] public string AimLayer = "Hud";
             [JsonProperty("Look-at label range (metres)")] public float AimRange = 3f;
             [JsonProperty("Show a label on ordinary hemp plants too")] public bool HomeGrownLabel = true;
             // Rust keeps its own plant panel shut while you hold a weapon or tool, so the label does too.
@@ -445,7 +445,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 63 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 64 };
 
         protected override void LoadConfig()
         {
@@ -845,6 +845,11 @@ namespace Oxide.Plugins
                     if (string.IsNullOrEmpty(config.PotGridTray)) config.PotGridTray = "plantpot.single";
                     if (config.PotGridPotGap == 0f) config.PotGridPotGap = .02f;
                     config.ConfigVersion = 63; Puts("Config updated to version 63: pot grid saucers back on, each attached to its pot.");
+                }
+                if (config.ConfigVersion < 64)
+                {   // Hud.Menu still drew over Rust's hold-E wheel: the lowest layer instead
+                    if (config.AimLayer == "Hud.Menu") config.AimLayer = "Hud";
+                    config.ConfigVersion = 64; Puts("Config updated to version 64: the strain name label is on the Hud layer.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -2176,7 +2181,7 @@ namespace Oxide.Plugins
             {
                 Image = { Color = "0 0 0 0" },
                 RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(x - w / 2)} {F(y - h / 2)}", OffsetMax = $"{F(x + w / 2)} {F(y + h / 2)}" }
-            }, string.IsNullOrEmpty(config.AimLayer) ? "Hud.Menu" : config.AimLayer, root);   // under Rust's menus and the hold-E wheel
+            }, string.IsNullOrEmpty(config.AimLayer) ? "Hud" : config.AimLayer, root);   // under Rust's menus and the hold-E wheel
             if (config.AimSolid)
                 c.Add(new CuiPanel
                 {
