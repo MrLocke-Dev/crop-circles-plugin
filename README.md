@@ -105,7 +105,7 @@ Holding E on a weed plant (or its buds) for a quarter of a second opens the **pl
 - **CLONE**: takes clones (lit only at the stages Rust allows).
 - **REMOVE**: removes a dying plant (lit only when it's dying).
 
-The X, any button or a movement key closes it. Rust's wheel still opens underneath on the player's own game; the server can't stop it. Config: `Plant menu: ...` (on/off, how long E is held). Designed on the canvas board "Plant menu".
+Like Rust's wheel it stays open only while E is held: keep E held, click a button, and let go of E to close it (the X, any button, a movement key, or walking away from the plant close it too). Rust's wheel still opens underneath on the player's own game; the server can't stop it. Config: `Plant menu: ...` (on/off, how long E is held). Designed on the canvas board "Plant menu".
 
 ## 4. Things to fill in
 

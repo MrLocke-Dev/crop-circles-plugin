@@ -1035,7 +1035,7 @@ namespace Oxide.Plugins
 
         private void OnPlayerDisconnected(BasePlayer player)
         {
-            pmHeld.Remove(player.userID); pmPlant.Remove(player.userID);
+            pmHeld.Remove(player.userID); PmHide(player);
             aimShowing.Remove(player.userID);
             aimMisses.Remove(player.userID);
             shownThisSession.Remove(player.userID);
@@ -9329,6 +9329,8 @@ namespace Oxide.Plugins
             var id = p.userID;
             if (pmPlant.ContainsKey(id) && (input.WasJustPressed(BUTTON.FORWARD) || input.WasJustPressed(BUTTON.BACKWARD) || input.WasJustPressed(BUTTON.LEFT) || input.WasJustPressed(BUTTON.RIGHT) || input.WasJustPressed(BUTTON.JUMP)))
                 PmHide(p);
+            // like Rust's wheel, it's open for as long as E is held
+            if (pmPlant.ContainsKey(id) && input.WasJustReleased(BUTTON.USE)) { if (wtDebug && id == wtDebugBy) WtDbg("E let go: plant menu closed"); PmHide(p); return; }
             if (!input.WasJustPressed(BUTTON.USE) || pmPlant.ContainsKey(id)) return;
             // the server only hears about a key when it changes, so don't wait for more input: look again once the hold time is up
             var plant = PlantUnderCrosshair(p, 0);
@@ -9404,10 +9406,26 @@ namespace Oxide.Plugins
                 AuText(c, PmUi, (string)rows[i][1], 12, ColMuted, 30, y + 34, 230, 18, TextAnchor.MiddleLeft, FontRegular);
                 AuBtn(c, PmUi, on ? "au_btn_w.png" : "au_sq.png", (string)rows[i][2], 14, on ? ColOnGreen : ColMuted, on ? "cropcircles.plant " + rows[i][3] : null, PmW - 16 - 14 - 120, y + 15, 120, 34);
             }
-            AuText(c, PmUi, "Hold E on a plant to open this", 12, ColMuted, 16, PmH - 16 - 22, PmW - 32, 22, TextAnchor.MiddleCenter, FontRegular);
+            AuText(c, PmUi, "Keep E held and click · let go of E to close", 12, ColMuted, 16, PmH - 16 - 22, PmW - 32, 22, TextAnchor.MiddleCenter, FontRegular);
             CuiHelper.AddUi(p, c);
+            // a back-up for a missed key change: close it once E is up, the plant is gone or the player is away from it
+            Timer old; if (pmWatch.TryGetValue(p.userID, out old)) old?.Destroy();
+            var nid = g.net.ID.Value;
+            pmWatch[p.userID] = timer.Every(0.25f, () =>
+            {
+                ulong cur;
+                if (p == null || !p.IsConnected || !pmPlant.TryGetValue(p.userID, out cur) || cur != nid) { PmHide(p); return; }
+                var e = BaseNetworkable.serverEntities.Find(new NetworkableId(nid)) as GrowableEntity;
+                if (e == null || e.IsDestroyed || (e.transform.position - p.eyes.position).magnitude > 5f || p.IsDead() || p.serverInput == null || !p.serverInput.IsDown(BUTTON.USE)) PmHide(p);
+            });
         }
-        private void PmHide(BasePlayer p) { if (p == null) return; pmPlant.Remove(p.userID); CuiHelper.DestroyUi(p, PmUi); }
+        private readonly Dictionary<ulong, Timer> pmWatch = new Dictionary<ulong, Timer>();
+        private void PmHide(BasePlayer p)
+        {
+            if (p == null) return;
+            Timer t; if (pmWatch.TryGetValue(p.userID, out t)) { t?.Destroy(); pmWatch.Remove(p.userID); }
+            pmPlant.Remove(p.userID); CuiHelper.DestroyUi(p, PmUi);
+        }
         [ConsoleCommand("cropcircles.plant")]
         private void CcPlant(ConsoleSystem.Arg arg)
         {
