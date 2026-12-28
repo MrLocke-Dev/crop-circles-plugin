@@ -8398,7 +8398,6 @@ namespace Oxide.Plugins
                             lift = Mathf.Max(lift, high);
                             var target = pos + rot * new Vector3(-half + i * step, high / 2f + .005f, -half + j * step);
                             tray.transform.SetPositionAndRotation(target - tr * bc, tr);
-                            tray.SetFlag(BaseEntity.Flags.Locked, true);
                             tray.SendNetworkUpdateImmediate();
                             if (tray.net != null) deco.Add(tray.net.ID.Value);
                         }
