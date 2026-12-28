@@ -284,7 +284,6 @@ namespace Oxide.Plugins
             [JsonProperty("Pot grids: attach each tray to the pot on it (the game then shows or hides them together, instead of the sunk tray flickering)")] public bool PotGridTrayAttach = true;
             [JsonProperty("Pot grids: pot height above the top of the tray (metres; below 0 the pot sits down inside it)")] public float PotGridPotGap = -.18f;
             [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
-            [JsonProperty("Pot grids: a hose round the pots from a fluid splitter at one corner (looks only)")] public bool PotGridHose = true;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
             [JsonProperty("Small furnaces: Workshop skin on every small furnace (0 = off)")] public ulong FurnaceSkin = 3862566605;
             [JsonProperty("Sleeping bags: Workshop skin on every sleeping bag (beach towels and beds left alone) (0 = off)")] public ulong SleepingBagSkin = 3862569070;
@@ -8387,7 +8386,7 @@ namespace Oxide.Plugins
         // planter back, so one planter never turns into a pile of pots. Sets are kept in a data file through restarts.
         private Dictionary<ulong, List<ulong>> pgSets = new Dictionary<ulong, List<ulong>>();   // set: its pots
         private readonly Dictionary<ulong, ulong> pgOf = new Dictionary<ulong, ulong>();          // pot, tray, barrel: its set
-        private Dictionary<ulong, List<ulong>> pgDeco = new Dictionary<ulong, List<ulong>>();     // set: its trays and hose barrel
+        private Dictionary<ulong, List<ulong>> pgDeco = new Dictionary<ulong, List<ulong>>();     // set: its trays
 
         private void PgLoad()
         {
@@ -8480,16 +8479,13 @@ namespace Oxide.Plugins
                         if (config.PotGridTrayAttach && tray != null && !tray.IsDestroyed) { tray.SetParent(pot, true, true); tray.SendNetworkUpdateImmediate(); }
                     }
                 if (set.Count == 0) return;
-                if (config.PotGridHose) PgHose(pos, rot, half, step, lift, owner, pots, deco);
                 pgSets[set[0]] = set; foreach (var id in set) pgOf[id] = set[0];
                 if (deco.Count > 0) { pgDeco[set[0]] = deco; foreach (var id in deco) pgOf[id] = set[0]; }
                 PgSave();
             }
         }
 
-        // looks only: a fluid splitter at one corner and a hose from it right round the grid and snaking between the rows,
-        // plugged into the first pot (Rust draws it as a real hose)
-        // is the floor, foundation or roof under this spot wallpapered (either side counts: the top side's number varies)?
+        // is the floor, foundation or roof under this spot wallpapered on top?
         private bool PgOnWallpaper(Vector3 pos)
         {
             RaycastHit hit;
@@ -8500,89 +8496,6 @@ namespace Oxide.Plugins
             for (var side = 0; side < 2; side++) { var on = WpOn(b, side); if (on != null && on.Value != 0 && !ceilings.Contains(on.Value)) return true; }
             return false;
         }
-        // admins: /hoseinfo while looking at something with a hose or wire plugged into it: prints everything Rust stored
-        // for that line (both ends), so the pot grid's hose can be made the same way
-        [ChatCommand("hoseinfo")]
-        private void ChatHoseInfo(BasePlayer player, string command, string[] args)
-        {
-            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
-            RaycastHit hit;
-            if (!Physics.Raycast(player.eyes.position, player.eyes.HeadForward(), out hit, 8f, LayerMask.GetMask("Deployed", "Construction", "Default"))) { player.ChatMessage("Look at something with a hose plugged in."); return; }
-            var io = PgIo(hit.GetEntity()) ?? hit.GetEntity() as IOEntity;
-            if (io == null) { player.ChatMessage("That has no hose or wire sockets."); return; }
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine($"[hoseinfo] {io.ShortPrefabName} ({io.GetType().Name}) at {io.transform.position}");
-            Action<string, IOEntity.IOSlot[]> dump = (what, slots) =>
-            {
-                if (slots == null) return;
-                for (var i = 0; i < slots.Length; i++)
-                {
-                    var sl = slots[i]; if (sl == null) continue;
-                    var to = sl.connectedTo?.Get(true);
-                    sb.AppendLine($"  {what}[{i}] type {sl.type} handle {sl.handlePosition} connected to {(to == null ? "nothing" : to.ShortPrefabName + " slot " + sl.connectedToSlot)}");
-                    foreach (var f in sl.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
-                    {
-                        var v = f.GetValue(sl); string text;
-                        var arr = v as Array;
-                        if (arr != null) { var items = new List<string>(); foreach (var o in arr) { items.Add(o == null ? "null" : o.ToString()); if (items.Count >= 6) break; } text = $"[{arr.Length}] " + string.Join(" | ", items); }
-                        else text = v == null ? "null" : v.ToString();
-                        sb.AppendLine($"    {f.Name} = {text}");
-                    }
-                }
-            };
-            dump("input", io.inputs); dump("output", io.outputs);
-            Puts(sb.ToString());
-            Interface.Oxide.DataFileSystem.WriteObject(Name + "_HoseInfo", sb.ToString().Split('\n'));
-            player.ChatMessage("Hose info is in the server console and in oxide/data/CropCircles_HoseInfo.json.");
-        }
-        // the pot's hose socket: the pot itself, or an IO part on it
-        private static IOEntity PgIo(BaseEntity e)
-        {
-            var io = e as IOEntity; if (io != null && io.inputs != null && io.inputs.Length > 0) return io;
-            if (e?.children != null) foreach (var ch in e.children) { var c = ch as IOEntity; if (c != null && c.inputs != null && c.inputs.Length > 0) return c; }
-            io = e?.GetComponentInChildren<IOEntity>(); return io != null && io.inputs != null && io.inputs.Length > 0 ? io : null;
-        }
-        private void PgHose(Vector3 pos, Quaternion rot, float half, float step, float lift, ulong owner, List<BaseEntity> pots, List<ulong> deco)
-        {
-            try
-            {
-                var n = Mathf.RoundToInt(Mathf.Sqrt(pots.Count)); if (n * n != pots.Count || n == 0) { PrintWarning("Pot grids: no hose (the grid isn't complete)."); return; }
-                var edge = half + step * .5f + .05f;
-                var splitter = PgSpawn(PgPrefab("fluid.splitter"), pos + rot * new Vector3(-edge - .2f, 0f, -half), rot, owner) as IOEntity;
-                if (splitter == null) { PrintWarning("Pot grids: the hose's fluid splitter couldn't be placed."); return; }
-                if (splitter.net != null) deco.Add(splitter.net.ID.Value);
-                if (splitter.outputs == null || splitter.outputs.Length == 0) { PrintWarning("Pot grids: no hose (the fluid splitter has no outputs)."); return; }
-                // pot to pot along each row, back and forth (pots were made row by row: index i * n + j)
-                var order = new List<BaseEntity>();
-                for (var j = 0; j < n; j++)
-                    for (var k = 0; k < n; k++) { var i = j % 2 == 0 ? k : n - 1 - k; order.Add(pots[i * n + j]); }
-                var last = PgIo(order[order.Count - 1]);
-                if (last == null) { PrintWarning($"Pot grids: no hose (Rust's plant pot has no hose socket the plugin can find: {order[order.Count - 1].GetType().Name})."); return; }
-                var outSlot = splitter.outputs[0]; var inSlot = last.inputs[0];
-                var low = lift + .03f;   // along the floor between pots
-                var pts = new List<Vector3> { outSlot.handlePosition };
-                Func<Vector3, Vector3> local = w => splitter.transform.InverseTransformPoint(w);
-                foreach (var pot in order)
-                {
-                    var io = PgIo(pot);
-                    var socket = io != null ? io.transform.TransformPoint(io.inputs[0].handlePosition) : pot.transform.position + Vector3.up * (lift + .1f);
-                    var foot = new Vector3(socket.x, pos.y + low, socket.z);
-                    pts.Add(local(foot)); pts.Add(local(socket));   // up into each pot's socket
-                    if (pot != order[order.Count - 1]) pts.Add(local(foot));   // and back down to the next
-                }
-                outSlot.connectedTo.Set(last); outSlot.connectedToSlot = 0; outSlot.linePoints = pts.ToArray();
-                foreach (var f in new[] { "slackLevels", "lineAnchors" })
-                {
-                    var fi = outSlot.GetType().GetField(f); if (fi == null || !fi.FieldType.IsArray) continue;
-                    var el = fi.FieldType.GetElementType();
-                    fi.SetValue(outSlot, Array.CreateInstance(el, el == typeof(float) ? pts.Count : 0));
-                }
-                inSlot.connectedTo.Set(splitter); inSlot.connectedToSlot = 0;
-                splitter.MarkDirtyForceUpdateOutputs(); splitter.SendNetworkUpdate(); last.SendNetworkUpdate();
-            }
-            catch (Exception ex) { PrintWarning("Pot grids: the hose couldn't be laid: " + ex.Message); }
-        }
-
         private object CanPickupEntity(BasePlayer player, BaseEntity entity)
         {
             ulong key; List<ulong> set;
@@ -8599,7 +8512,7 @@ namespace Oxide.Plugins
 
         // ---- admins: /potgrid opens a panel to tune the grid; REBUILD re-lays the grid you're looking at ----
         private const string PgUi = "CropCircles.PotGridUi";
-        private const float PgW = 470, PgH = 530;
+        private const float PgW = 470, PgH = 480;
         private readonly Dictionary<ulong, string> pgNote = new Dictionary<ulong, string>();
         [ChatCommand("potgrid")]
         private void ChatPotGrid(BasePlayer player, string command, string[] args)
@@ -8626,14 +8539,13 @@ namespace Oxide.Plugins
                 new[] { "POT HEIGHT", $"{Mathf.RoundToInt(config.PotGridPotGap * 100):+0;-0;0} cm", "pots" },
                 new[] { "ON WALLPAPER", $"+{Mathf.RoundToInt(config.PotGridWallpaperLift * 100)} cm", "wplift" },
                 new[] { "SAUCERS", saucers ? "ON" : "OFF", "saucers" },
-                new[] { "HOSE", config.PotGridHose ? "ON" : "OFF", "hose" },
             };
             for (var i = 0; i < rows.Length; i++)
             {
                 float y = 76 + i * 50;
                 AuBox(c, PgUi, "#2A2433", 16, y, PgW - 32, 42);   // solid row, the skins' purple
                 AuText(c, PgUi, rows[i][0], 14, ColMuted, 30, y, 140, 42, TextAnchor.MiddleLeft);
-                var toggle = rows[i][2] == "saucers" || rows[i][2] == "hose";
+                var toggle = rows[i][2] == "saucers";
                 if (toggle)
                     AuBtn(c, PgUi, rows[i][1] == "ON" ? "au_btn_w.png" : "au_sq.png", rows[i][1], 14, rows[i][1] == "ON" ? ColOnGreen : ColText, "cropcircles.potgrid " + rows[i][2], PgW - 16 - 14 - 110, y + 6, 110, 30);
                 else
@@ -8662,7 +8574,6 @@ namespace Oxide.Plugins
                 case "wplift": config.PotGridWallpaperLift = Mathf.Clamp((float)Math.Round(config.PotGridWallpaperLift + d * .01f, 2), 0f, .2f); break;
                 case "pots": config.PotGridPotGap = Mathf.Clamp((float)Math.Round(config.PotGridPotGap + d * .01f, 2), -.3f, .3f); break;
                 case "saucers": config.PotGridTray = string.IsNullOrEmpty(config.PotGridTray) ? "plantpot.single" : ""; break;
-                case "hose": config.PotGridHose = !config.PotGridHose; break;
                 default: return;
             }
             SaveConfig();
