@@ -8596,12 +8596,23 @@ namespace Oxide.Plugins
             if (list.Count > 0) { var mid = Vector2.zero; foreach (var v in list) mid += v; mid /= list.Count; for (var k = 0; k < list.Count; k++) list[k] -= mid; }
             return list;
         }
+        // Rust lets a planter go down at any angle: the pots line up with the floor, foundation or roof under them instead
+        // (a triangle in 30 degree steps, so an edge runs along a wall; square ones in 90 degree steps)
+        private static Quaternion PgSnap(Vector3 pos, Quaternion rot, float steps)
+        {
+            RaycastHit hit;
+            if (!Physics.Raycast(pos + Vector3.up * .5f, Vector3.down, out hit, 1.5f, LayerMask.GetMask("Construction"))) return rot;
+            var b = hit.GetEntity() as BuildingBlock; if (b == null) return rot;
+            var baseYaw = b.transform.eulerAngles.y; var yaw = rot.eulerAngles.y;
+            var snapped = baseYaw + Mathf.Round(Mathf.DeltaAngle(baseYaw, yaw) / steps) * steps;
+            return Quaternion.Euler(0f, snapped, 0f);
+        }
         private void PgReplace(PlanterBox planter, string kind)
         {
             if (planter.GetParentEntity() != null) return;   // on a boat or train: leave it
             var path = PgPrefab("plantpot.single");
             if (string.IsNullOrEmpty(path)) { PrintWarning("Pot grids: Rust's single plant pot wasn't found; large planters stay as they are."); return; }
-            var t = planter.transform; var pos = t.position; var rot = t.rotation; var owner = planter.OwnerID;
+            var t = planter.transform; var pos = t.position; var rot = PgSnap(pos, t.rotation, kind == "triangle" ? 30f : 90f); var owner = planter.OwnerID;
             NextTick(() =>
             {
                 if (planter == null || planter.IsDestroyed) return;
