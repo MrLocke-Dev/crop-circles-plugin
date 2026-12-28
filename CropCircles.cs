@@ -6931,6 +6931,7 @@ namespace Oxide.Plugins
         private TimeSpan KitWait(BasePlayer p, KitDef k)
         {
             Dictionary<string, DateTime> mine; DateTime last;
+            if (IsAdmin(p)) return TimeSpan.Zero;   // admins claim any kit as often as they like
             if (k.CooldownHours <= 0 || !kitClaims.TryGetValue(p.userID, out mine) || !mine.TryGetValue(k.Key, out last)) return TimeSpan.Zero;
             var left = last.AddHours(k.CooldownHours) - DateTime.UtcNow;
             return left > TimeSpan.Zero ? left : TimeSpan.Zero;

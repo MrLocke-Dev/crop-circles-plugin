@@ -115,6 +115,10 @@ The first load is the real compile check. The lines most likely to need a tweak 
 
 Send me the console error and I'll fix it.
 
+## Kits for admins
+
+Admins (the `cropcircles.admin` permission) have no kit cooldowns: every kit shows Ready and can be claimed again straight away. Players keep the normal timers.
+
 ## Commands
 
 Player: `/info` (toggle panel), `/shop`, `/rules`, `/grow`, `/wipe`
