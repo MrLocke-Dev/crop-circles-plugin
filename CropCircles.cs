@@ -276,9 +276,9 @@ namespace Oxide.Plugins
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 4 gives 16)")] public int PotGrid = 4;
             [JsonProperty("Pot grids: how much of the planter's square the pots spread across (metres; the planter is 2.7)")] public float PotGridSpan = 2.7f;
-            [JsonProperty("Pot grids: a placed small planter becomes 2 rows of 4 single plant pots")] public bool PotGridSmall = true;
-            [JsonProperty("Pot grids: small planter rows turned 90 degrees (if they come out across it)")] public bool PotGridSmallTurn = false;
-            [JsonProperty("Pot grids: a placed triangle planter becomes rows of 4, 3, 2 and 1 single plant pots")] public bool PotGridTriangle = true;
+            [JsonProperty("Pot grids: a placed small planter becomes a row of 4 single plant pots")] public bool PotGridSmall = true;
+            [JsonProperty("Pot grids: small planter row turned 90 degrees (if it comes out across it)")] public bool PotGridSmallTurn = false;
+            [JsonProperty("Pot grids: a placed triangle planter becomes rows of 3, 2 and 1 single plant pots")] public bool PotGridTriangle = true;
             [JsonProperty("Pot grids: triangle point the other way (if the rows come out backwards)")] public bool PotGridTriangleFlip = false;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
             [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "plantpot.single";
@@ -8563,7 +8563,7 @@ namespace Oxide.Plugins
             foreach (var c in e.GetComponents<GroundWatch>()) UnityEngine.Object.DestroyImmediate(c);
             foreach (var c in e.GetComponents<DestroyOnGroundMissing>()) UnityEngine.Object.DestroyImmediate(c);
         }
-        // which planters become pots: large (grid size x grid size), small (2 rows of 4), triangle (rows of 4, 3, 2, 1)
+        // which planters become pots: large (grid size x grid size), small (one row of 4), triangle (rows of 3, 2, 1)
         private string PgKindOf(PlanterBox planter)
         {
             if (planter == null) return null;
@@ -8580,14 +8580,14 @@ namespace Oxide.Plugins
             if (kind == "small")
             {
                 var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / 4f;
-                for (var i = 0; i < 4; i++) for (var j = 0; j < 2; j++) list.Add(config.PotGridSmallTurn ? new Vector2((j - .5f) * step, (i - 1.5f) * step) : new Vector2((i - 1.5f) * step, (j - .5f) * step));
+                for (var i = 0; i < 4; i++) list.Add(config.PotGridSmallTurn ? new Vector2(0f, (i - 1.5f) * step) : new Vector2((i - 1.5f) * step, 0f));   // one row of 4
             }
             else if (kind == "triangle")
             {
                 // rows across x, the point towards +z (the grid's turn is set from the planter's own shape); centred on the
-                // average spot, which for rows of 4, 3, 2, 1 is the middle of the triangle round them
+                // average spot, which for rows of 3, 2, 1 is the middle of the triangle round them
                 var step = triStep > 0f ? triStep : Mathf.Clamp(config.PotGridSpan, 1f, 3f) / 4f; var h = step * 0.866f;
-                for (var r = 0; r < 4; r++) { var count = 4 - r; for (var i = 0; i < count; i++) list.Add(new Vector2((i - (count - 1) / 2f) * step, r * h)); }
+                for (var r = 0; r < 3; r++) { var count = 3 - r; for (var i = 0; i < count; i++) list.Add(new Vector2((i - (count - 1) / 2f) * step, r * h)); }
                 var avg = Vector2.zero; foreach (var v in list) avg += v; avg /= list.Count;
                 for (var k = 0; k < list.Count; k++) list[k] -= avg;
                 return list;
@@ -8606,7 +8606,7 @@ namespace Oxide.Plugins
             return list;
         }
         // a triangle planter: its own shape says where it points. The long side of its box is a side of the triangle; a
-        // ray down near each end of the short side finds which end is wide (the base). The pots go in rows of 4, 3, 2, 1
+        // ray down near each end of the short side finds which end is wide (the base). The pots go in rows of 3, 2, 1
         // from the base to the point, spaced to fit inside it, centred on the middle of the triangle.
         private void PgTriangle(PlanterBox planter, ref Vector3 pos, ref Quaternion rot, ref float step)
         {
@@ -8626,8 +8626,8 @@ namespace Oxide.Plugins
             if (dir.sqrMagnitude > .001f) rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
             var centre = t.TransformPoint(b.center - upAxis * (point * high / 6f));   // the middle of the triangle is a third of the way up
             pos = new Vector3(centre.x, pos.y, centre.z);
-            // rows of 4 spaced s fit a triangle of side 3s + 2 x 1.73 x the pot's radius (0.25 m); 15 cm for the rim
-            step = Mathf.Clamp((side - .3f - .87f) / 3f, .4f, Mathf.Clamp(config.PotGridSpan, 1f, 3f) / 4f);
+            // rows of 3 spaced s fit a triangle of side 2s + 2 x 1.73 x the pot's radius (0.25 m); 15 cm for the rim
+            step = Mathf.Clamp((side - .3f - .87f) / 2f, .5f, .9f);
             if (wtDebug) WtDbg($"triangle planter: side {side:0.00} m along {(alongX ? "x" : "z")}, wide end {(plus ? "+" : "")}{(minus ? "-" : "")} -> point {(point > 0 ? "+" : "-")}, pots {step:0.00} m apart");
         }
 
