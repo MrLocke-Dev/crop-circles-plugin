@@ -1917,6 +1917,7 @@ namespace Oxide.Plugins
                 if (real != null && player != null) NextTick(() => BushCall(real, "TakeClones", player));
                 return false;
             }
+            if (!pgCloning && player != null && pgOf.Count > 0) PgCloneSoon(plant, player);   // a pot grid: clone the lot
             return null;
         }
 
@@ -8748,6 +8749,46 @@ namespace Oxide.Plugins
             catch (Exception ex) { PrintWarning("Pot grids: cropping the grid stopped: " + (ex.InnerException ?? ex).Message); }
             finally { pgHarvesting = false; }
             if (done > 0) player.ChatMessage($"Cropped {done} more from the rest of the pot grid.");
+        }
+
+        // clones taken from one pot in a grid: the same for every other plant in the grid that can be cloned
+        private static bool pgCloning;
+        private readonly Dictionary<ulong, float> pgCloneAt = new Dictionary<ulong, float>();
+        private void PgCloneSoon(GrowableEntity plant, BasePlayer player)
+        {
+            var pot = plant?.GetParentEntity(); ulong key;
+            if (pot?.net == null || !pgOf.TryGetValue(pot.net.ID.Value, out key)) return;
+            float last; var now = Time.realtimeSinceStartup;
+            if (pgCloneAt.TryGetValue(key, out last) && now - last < 1f) return;
+            pgCloneAt[key] = now;
+            var pots = PgPotsOf(pot);
+            timer.Once(.2f, () => PgCloneAll(pots, plant, player));
+        }
+        private void PgCloneAll(List<BaseEntity> pots, GrowableEntity first, BasePlayer player)
+        {
+            if (player == null || pots == null) return;
+            var take = typeof(GrowableEntity).GetMethods(AuFlags).FirstOrDefault(m => m.Name == "TakeClones" && m.GetParameters().Length >= 1 && m.GetParameters()[0].ParameterType == typeof(BasePlayer));
+            if (take == null) { PrintWarning("Pot grids: Rust's clone method wasn't found, so only one pot was cloned."); return; }
+            var can = typeof(GrowableEntity).GetMethods(AuFlags).FirstOrDefault(m => m.Name == "CanClone" && m.GetParameters().Length == 0 && m.ReturnType == typeof(bool));
+            var done = 0;
+            pgCloning = true;
+            try
+            {
+                foreach (var other in pots)
+                {
+                    if (other == null || other.IsDestroyed || other.children == null) continue;
+                    foreach (var g in other.children.OfType<GrowableEntity>().ToList())
+                    {
+                        if (g == null || g.IsDestroyed || g == first || (g.net != null && budIds.Contains(g.net.ID.Value))) continue;
+                        try { if (can != null && !(bool)can.Invoke(g, null)) continue; } catch { continue; }
+                        var args = new object[take.GetParameters().Length]; args[0] = player;
+                        for (var k = 1; k < args.Length; k++) { var pt = take.GetParameters()[k]; args[k] = pt.HasDefaultValue ? pt.DefaultValue : (pt.ParameterType.IsValueType ? Activator.CreateInstance(pt.ParameterType) : null); }
+                        try { take.Invoke(g, args); done++; } catch (Exception ex) { PrintWarning("Pot grids: clone failed: " + (ex.InnerException ?? ex).Message); }
+                    }
+                }
+            }
+            finally { pgCloning = false; }
+            if (done > 0) player.ChatMessage($"Took clones from {done} more plants in the pot grid.");
         }
 
         // every large planter item shows the pot grid icon (in inventories, boxes and loot; Rust's crafting menu keeps its own)
