@@ -8500,6 +8500,41 @@ namespace Oxide.Plugins
             for (var side = 0; side < 2; side++) { var on = WpOn(b, side); if (on != null && on.Value != 0 && !ceilings.Contains(on.Value)) return true; }
             return false;
         }
+        // admins: /hoseinfo while looking at something with a hose or wire plugged into it: prints everything Rust stored
+        // for that line (both ends), so the pot grid's hose can be made the same way
+        [ChatCommand("hoseinfo")]
+        private void ChatHoseInfo(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            RaycastHit hit;
+            if (!Physics.Raycast(player.eyes.position, player.eyes.HeadForward(), out hit, 8f, LayerMask.GetMask("Deployed", "Construction", "Default"))) { player.ChatMessage("Look at something with a hose plugged in."); return; }
+            var io = PgIo(hit.GetEntity()) ?? hit.GetEntity() as IOEntity;
+            if (io == null) { player.ChatMessage("That has no hose or wire sockets."); return; }
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"[hoseinfo] {io.ShortPrefabName} ({io.GetType().Name}) at {io.transform.position}");
+            Action<string, IOEntity.IOSlot[]> dump = (what, slots) =>
+            {
+                if (slots == null) return;
+                for (var i = 0; i < slots.Length; i++)
+                {
+                    var sl = slots[i]; if (sl == null) continue;
+                    var to = sl.connectedTo?.Get(true);
+                    sb.AppendLine($"  {what}[{i}] type {sl.type} handle {sl.handlePosition} connected to {(to == null ? "nothing" : to.ShortPrefabName + " slot " + sl.connectedToSlot)}");
+                    foreach (var f in sl.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                    {
+                        var v = f.GetValue(sl); string text;
+                        var arr = v as Array;
+                        if (arr != null) { var items = new List<string>(); foreach (var o in arr) { items.Add(o == null ? "null" : o.ToString()); if (items.Count >= 6) break; } text = $"[{arr.Length}] " + string.Join(" | ", items); }
+                        else text = v == null ? "null" : v.ToString();
+                        sb.AppendLine($"    {f.Name} = {text}");
+                    }
+                }
+            };
+            dump("input", io.inputs); dump("output", io.outputs);
+            Puts(sb.ToString());
+            Interface.Oxide.DataFileSystem.WriteObject(Name + "_HoseInfo", sb.ToString().Split('\n'));
+            player.ChatMessage("Hose info is in the server console and in oxide/data/CropCircles_HoseInfo.json.");
+        }
         // the pot's hose socket: the pot itself, or an IO part on it
         private static IOEntity PgIo(BaseEntity e)
         {
