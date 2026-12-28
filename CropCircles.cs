@@ -1137,15 +1137,13 @@ namespace Oxide.Plugins
         {
             var player = arg.Player();
             if (player != null && !IsAdmin(player)) return;
-            var clone = ItemManager.FindItemDefinition("clone.hemp");
-            var bag = clone?.worldModelPrefab?.resourcePath;
-            var lines = new List<string> { $"clone.hemp drops as: {bag ?? "(none found)"}" };
-            if (!string.IsNullOrEmpty(bag))
-                foreach (var d in ItemManager.itemList.Where(d => d != null && d.worldModelPrefab?.resourcePath == bag).OrderBy(d => d.shortname))
+            var bag = BagKey(ItemManager.FindItemDefinition("clone.hemp"));
+            var lines = new List<string> { $"clone.hemp drops as: {(bag == "" ? "the plain red bag (no model of its own)" : bag)}; buds are made from {budItem}. Items that drop the same ('ok' = does nothing in a player's hands):" };
+            foreach (var d in ItemManager.itemList.Where(d => d != null && BagKey(d) == bag).OrderBy(d => d.shortname))
                 {
                     var craft = d.Blueprint != null && d.Blueprint.userCraftable;
                     var deploy = d.GetComponent<ItemModDeployable>() != null;
-                    lines.Add($"  {d.shortname}  ({d.displayName?.english}){(craft ? "  craftable" : "")}{(deploy ? "  deployable" : "")}  stack {d.stackable}  category {d.category}");
+                    lines.Add($"  {(BagHarmless(d) ? "ok " : "   ")} {d.shortname}  ({d.displayName?.english}){(craft ? "  craftable" : "")}{(deploy ? "  deployable" : "")}  stack {d.stackable}  category {d.category}");
                 }
             var text = string.Join("\n", lines);
             if (player != null) player.ConsoleMessage(text); else Puts(text);
@@ -1547,16 +1545,23 @@ namespace Oxide.Plugins
                 budPlantable = ItemManager.FindItemDefinition(want)?.GetComponent<ItemModDeployable>() != null;
                 return want;
             }
-            var bag = ItemManager.FindItemDefinition("clone.hemp")?.worldModelPrefab?.resourcePath;
-            if (string.IsNullOrEmpty(bag)) { PrintWarning("Buds: couldn't read the clone's red bag; buds stay bleach."); return "bleach"; }
-            var same = ItemManager.itemList.Where(d => d != null && d.shortname != "clone.hemp" && d.worldModelPrefab?.resourcePath == bag).ToList();
-            var free = same.FirstOrDefault(d => d.GetComponent<ItemModDeployable>() == null && (d.Blueprint == null || !d.Blueprint.userCraftable) && !d.shortname.StartsWith("seed."));
+            // the clone has no world model of its own: Rust drops anything like that as its plain red bag
+            var bag = BagKey(ItemManager.FindItemDefinition("clone.hemp"));
+            var same = ItemManager.itemList.Where(d => d != null && d.shortname != "clone.hemp" && BagKey(d) == bag).OrderBy(d => d.shortname).ToList();
+            var free = same.FirstOrDefault(BagHarmless);
             if (free != null) { Puts($"Buds are made from {free.shortname} ({free.displayName?.english}): they drop as the clone's red bag."); return free.shortname; }
             var clone = same.FirstOrDefault(d => d.shortname.StartsWith("clone."));
             if (clone != null) { budPlantable = true; Puts($"Buds are made from {clone.shortname}: they drop as the clone's red bag (planting buds is blocked)."); return clone.shortname; }
             PrintWarning("Buds: no other item drops as the clone's red bag (run cropcircles.bagitems); buds stay bleach.");
             return "bleach";
         }
+        // what an item looks like dropped: its world model's path, or "" for none (the plain red bag)
+        private static string BagKey(ItemDefinition d) => d?.worldModelPrefab != null && d.worldModelPrefab.isValid ? d.worldModelPrefab.resourcePath : "";
+        // an item that does nothing in a player's hands: not placed, held, worn, eaten or crafted, not a seed or a blueprint
+        private static bool BagHarmless(ItemDefinition d) => d != null && d.GetComponent<ItemModDeployable>() == null && d.GetComponent<ItemModEntity>() == null
+            && d.GetComponent<ItemModWearable>() == null && d.GetComponent<ItemModConsume>() == null && d.GetComponent<ItemModConsumable>() == null
+            && (d.Blueprint == null || !d.Blueprint.userCraftable) && !d.shortname.StartsWith("seed.") && !d.shortname.StartsWith("clone.") && !d.shortname.Contains("blueprint")
+            && d.category != ItemCategory.Weapon && d.category != ItemCategory.Tool && d.category != ItemCategory.Ammunition && d.category != ItemCategory.Attire;
         // buds made before the switch (another item, the same strain name) become the new item, same amount, same place
         private void BudConvert(Item item)
         {

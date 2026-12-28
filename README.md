@@ -166,7 +166,7 @@ Harvesting a hemp plant gives that strain's **Buds** (e.g. "OG Kush Buds"; plain
 | White Widow | 145 |
 | Home Grown | 56 |
 
-Buds carry the strain's name and the plugin's own icon (`images/buds_*.png`). The item they're made from decides what they look like dropped on the floor, and a plugin can't change that, so `Buds: item they are made from` is `auto`: the plugin picks an item that drops as the same red bag as a clone (one nobody can craft or place, else another crop's clone, and then planting buds is blocked), and says which in the console. `cropcircles.bagitems` lists every such item. Buds made before (bleach) turn into the new item when a player logs in or they're moved. Different strains never stack together.
+Buds carry the strain's name and the plugin's own icon (`images/buds_*.png`). The item they're made from decides what they look like dropped on the floor, and a plugin can't change that, so `Buds: item they are made from` is `auto`: the plugin picks an item that, like a clone, has no dropped model of its own and so drops as Rust's plain red bag (one that does nothing in a player's hands: not placed, held, worn, eaten or crafted; else another crop's clone, and then planting buds is blocked), and says which in the console. `cropcircles.bagitems` lists every such item. Buds made before (bleach) turn into the new item when a player logs in or they're moved. Different strains never stack together.
 
 **Selling** (on Silk Road at a dealer PC) uses UK deals, so bigger deals pay less per gram (1 scrap = £1):
 
