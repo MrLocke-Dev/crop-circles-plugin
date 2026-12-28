@@ -166,7 +166,7 @@ Harvesting a hemp plant gives that strain's **Buds** (e.g. "OG Kush Buds"; plain
 | White Widow | 145 |
 | Home Grown | 56 |
 
-Buds are Rust's unused `bleach` item with the strain's name and the plugin's own icon (`images/buds_*.png`), so nobody can get them any other way. Different strains never stack together.
+Buds carry the strain's name and the plugin's own icon (`images/buds_*.png`). The item they're made from decides what they look like dropped on the floor, and a plugin can't change that, so `Buds: item they are made from` is `auto`: the plugin picks an item that drops as the same red bag as a clone (one nobody can craft or place, else another crop's clone, and then planting buds is blocked), and says which in the console. `cropcircles.bagitems` lists every such item. Buds made before (bleach) turn into the new item when a player logs in or they're moved. Different strains never stack together.
 
 **Selling** (on Silk Road at a dealer PC) uses UK deals, so bigger deals pay less per gram (1 scrap = £1):
 
@@ -440,11 +440,11 @@ that item (kept in `oxide/data/CropCircles_SkinBox.json`, cleared each wipe). Co
 
 ## Pot grids
 
-A large planter, once placed, is taken away and a 5 x 5 grid of single plant pots goes in the same square, turned the same
-way: 25 plants where Rust's planter holds 9. Every large planter item shows the pot grid icon (`images/icon_potgrid.png`) in
+A large planter, once placed, is taken away and a 4 x 4 grid of single plant pots goes in the same square, turned the same
+way: 16 plants where Rust's planter holds 9. A **small planter** becomes 2 rows of 4 pots, and a **triangle planter** becomes rows of 4, 3, 2 and 1 (10 pots); both work the same way and give their own planter back when picked up (config: `Pot grids: a placed small planter…` / `…triangle planter…`, plus a switch each to turn the rows if they come out the wrong way). Every large planter item shows the pot grid icon (`images/icon_potgrid.png`) in
 inventories, boxes and loot; Rust's crafting menu draws its icons from the game's own files, so it keeps Rust's planter
 picture. The grid works like one planter: plant a seed or clone in any pot and the other empty pots are planted too (with the same item from your inventory, until it runs out), and crop one ripe plant and every other ripe plant in the grid is cropped (buds and all). Take clones from one plant and clones are taken from every other plant in the grid that can be cloned. The pots are a set: picking up any one picks up the whole set and gives the large planter back (every pot must
-be empty first), so a planter never turns into 25 loose pots. Sets are kept in `oxide/data/CropCircles_PotGrids.json`.
+be empty first), so a planter never turns into 16 loose pots. Sets are kept in `oxide/data/CropCircles_PotGrids.json`.
 On a boat or train it stays a planter. Each pot can stand on or in a tray: any deployable set by its short name, sunk into the floor so only its top shows (how much shows, upside down or not, and whether the pots stand on it or inside it are settings). By default it's a second plant pot sunk into the floor so only its top 20 cm shows, with the pot set 18 cm down into it, looking like a terracotta saucer, attached to the pot standing in it: on its own, a sunk pot flickers, because the game hides an object whose base is under the floor. (The tuna can lamp stood on a post, and a ceiling light's shade swings on its cord.) The saucers belong to the set and go when it's picked up. Config: `Pot grids: ...` (grid size, 0 = off; the icon file; the tray item). Admins can tune it in game with `/potgrid`: grid size, fill (how much of the square the pots spread across), saucer height, pot height (above the saucers), on wallpaper (how much higher the whole grid sits on a floor, foundation or roof with wallpaper), saucers on/off, saved as you change them, and every change re-lays the grid you're looking at (if its pots are empty).
 
 

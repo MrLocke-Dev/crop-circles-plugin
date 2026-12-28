@@ -1,10 +1,10 @@
 # The Pot Grid Planter's inventory icon (images/icon_potgrid.png, 256x256): Rust's item-icon look (the object seen from a
-# three-quarter angle above, corner towards you, on a clear background) with a 5 x 5 grid of single plant pots in the
+# three-quarter angle above, corner towards you, on a clear background) with a 4 x 4 grid of single plant pots in the
 # large planter's square. Drawn far to near so the front pots overlap the back ones.
 import os, math, cairocffi as cairo
 from PIL import Image
 G = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(G)
-N, SP = 5, 0.54                      # pots per side, spacing (metres)
+N, SP = 4, 0.675                     # pots per side, spacing (metres)
 RB, RT, H, RIM, RR = .17, .23, .34, .05, .255   # bottom radius, top radius, height, rim height, rim radius
 EL, YAW = math.radians(32), math.radians(45)
 W = 1024; S = 300                    # canvas, pixels per metre

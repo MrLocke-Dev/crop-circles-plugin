@@ -259,7 +259,7 @@ namespace Oxide.Plugins
             [JsonProperty("Picture for ordinary hemp plants")] public string HomeGrownImage = "strain_home_grown.png";
             [JsonProperty("Inventory icon for ordinary hemp clones (blank = Rust's own)")] public string HomeGrownIcon = "icon_home_grown.png";
             [JsonProperty("Buds: give buds when a hemp plant is harvested")] public bool HarvestBuds = true;
-            [JsonProperty("Buds: item they are made from (an item players can't get otherwise)")] public string BudItem = "bleach";
+            [JsonProperty("Buds: item they are made from (auto = one that drops as the clone's red bag; or an item short name)")] public string BudItem = "auto";
             [JsonProperty("Buds: name ({name} = strain name)")] public string BudsNameFormat = "{name} Buds";
             [JsonProperty("Buds: keep the cloth a harvest normally gives")] public bool BudsKeepCloth = true;
             [JsonProperty("ScrapCoin: starting / average price in scrap")] public float CoinBasePrice = 100f;
@@ -274,8 +274,12 @@ namespace Oxide.Plugins
             [JsonProperty("Shops: the Crop Circles layer over the shop screen of vending machines and the Outpost / Bandit Camp shops")] public bool ShopsEnabled = true;
             [JsonProperty("Vending machines: Workshop skin on every vending machine, players' and the monuments' (Outpost, Bandit Camp...) (0 = off)")] public ulong VendingSkin = 3862543593;
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
-            [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
+            [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 4 gives 16)")] public int PotGrid = 4;
             [JsonProperty("Pot grids: how much of the planter's square the pots spread across (metres; the planter is 2.7)")] public float PotGridSpan = 2.7f;
+            [JsonProperty("Pot grids: a placed small planter becomes 2 rows of 4 single plant pots")] public bool PotGridSmall = true;
+            [JsonProperty("Pot grids: small planter rows turned 90 degrees (if they come out across it)")] public bool PotGridSmallTurn = false;
+            [JsonProperty("Pot grids: a placed triangle planter becomes rows of 4, 3, 2 and 1 single plant pots")] public bool PotGridTriangle = true;
+            [JsonProperty("Pot grids: triangle point the other way (if the rows come out backwards)")] public bool PotGridTriangleFlip = false;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
             [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "plantpot.single";
             [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .2f;
@@ -445,7 +449,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 64 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 66 };
 
         protected override void LoadConfig()
         {
@@ -851,6 +855,13 @@ namespace Oxide.Plugins
                     if (config.AimLayer == "Hud.Menu") config.AimLayer = "Hud";
                     config.ConfigVersion = 64; Puts("Config updated to version 64: the strain name label is on the Hud layer.");
                 }
+                if (config.ConfigVersion < 66)
+                {   // the LED grow light is gone; dropped buds look like the clone's red bag (not a bleach bottle); 4 x 4 pot grids
+                    config.Kits?.FirstOrDefault(k => k != null && k.Key == "grower")?.Items?.RemoveAll(x => x != null && x.Item == "ledlight");
+                    if (config.BudItem == "bleach") config.BudItem = "auto";
+                    if (config.PotGrid == 5) config.PotGrid = 4;
+                    config.ConfigVersion = 66; Puts("Config updated to version 66: buds drop as a red bag, pot grids are 4 x 4.");
+                }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -970,6 +981,7 @@ namespace Oxide.Plugins
             LoadPanelImages();
             ApplyInstantCraft();
             SetBudStackSize();
+            foreach (var p in BasePlayer.activePlayerList.ToList()) BudConvertPlayer(p);   // buds made before the red bag switch
             // give ImageLibrary a moment to have its copies ready, then preload for everyone already online
             timer.Once(5f, () => { foreach (var p in BasePlayer.activePlayerList) PreloadImages(p); });
             RebuildAllBuds();
@@ -1019,6 +1031,7 @@ namespace Oxide.Plugins
         {
             timer.Once(2f, () => PreloadImages(player));
             timer.Once(3f, () => SkinPlayerItems(player));     // the outfit skins on what they wear
+            timer.Once(3f, () => BudConvertPlayer(player));    // buds made before the red bag switch
         }
 
         private readonly HashSet<ulong> wokeThisSession = new HashSet<ulong>();
@@ -1332,7 +1345,8 @@ namespace Oxide.Plugins
             SkinDefaultItem(item);                              // vending machines, boxes, furnaces, bags get the Crop Circles skin
             if (NameDeskItem(item)) return;
             if (PgIsItem(item)) { uint pc; if (iconCrc.TryGetValue("potgrid", out pc) && GetItemIcon(item) != pc) { SetItemIcon(item, pc); RefreshIconLater(item); } return; }
-            if (item?.info != null && item.info.shortname == config.BudItem)
+            if (item?.info != null && budDef != null && item.info.shortname != budItem && (item.info.shortname == "bleach" || item.info.shortname == config.BudItem)) { var old = item; NextTick(() => BudConvert(old)); return; }
+            if (item?.info != null && item.info.shortname == budItem)
             {
                 var bs = BudStrain(item);
                 uint bc;
@@ -1371,7 +1385,7 @@ namespace Oxide.Plugins
         private object CanStackItem(Item item, Item targetItem)
         {
             // different strains' buds never merge
-            if (item?.info != null && targetItem?.info != null && item.info.shortname == config.BudItem && targetItem.info.shortname == config.BudItem
+            if (item?.info != null && targetItem?.info != null && item.info.shortname == budItem && targetItem.info.shortname == budItem
                 && (item.name != targetItem.name)) return false;
             if (item?.info == null || targetItem?.info == null || item.info.shortname != "clone.hemp" || targetItem.info.shortname != "clone.hemp") return null;
             if (IconMember() == null) return null;
@@ -1519,12 +1533,64 @@ namespace Oxide.Plugins
         // ---- Buds ----
         // Buds are an unused item (bleach by default) given the strain's name ("OG Kush Buds") and the plugin's own icon.
         private ItemDefinition budDef;
+        private string budItem = "bleach";   // the item buds are made from now (config "auto" picks it at load)
+        private bool budPlantable;           // that item could be planted (another crop's clone): planting it is blocked
+        // A dropped item looks like its item's world model, drawn by each player's game: a plugin can't change it, only
+        // choose the item. "auto" picks one that drops as the same red bag as a hemp clone: first one nobody can craft or
+        // place, else another crop's clone (planting buds is then blocked). Nothing found: bleach, as before.
+        private string BudPickItem()
+        {
+            budPlantable = false;
+            var want = (config.BudItem ?? "").Trim();
+            if (!string.IsNullOrEmpty(want) && want != "auto")
+            {
+                budPlantable = ItemManager.FindItemDefinition(want)?.GetComponent<ItemModDeployable>() != null;
+                return want;
+            }
+            var bag = ItemManager.FindItemDefinition("clone.hemp")?.worldModelPrefab?.resourcePath;
+            if (string.IsNullOrEmpty(bag)) { PrintWarning("Buds: couldn't read the clone's red bag; buds stay bleach."); return "bleach"; }
+            var same = ItemManager.itemList.Where(d => d != null && d.shortname != "clone.hemp" && d.worldModelPrefab?.resourcePath == bag).ToList();
+            var free = same.FirstOrDefault(d => d.GetComponent<ItemModDeployable>() == null && (d.Blueprint == null || !d.Blueprint.userCraftable) && !d.shortname.StartsWith("seed."));
+            if (free != null) { Puts($"Buds are made from {free.shortname} ({free.displayName?.english}): they drop as the clone's red bag."); return free.shortname; }
+            var clone = same.FirstOrDefault(d => d.shortname.StartsWith("clone."));
+            if (clone != null) { budPlantable = true; Puts($"Buds are made from {clone.shortname}: they drop as the clone's red bag (planting buds is blocked)."); return clone.shortname; }
+            PrintWarning("Buds: no other item drops as the clone's red bag (run cropcircles.bagitems); buds stay bleach.");
+            return "bleach";
+        }
+        // buds made before the switch (another item, the same strain name) become the new item, same amount, same place
+        private void BudConvert(Item item)
+        {
+            if (item?.info == null || budDef == null || item.info.shortname == budItem || string.IsNullOrEmpty(item.name)) return;
+            if (item.info.shortname != "bleach" && item.info.shortname != config.BudItem) return;
+            if (!config.Strains.Any(x => x != null && BudName(x) == item.name) && BudName(HomeGrown()) != item.name) return;
+            var box = item.parent; var slot = item.position; var amount = item.amount; var name = item.name;
+            var fresh = ItemManager.CreateByName(budItem, amount); if (fresh == null) return;
+            fresh.name = name;
+            item.RemoveFromContainer(); item.Remove();
+            if (box == null || !fresh.MoveToContainer(box, slot) && !fresh.MoveToContainer(box)) { var owner = box?.playerOwner; if (owner != null) owner.GiveItem(fresh); else fresh.Remove(); }
+        }
+        private void BudConvertPlayer(BasePlayer p)
+        {
+            if (p?.inventory == null) return;
+            foreach (var box in new[] { p.inventory.containerMain, p.inventory.containerBelt })
+                if (box?.itemList != null) foreach (var it in box.itemList.ToList()) BudConvert(it);
+        }
+        // buds made from another crop's clone can't be planted
+        private object CanBuild(Planner planner, Construction prefab, Construction.Target target)
+        {
+            if (!budPlantable || planner == null) return null;
+            var it = planner.GetItem();
+            if (BudStrain(it) == null) return null;
+            planner.GetOwnerPlayer()?.ChatMessage("Buds can't be planted. Plant a clone or a seed.");
+            return false;
+        }
         private int budStackBefore;
 
         private void SetBudStackSize()
         {
-            budDef = ItemManager.FindItemDefinition(config.BudItem);
-            if (budDef == null) { PrintWarning($"Buds item '{config.BudItem}' not found; buds are off."); return; }
+            budItem = BudPickItem();
+            budDef = ItemManager.FindItemDefinition(budItem);
+            if (budDef == null) { PrintWarning($"Buds item '{budItem}' not found; buds are off."); return; }
             budStackBefore = budDef.stackable;
             if (config.BudStackSize > 0) budDef.stackable = config.BudStackSize;
         }
@@ -1533,7 +1599,7 @@ namespace Oxide.Plugins
 
         private Strain BudStrain(Item item)
         {
-            if (item?.info == null || item.info.shortname != config.BudItem || string.IsNullOrEmpty(item.name)) return null;
+            if (item?.info == null || item.info.shortname != budItem || string.IsNullOrEmpty(item.name)) return null;
             var s = config.Strains.FirstOrDefault(x => x != null && BudName(x) == item.name);
             if (s != null) return s;
             return BudName(HomeGrown()) == item.name ? HomeGrown() : null;
@@ -1569,7 +1635,7 @@ namespace Oxide.Plugins
 
         private Item CreateBudItem(Strain strain, int amount)
         {
-            var item = ItemManager.CreateByName(config.BudItem, amount);
+            var item = ItemManager.CreateByName(budItem, amount);
             if (item == null) return null;
             item.name = BudName(strain);
             uint crc;
@@ -1733,7 +1799,7 @@ namespace Oxide.Plugins
         private void OnEntityBuilt(Planner planner, GameObject go)
         {
             var planter = go?.ToBaseEntity() as PlanterBox;
-            if (planter != null && planter.ShortPrefabName == "planter.large.deployed") { PgReplace(planter); return; }
+            if (planter != null) { var kind = PgKindOf(planter); if (kind != null) { PgReplace(planter, kind); return; } }
             var plant = go?.ToBaseEntity() as GrowableEntity;
 
             if (plant == null || plant.net == null) return;
@@ -8462,6 +8528,8 @@ namespace Oxide.Plugins
                 if (kv.Value.Count == 0) { pgSets.Remove(kv.Key); continue; }
                 foreach (var id in kv.Value) { pgOf[id] = kv.Key; PgNoGroundCheck(BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity); }
             }
+            pgKind = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, string>>(Name + "_PotGridKind") ?? new Dictionary<ulong, string>();
+            foreach (var k in pgKind.Keys.ToList()) if (!pgSets.ContainsKey(k)) pgKind.Remove(k);
             pgDeco = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, List<ulong>>>(Name + "_PotGridDeco") ?? new Dictionary<ulong, List<ulong>>();
             foreach (var kv in pgDeco.ToList())
             {
@@ -8470,7 +8538,9 @@ namespace Oxide.Plugins
                 foreach (var id in kv.Value) { pgOf[id] = kv.Key; PgNoGroundCheck(BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity); }
             }
         }
-        private void PgSave() { Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGrids", pgSets); Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGridDeco", pgDeco); }
+        private void PgSave() { Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGrids", pgSets); Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGridDeco", pgDeco); Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGridKind", pgKind); }
+        private Dictionary<ulong, string> pgKind = new Dictionary<ulong, string>();   // set: small or triangle (none = large)
+        private string PgKind(ulong key) { string k; return pgKind.TryGetValue(key, out k) ? k : "large"; }
         private void PgKillDeco(ulong key)
         {
             List<ulong> d; if (!pgDeco.TryGetValue(key, out d)) return; pgDeco.Remove(key);
@@ -8493,9 +8563,42 @@ namespace Oxide.Plugins
             foreach (var c in e.GetComponents<GroundWatch>()) UnityEngine.Object.DestroyImmediate(c);
             foreach (var c in e.GetComponents<DestroyOnGroundMissing>()) UnityEngine.Object.DestroyImmediate(c);
         }
-        private void PgReplace(PlanterBox planter)
+        // which planters become pots: large (grid size x grid size), small (2 rows of 4), triangle (rows of 4, 3, 2, 1)
+        private string PgKindOf(PlanterBox planter)
         {
-            var n = config.PotGrid; if (n <= 0 || planter.GetParentEntity() != null) return;   // on a boat or train: leave it
+            if (planter == null) return null;
+            if (config.PotGrid > 0 && planter.PrefabName == PgPrefab("planter.large")) return "large";
+            if (config.PotGridSmall && planter.PrefabName == PgPrefab("planter.small")) return "small";
+            if (config.PotGridTriangle && planter.PrefabName == PgPrefab("planter.triangle")) return "triangle";
+            return null;
+        }
+        private static string PgItemOf(string kind) => kind == "small" ? "planter.small" : kind == "triangle" ? "planter.triangle" : "planter.large";
+        // where each pot goes, across (x) and along (z) the planter, centred on the planter's middle
+        private List<Vector2> PgLayout(string kind)
+        {
+            var list = new List<Vector2>();
+            if (kind == "small")
+            {
+                var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / 4f;
+                for (var i = 0; i < 4; i++) for (var j = 0; j < 2; j++) list.Add(config.PotGridSmallTurn ? new Vector2((j - .5f) * step, (i - 1.5f) * step) : new Vector2((i - 1.5f) * step, (j - .5f) * step));
+            }
+            else if (kind == "triangle")
+            {
+                var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / 4f; var h = step * 0.866f;
+                for (var r = 0; r < 4; r++) { var count = 4 - r; for (var i = 0; i < count; i++) list.Add(new Vector2((i - (count - 1) / 2f) * step, r * h)); }
+                if (config.PotGridTriangleFlip) for (var k = 0; k < list.Count; k++) list[k] = new Vector2(list[k].x, -list[k].y);
+            }
+            else
+            {
+                var n = Mathf.Clamp(config.PotGrid, 1, 9); var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / n; var half = (n - 1) * step / 2f;
+                for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) list.Add(new Vector2(-half + i * step, -half + j * step));
+            }
+            if (list.Count > 0) { var mid = Vector2.zero; foreach (var v in list) mid += v; mid /= list.Count; for (var k = 0; k < list.Count; k++) list[k] -= mid; }
+            return list;
+        }
+        private void PgReplace(PlanterBox planter, string kind)
+        {
+            if (planter.GetParentEntity() != null) return;   // on a boat or train: leave it
             var path = PgPrefab("plantpot.single");
             if (string.IsNullOrEmpty(path)) { PrintWarning("Pot grids: Rust's single plant pot wasn't found; large planters stay as they are."); return; }
             var t = planter.transform; var pos = t.position; var rot = t.rotation; var owner = planter.OwnerID;
@@ -8503,47 +8606,46 @@ namespace Oxide.Plugins
             {
                 if (planter == null || planter.IsDestroyed) return;
                 planter.Kill();
-                PgBuild(pos, rot, owner);
+                PgBuild(pos, rot, owner, kind);
             });
         }
-        private void PgBuild(Vector3 pos, Quaternion rot, ulong owner)
+        private void PgBuild(Vector3 pos, Quaternion rot, ulong owner, string kind = "large")
         {
             if (PgOnWallpaper(pos)) pos += Vector3.up * config.PotGridWallpaperLift;   // wallpaper sits a little above the floor
-            var n = Mathf.Clamp(config.PotGrid, 1, 9); var path = PgPrefab("plantpot.single"); if (string.IsNullOrEmpty(path)) return;
-            var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / n; var half = (n - 1) * step / 2f;   // each pot in the middle of its cell
+            var path = PgPrefab("plantpot.single"); if (string.IsNullOrEmpty(path)) return;
+            var spots = PgLayout(kind); var count = spots.Count; if (count == 0) return;
             {
                 var deco = new List<ulong>();
                 // trays: one under each pot (the config's item), centred, laid flat if asked; the pots sit on top
                 var lift = 0f; var trayPath = string.IsNullOrEmpty(config.PotGridTray) ? null : PgPrefab(config.PotGridTray);
-                var trays = new BaseEntity[n * n];
+                var trays = new BaseEntity[count];
                 if (!string.IsNullOrEmpty(config.PotGridTray) && trayPath == null) PrintWarning($"Pot grids: '{config.PotGridTray}' isn't a deployable item, so no trays.");
                 if (trayPath != null)
-                    for (var i = 0; i < n; i++)
-                        for (var j = 0; j < n; j++)
+                    for (var k = 0; k < count; k++)
                         {
                             var tray = PgSpawn(trayPath, pos, rot, owner); if (tray == null) continue;
                             var tr = config.PotGridTrayFlat ? rot * Quaternion.Euler(-90f, 0f, 0f) : config.PotGridTrayUpsideDown ? rot * Quaternion.Euler(180f, 0f, 0f) : rot;
                             var bc = tray.bounds.center; var bs = tray.bounds.size; var high = config.PotGridTrayFlat ? bs.z : bs.y;
                             var show = Mathf.Clamp(config.PotGridTrayHeight, .005f, high);   // sunk: only its top shows above the floor
                             if (config.PotGridPotsOnTray) lift = Mathf.Max(lift, show);
-                            var target = pos + rot * new Vector3(-half + i * step, show - high / 2f, -half + j * step);
+                            var target = pos + rot * new Vector3(spots[k].x, show - high / 2f, spots[k].y);
                             tray.transform.SetPositionAndRotation(target - tr * bc, tr);
                             tray.SendNetworkUpdateImmediate();
                             if (tray.net != null) deco.Add(tray.net.ID.Value);
-                            trays[i * n + j] = tray;
+                            trays[k] = tray;
                         }
                 var set = new List<ulong>(); var pots = new List<BaseEntity>();
-                for (var i = 0; i < n; i++)
-                    for (var j = 0; j < n; j++)
+                for (var k = 0; k < count; k++)
                     {
-                        var pot = PgSpawn(path, pos + rot * new Vector3(-half + i * step, lift + config.PotGridPotGap, -half + j * step), rot, owner);
+                        var pot = PgSpawn(path, pos + rot * new Vector3(spots[k].x, lift + config.PotGridPotGap, spots[k].y), rot, owner);
                         if (pot?.net == null) continue;
                         set.Add(pot.net.ID.Value); pots.Add(pot);
-                        var tray = trays[i * n + j];   // attached to its pot: the game shows or hides them together
+                        var tray = trays[k];   // attached to its pot: the game shows or hides them together
                         if (config.PotGridTrayAttach && tray != null && !tray.IsDestroyed) { tray.SetParent(pot, true, true); tray.SendNetworkUpdateImmediate(); }
                     }
                 if (set.Count == 0) return;
                 pgSets[set[0]] = set; foreach (var id in set) pgOf[id] = set[0];
+                if (kind != "large") pgKind[set[0]] = kind;
                 if (deco.Count > 0) { pgDeco[set[0]] = deco; foreach (var id in deco) pgOf[id] = set[0]; }
                 PgSave();
             }
@@ -8568,8 +8670,9 @@ namespace Oxide.Plugins
             if (pots.Any(e => e.children != null && e.children.Any(c => c is GrowableEntity)))
             { player.ChatMessage("Empty every pot in this set first: picking one up picks up the whole set, as one large planter."); return false; }
             foreach (var e in pots) { pgOf.Remove(e.net.ID.Value); e.Kill(); }
+            var kind = PgKind(key); pgKind.Remove(key);
             pgSets.Remove(key); PgKillDeco(key); PgSave();
-            var item = PgMakeItem(1);
+            var item = kind == "large" ? PgMakeItem(1) : ItemManager.CreateByName(PgItemOf(kind), 1);
             if (item != null) player.GiveItem(item, BaseEntity.GiveItemReason.PickedUp);
             return false;   // we did the pickup: the whole set, as one large planter
         }
@@ -8647,7 +8750,7 @@ namespace Oxide.Plugins
         // re-lays the grid under the admin's crosshair with the current settings (its pots must be empty)
         private string PgRebuild(BasePlayer p)
         {
-            if (config.PotGrid <= 0) return "Saved. Grid size is OFF: new large planters stay planters.";
+            if (config.PotGrid <= 0 && !config.PotGridSmall && !config.PotGridTriangle) return "Saved. Pot grids are OFF: new planters stay planters.";
             RaycastHit hit;
             if (!Physics.Raycast(p.eyes.position, p.eyes.HeadForward(), out hit, 12f, LayerMask.GetMask("Deployed", "Construction", "Default")))
                 return "Saved. You're not looking at a pot grid, so nothing was rebuilt.";
@@ -8661,10 +8764,11 @@ namespace Oxide.Plugins
             // the floor under the middle of the grid
             RaycastHit floor; var y = pots.Min(x => x.transform.position.y);
             foreach (var x in pots) { pgOf.Remove(x.net.ID.Value); x.Kill(); }
+            var kind = PgKind(key); pgKind.Remove(key);
             pgSets.Remove(key); PgKillDeco(key);
             if (Physics.Raycast(centre + Vector3.up * .5f, Vector3.down, out floor, 2f, LayerMask.GetMask("Construction", "Terrain", "World"))) y = floor.point.y;
             var at = new Vector3(centre.x, y, centre.z);
-            NextTick(() => PgBuild(at, rot, owner));
+            NextTick(() => PgBuild(at, rot, owner, kind));
             return "Saved and rebuilt the grid you're looking at.";
         }
 
