@@ -8487,37 +8487,50 @@ namespace Oxide.Plugins
 
         // looks only: a fluid splitter at one corner and a hose from it right round the grid and snaking between the rows,
         // plugged into the first pot (Rust draws it as a real hose)
+        // the pot's hose socket: the pot itself, or an IO part on it
+        private static IOEntity PgIo(BaseEntity e)
+        {
+            var io = e as IOEntity; if (io != null && io.inputs != null && io.inputs.Length > 0) return io;
+            if (e?.children != null) foreach (var ch in e.children) { var c = ch as IOEntity; if (c != null && c.inputs != null && c.inputs.Length > 0) return c; }
+            io = e?.GetComponentInChildren<IOEntity>(); return io != null && io.inputs != null && io.inputs.Length > 0 ? io : null;
+        }
         private void PgHose(Vector3 pos, Quaternion rot, float half, float step, float lift, ulong owner, List<BaseEntity> pots, List<ulong> deco)
         {
             try
             {
-                var edge = half + step * .5f + .05f;   // just outside the outer pots
-                var barrel = PgSpawn(PgPrefab("fluid.splitter"), pos + rot * new Vector3(-edge - .2f, 0f, -edge - .2f), rot, owner) as IOEntity;
-                if (barrel == null) { PrintWarning("Pot grids: the hose's fluid splitter couldn't be placed."); return; }
-                if (barrel.net != null) deco.Add(barrel.net.ID.Value);
-                var first = pots.FirstOrDefault() as IOEntity;
-                if (first == null || barrel.outputs == null || barrel.outputs.Length == 0 || first.inputs == null || first.inputs.Length == 0)
-                { PrintWarning($"Pot grids: no hose (splitter outputs {barrel.outputs?.Length ?? 0}, pot is {(first == null ? "not an IO entity" : "inputs " + (first.inputs?.Length ?? 0))})."); return; }
-                var y = lift + .04f;
-                var path = new List<Vector3>();   // in the grid's own space
-                path.Add(new Vector3(-edge, y, -edge));
-                path.Add(new Vector3(edge, y, -edge)); path.Add(new Vector3(edge, y, edge)); path.Add(new Vector3(-edge, y, edge));   // round the outside
-                var rows = Mathf.RoundToInt(half * 2 / step);
-                for (var r = rows - 1; r >= 0; r--)   // then back and forth between the rows, ending by the first pot
-                {
-                    var z = -half + (r + .5f) * step;
-                    path.Add(new Vector3((rows - r) % 2 == 1 ? -edge : edge, y, z));
-                    path.Add(new Vector3((rows - r) % 2 == 1 ? edge : -edge, y, z));
-                }
-                path.Add(new Vector3(-half, y, -half + step * .5f));
-                var outSlot = barrel.outputs[0]; var inSlot = first.inputs[0];
+                var n = Mathf.RoundToInt(Mathf.Sqrt(pots.Count)); if (n * n != pots.Count || n == 0) { PrintWarning("Pot grids: no hose (the grid isn't complete)."); return; }
+                var edge = half + step * .5f + .05f;
+                var splitter = PgSpawn(PgPrefab("fluid.splitter"), pos + rot * new Vector3(-edge - .2f, 0f, -half), rot, owner) as IOEntity;
+                if (splitter == null) { PrintWarning("Pot grids: the hose's fluid splitter couldn't be placed."); return; }
+                if (splitter.net != null) deco.Add(splitter.net.ID.Value);
+                if (splitter.outputs == null || splitter.outputs.Length == 0) { PrintWarning("Pot grids: no hose (the fluid splitter has no outputs)."); return; }
+                // pot to pot along each row, back and forth (pots were made row by row: index i * n + j)
+                var order = new List<BaseEntity>();
+                for (var j = 0; j < n; j++)
+                    for (var k = 0; k < n; k++) { var i = j % 2 == 0 ? k : n - 1 - k; order.Add(pots[i * n + j]); }
+                var last = PgIo(order[order.Count - 1]);
+                if (last == null) { PrintWarning($"Pot grids: no hose (Rust's plant pot has no hose socket the plugin can find: {order[order.Count - 1].GetType().Name})."); return; }
+                var outSlot = splitter.outputs[0]; var inSlot = last.inputs[0];
+                var low = lift + .03f;   // along the floor between pots
                 var pts = new List<Vector3> { outSlot.handlePosition };
-                foreach (var g in path) pts.Add(barrel.transform.InverseTransformPoint(pos + rot * g));
-                pts.Add(barrel.transform.InverseTransformPoint(first.transform.TransformPoint(inSlot.handlePosition)));
-                outSlot.connectedTo.Set(first); outSlot.connectedToSlot = 0; outSlot.linePoints = pts.ToArray();
-                var slack = outSlot.GetType().GetField("slackLevels"); if (slack != null && slack.FieldType == typeof(float[])) slack.SetValue(outSlot, new float[pts.Count]);
-                inSlot.connectedTo.Set(barrel); inSlot.connectedToSlot = 0;
-                barrel.MarkDirtyForceUpdateOutputs(); barrel.SendNetworkUpdate(); first.SendNetworkUpdate();
+                Func<Vector3, Vector3> local = w => splitter.transform.InverseTransformPoint(w);
+                foreach (var pot in order)
+                {
+                    var io = PgIo(pot);
+                    var socket = io != null ? io.transform.TransformPoint(io.inputs[0].handlePosition) : pot.transform.position + Vector3.up * (lift + .1f);
+                    var foot = new Vector3(socket.x, pos.y + low, socket.z);
+                    pts.Add(local(foot)); pts.Add(local(socket));   // up into each pot's socket
+                    if (pot != order[order.Count - 1]) pts.Add(local(foot));   // and back down to the next
+                }
+                outSlot.connectedTo.Set(last); outSlot.connectedToSlot = 0; outSlot.linePoints = pts.ToArray();
+                foreach (var f in new[] { "slackLevels", "lineAnchors" })
+                {
+                    var fi = outSlot.GetType().GetField(f); if (fi == null || !fi.FieldType.IsArray) continue;
+                    var el = fi.FieldType.GetElementType();
+                    fi.SetValue(outSlot, Array.CreateInstance(el, el == typeof(float) ? pts.Count : 0));
+                }
+                inSlot.connectedTo.Set(splitter); inSlot.connectedToSlot = 0;
+                splitter.MarkDirtyForceUpdateOutputs(); splitter.SendNetworkUpdate(); last.SendNetworkUpdate();
             }
             catch (Exception ex) { PrintWarning("Pot grids: the hose couldn't be laid: " + ex.Message); }
         }
