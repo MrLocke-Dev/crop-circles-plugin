@@ -869,7 +869,6 @@ namespace Oxide.Plugins
             SbInit();
             WpPatch();
             WtLoad();
-            PgLoad();
         }
 
         // Every hemp plant on the map. Plants have no hit shape on the server, so they can't be found by looking around.
@@ -892,6 +891,7 @@ namespace Oxide.Plugins
 
         private void OnServerInitialized()
         {
+            PgLoad();   // after Rust has loaded the map's entities, so the pots it lists can be found
             PowerAllDesks();                                   // dealer PC desks need no power
             SkinAllVending();                                  // vending machines already out get the Crop Circles skin
             SkinAllBoxes();                                    // and large wood boxes theirs
@@ -8354,14 +8354,14 @@ namespace Oxide.Plugins
             {
                 kv.Value.RemoveAll(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) == null);
                 if (kv.Value.Count == 0) { pgSets.Remove(kv.Key); continue; }
-                foreach (var id in kv.Value) pgOf[id] = kv.Key;
+                foreach (var id in kv.Value) { pgOf[id] = kv.Key; PgNoGroundCheck(BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity); }
             }
             pgDeco = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, List<ulong>>>(Name + "_PotGridDeco") ?? new Dictionary<ulong, List<ulong>>();
             foreach (var kv in pgDeco.ToList())
             {
                 kv.Value.RemoveAll(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) == null);
                 if (kv.Value.Count == 0 || !pgSets.ContainsKey(kv.Key)) { pgDeco.Remove(kv.Key); continue; }
-                foreach (var id in kv.Value) pgOf[id] = kv.Key;
+                foreach (var id in kv.Value) { pgOf[id] = kv.Key; PgNoGroundCheck(BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity); }
             }
         }
         private void PgSave() { Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGrids", pgSets); Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGridDeco", pgDeco); }
@@ -8376,7 +8376,16 @@ namespace Oxide.Plugins
         {
             if (string.IsNullOrEmpty(path)) return null;
             var e = GameManager.server.CreateEntity(path, at, rot) as BaseEntity; if (e == null) return null;
-            e.OwnerID = owner; e.Spawn(); return e;
+            e.OwnerID = owner; PgNoGroundCheck(e); e.Spawn(); PgNoGroundCheck(e); return e;
+        }
+        // Rust breaks a deployable that has nothing solid under it; the grid's pots sit on trays and the trays on each other's
+        // spots, which Rust doesn't count as ground, so they'd shatter the moment they spawned. They're placed exactly, so
+        // the check comes off (again after every restart, when Rust puts it back)
+        private static void PgNoGroundCheck(BaseEntity e)
+        {
+            if (e == null) return;
+            foreach (var c in e.GetComponents<GroundWatch>()) UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in e.GetComponents<DestroyOnGroundMissing>()) UnityEngine.Object.DestroyImmediate(c);
         }
         private void PgReplace(PlanterBox planter)
         {
