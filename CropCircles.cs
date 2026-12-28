@@ -9329,9 +9329,7 @@ namespace Oxide.Plugins
             var id = p.userID;
             if (pmPlant.ContainsKey(id) && (input.WasJustPressed(BUTTON.FORWARD) || input.WasJustPressed(BUTTON.BACKWARD) || input.WasJustPressed(BUTTON.LEFT) || input.WasJustPressed(BUTTON.RIGHT) || input.WasJustPressed(BUTTON.JUMP)))
                 PmHide(p);
-            // like Rust's wheel, it's open for as long as E is held
-            if (pmPlant.ContainsKey(id) && input.WasJustReleased(BUTTON.USE)) { if (wtDebug && id == wtDebugBy) WtDbg("E let go: plant menu closed"); PmHide(p); return; }
-            if (!input.WasJustPressed(BUTTON.USE) || pmPlant.ContainsKey(id)) return;
+                        if (!input.WasJustPressed(BUTTON.USE) || pmPlant.ContainsKey(id)) return;
             // the server only hears about a key when it changes, so don't wait for more input: look again once the hold time is up
             var plant = PlantUnderCrosshair(p, 0);
             if (wtDebug && id == wtDebugBy) WtDbg("E pressed on " + (plant == null ? "nothing it counts as a plant" : plant.ShortPrefabName + (PmStrain(plant) == null ? " (not a weed plant)" : "")));
@@ -9386,12 +9384,17 @@ namespace Oxide.Plugins
             var dying = st == PlantProperties.State.Dying;
             var clone = !dying && PmCan(g, "CanClone", st >= PlantProperties.State.Sapling && st < PlantProperties.State.Ripe);
             var c = new CuiElementContainer();
-            c.Add(new CuiElement { Parent = "Overall", Name = PmUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-PmW / 2 * AuK)} {F(-PmH / 2 * AuK)}", OffsetMax = $"{F(PmW / 2 * AuK)} {F(PmH / 2 * AuK)}" }, new CuiNeedsCursorComponent() } });
-            AuPic(c, PmUi, "sk_pop.png", 0, 0, PmW, PmH);
-            if (!string.IsNullOrEmpty(strain.Image)) AuPic(c, PmUi, strain.Image, 16, 14, 56, 56); else AuPic(c, PmUi, "logo.png", 16, 14, 56, 56);
-            AuText(c, PmUi, strain.Name, 24, ColNeon, 84, 14, 260, 30, TextAnchor.MiddleLeft);
-            AuText(c, PmUi, "Stage: " + PmStage(st), 13, ColMuted, 84, 44, 260, 20, TextAnchor.MiddleLeft, FontRegular);
-            AuBtn(c, PmUi, "au_sq.png", "X", 16, ColText, "cropcircles.plant close", PmW - 16 - 28, 16, 28, 28);
+            // while a menu has its own cursor Rust sends the server no keys (E reads as let go, movement as nothing), so it
+            // can't close when E is let go: a clear full-screen button behind it closes it on a click anywhere outside
+            const string P = PmUi + ".P";
+            c.Add(new CuiElement { Parent = "Overall", Name = PmUi, Components = { new CuiButtonComponent { Command = "cropcircles.plant close", Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" }, new CuiNeedsCursorComponent() } });
+            c.Add(new CuiElement { Parent = PmUi, Name = P, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-PmW / 2 * AuK)} {F(-PmH / 2 * AuK)}", OffsetMax = $"{F(PmW / 2 * AuK)} {F(PmH / 2 * AuK)}" } } });
+            c.Add(new CuiElement { Parent = P, Name = CuiHelper.GetGuid(), Components = { new CuiButtonComponent { Color = "0 0 0 0" }, new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1" } } });   // clicks on the panel itself don't close it
+            AuPic(c, P, "sk_pop.png", 0, 0, PmW, PmH);
+            if (!string.IsNullOrEmpty(strain.Image)) AuPic(c, P, strain.Image, 16, 14, 56, 56); else AuPic(c, P, "logo.png", 16, 14, 56, 56);
+            AuText(c, P, strain.Name, 24, ColNeon, 84, 14, 260, 30, TextAnchor.MiddleLeft);
+            AuText(c, P, "Stage: " + PmStage(st), 13, ColMuted, 84, 44, 260, 20, TextAnchor.MiddleLeft, FontRegular);
+            AuBtn(c, P, "au_sq.png", "X", 16, ColText, "cropcircles.plant close", PmW - 16 - 28, 16, 28, 28);
             var rows = new[]
             {
                 new object[] { "Harvest buds", "Ready when the plant is ripe", "HARVEST", "harvest", ripe },
@@ -9401,14 +9404,14 @@ namespace Oxide.Plugins
             for (var i = 0; i < rows.Length; i++)
             {
                 float y = 86 + i * 74; var on = (bool)rows[i][4];
-                AuBox(c, PmUi, "#2A2433", 16, y, PmW - 32, 64);
-                AuText(c, PmUi, (string)rows[i][0], 16, on ? ColText : ColMuted, 30, y + 10, 230, 24, TextAnchor.MiddleLeft);
-                AuText(c, PmUi, (string)rows[i][1], 12, ColMuted, 30, y + 34, 230, 18, TextAnchor.MiddleLeft, FontRegular);
-                AuBtn(c, PmUi, on ? "au_btn_w.png" : "au_sq.png", (string)rows[i][2], 14, on ? ColOnGreen : ColMuted, on ? "cropcircles.plant " + rows[i][3] : null, PmW - 16 - 14 - 120, y + 15, 120, 34);
+                AuBox(c, P, "#2A2433", 16, y, PmW - 32, 64);
+                AuText(c, P, (string)rows[i][0], 16, on ? ColText : ColMuted, 30, y + 10, 230, 24, TextAnchor.MiddleLeft);
+                AuText(c, P, (string)rows[i][1], 12, ColMuted, 30, y + 34, 230, 18, TextAnchor.MiddleLeft, FontRegular);
+                AuBtn(c, P, on ? "au_btn_w.png" : "au_sq.png", (string)rows[i][2], 14, on ? ColOnGreen : ColMuted, on ? "cropcircles.plant " + rows[i][3] : null, PmW - 16 - 14 - 120, y + 15, 120, 34);
             }
-            AuText(c, PmUi, "Keep E held and click · let go of E to close", 12, ColMuted, 16, PmH - 16 - 22, PmW - 32, 22, TextAnchor.MiddleCenter, FontRegular);
+            AuText(c, P, "Click anywhere outside to close", 12, ColMuted, 16, PmH - 16 - 22, PmW - 32, 22, TextAnchor.MiddleCenter, FontRegular);
             CuiHelper.AddUi(p, c);
-            // a back-up for a missed key change: close it once E is up, the plant is gone or the player is away from it
+            // close it once the plant is gone or the player is away from it
             Timer old; if (pmWatch.TryGetValue(p.userID, out old)) old?.Destroy();
             var nid = g.net.ID.Value;
             pmWatch[p.userID] = timer.Every(0.25f, () =>
@@ -9416,7 +9419,7 @@ namespace Oxide.Plugins
                 ulong cur;
                 if (p == null || !p.IsConnected || !pmPlant.TryGetValue(p.userID, out cur) || cur != nid) { PmHide(p); return; }
                 var e = BaseNetworkable.serverEntities.Find(new NetworkableId(nid)) as GrowableEntity;
-                if (e == null || e.IsDestroyed || (e.transform.position - p.eyes.position).magnitude > 5f || p.IsDead() || p.serverInput == null || !p.serverInput.IsDown(BUTTON.USE)) PmHide(p);
+                if (e == null || e.IsDestroyed || (e.transform.position - p.eyes.position).magnitude > 5f || p.IsDead()) PmHide(p);
             });
         }
         private readonly Dictionary<ulong, Timer> pmWatch = new Dictionary<ulong, Timer>();
