@@ -9214,6 +9214,37 @@ namespace Oxide.Plugins
             player.ChatMessage($"Spawned {strain.Name} at {stage}.");
         }
 
+        // admins: /growall [stage] [metres]: every growing plant on the server (or within that many metres of you) jumps to
+        // that stage, Ripe if none is given (seedling, sapling, crossbreed, mature, fruiting, ripe, dying)
+        [ChatCommand("growall")]
+        private void ChatGrowAll(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            var stage = PlantProperties.State.Ripe; float range = 0;
+            foreach (var a in args)
+            {
+                PlantProperties.State st; float r;
+                if (Enum.TryParse(a, true, out st)) stage = st;
+                else if (float.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out r)) range = r;
+                else { player.ChatMessage("Use: /growall [seedling|sapling|crossbreed|mature|fruiting|ripe|dying] [metres]"); return; }
+            }
+            var done = 0; var here = player.transform.position;
+            foreach (var g in BaseNetworkable.serverEntities.OfType<GrowableEntity>().ToList())
+            {
+                if (g == null || g.IsDestroyed || g.net == null || budIds.Contains(g.net.ID.Value)) continue;   // bud bushes are decoration
+                if (range > 0 && Vector3.Distance(here, g.transform.position) > range) continue;
+                if (g.State == PlantProperties.State.Dying && stage != PlantProperties.State.Dying) continue;
+                bypassStateHook = true;
+                try { g.ChangeState(stage, true); }
+                catch { continue; }
+                finally { bypassStateHook = false; }
+                g.SendNetworkUpdate();
+                if (IsHemp(g)) UpdateBuds(g);
+                done++;
+            }
+            player.ChatMessage($"{done} plant{(done == 1 ? "" : "s")} {(range > 0 ? $"within {range:0} m " : "")}set to {stage}.");
+        }
+
         private GrowableEntity AimedPlant(BasePlayer player)
         {
             RaycastHit hit;
