@@ -432,3 +432,12 @@ A player who picks RUST on an item that has a Crop Circles skin keeps the plain 
 that item (kept in `oxide/data/CropCircles_SkinBox.json`, cleared each wipe). Config: `Skin Box: /skin opens it`, and
 `Skin Box: need the cropcircles.skin permission` (off by default, so everyone can use it). Pictures: `sb_frame.png`,
 `sb_tile.png`, `sb_tile_on.png` (made by `gen/cupboard_art.py`). Design canvas board: **SkinBox**.
+
+
+## Pot grids
+
+A large planter, once placed, is taken away and a 5 x 5 grid of single plant pots goes in the same square, turned the same
+way (`Pot grids: ...` in the config: the grid size, 0 = off). That's 25 plants where Rust's planter holds 9. The pots are a
+set: picking up any one picks up the whole set and gives the large planter back (every pot must be empty first), so a
+planter never turns into 25 loose pots. Sets are kept in `oxide/data/CropCircles_PotGrids.json`. A planter placed on a boat
+or train is left as it is.

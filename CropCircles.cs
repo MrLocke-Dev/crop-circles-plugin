@@ -273,6 +273,7 @@ namespace Oxide.Plugins
             [JsonProperty("Shops: the Crop Circles layer over the shop screen of vending machines and the Outpost / Bandit Camp shops")] public bool ShopsEnabled = true;
             [JsonProperty("Vending machines: Workshop skin on every vending machine, players' and the monuments' (Outpost, Bandit Camp...) (0 = off)")] public ulong VendingSkin = 3862543593;
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
+            [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
             [JsonProperty("Small furnaces: Workshop skin on every small furnace (0 = off)")] public ulong FurnaceSkin = 3862566605;
             [JsonProperty("Sleeping bags: Workshop skin on every sleeping bag (beach towels and beds left alone) (0 = off)")] public ulong SleepingBagSkin = 3862569070;
@@ -433,7 +434,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 52 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 53 };
 
         protected override void LoadConfig()
         {
@@ -776,6 +777,10 @@ namespace Oxide.Plugins
                 {   // the new settings come in with their defaults
                     config.ConfigVersion = 52; Puts("Config updated to version 52: right click with the Wallpaper Tool also shows the base skins.");
                 }
+                if (config.ConfigVersion < 53)
+                {
+                    config.ConfigVersion = 53; Puts("Config updated to version 53: a placed large planter becomes a 5 x 5 grid of plant pots (Pot grids).");
+                }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -843,6 +848,7 @@ namespace Oxide.Plugins
             SbInit();
             WpPatch();
             WtLoad();
+            PgLoad();
         }
 
         // Every hemp plant on the map. Plants have no hit shape on the server, so they can't be found by looking around.
@@ -935,7 +941,7 @@ namespace Oxide.Plugins
             SaveData();
         }
 
-        private void OnServerSave() { SaveData(); SaveTube(); SavePcState(); SavePisscord(); }
+        private void OnServerSave() { PgSave(); SaveData(); SaveTube(); SavePcState(); SavePisscord(); }
 
         private void OnPlayerConnected(BasePlayer player)
         {
@@ -1630,6 +1636,8 @@ namespace Oxide.Plugins
 
         private void OnEntityBuilt(Planner planner, GameObject go)
         {
+            var planter = go?.ToBaseEntity() as PlanterBox;
+            if (planter != null && planter.ShortPrefabName == "planter.large.deployed") { PgReplace(planter); return; }
             var plant = go?.ToBaseEntity() as GrowableEntity;
             if (plant == null || plant.net == null) return;
 
@@ -1837,6 +1845,7 @@ namespace Oxide.Plugins
 
         private void OnEntityKill(BaseNetworkable entity)
         {
+            if (entity?.net != null && pgOf.Count > 0) PgForget(entity.net.ID.Value);
             var killedTc = entity as BuildingPrivlidge;   // a cupboard went: its upgrade stops
             if (killedTc != null) { AuJob j; if (auJobs.TryGetValue(AuId(killedTc), out j)) AuEndJob(j, null); return; }
             if (entity?.net == null || !(entity is GrowableEntity)) return;
@@ -8299,6 +8308,79 @@ namespace Oxide.Plugins
                 AuText(c, name, msg ?? $"{used} / 24 SLOTS", msg != null ? 12 : 13, msg != null ? ColBad : ColMuted, AuPW - AuM - 326, 408, 326, 31, TextAnchor.MiddleRight);
             }, into);
             if (AuTabOf(p) == 1) SkDraw(p, tc, into);   // the base skins panel, when it's open
+        }
+
+        #endregion
+
+        #region Pot grids (a large planter becomes a grid of plant pots)
+
+        // When a large planter is placed it's taken away and a grid of single plant pots goes in the same square, turned the
+        // same way. The pots are a set: picking up any one picks up the whole set (they must all be empty) and gives the large
+        // planter back, so one planter never turns into a pile of pots. Sets are kept in a data file through restarts.
+        private Dictionary<ulong, List<ulong>> pgSets = new Dictionary<ulong, List<ulong>>();   // set: its pots
+        private readonly Dictionary<ulong, ulong> pgOf = new Dictionary<ulong, ulong>();          // pot: its set
+        private const float PgSpan = 2.7f;   // the large planter's square, in metres
+
+        private void PgLoad()
+        {
+            pgSets = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, List<ulong>>>(Name + "_PotGrids") ?? new Dictionary<ulong, List<ulong>>();
+            pgOf.Clear();
+            foreach (var kv in pgSets.ToList())
+            {
+                kv.Value.RemoveAll(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) == null);
+                if (kv.Value.Count == 0) { pgSets.Remove(kv.Key); continue; }
+                foreach (var id in kv.Value) pgOf[id] = kv.Key;
+            }
+        }
+        private void PgSave() => Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGrids", pgSets);
+
+        private void PgReplace(PlanterBox planter)
+        {
+            var n = config.PotGrid; if (n <= 0 || planter.GetParentEntity() != null) return;   // on a boat or train: leave it
+            var def = ItemManager.FindItemDefinition("plantpot.single");
+            var path = def?.GetComponent<ItemModDeployable>()?.entityPrefab?.resourcePath;
+            if (string.IsNullOrEmpty(path)) { PrintWarning("Pot grids: Rust's single plant pot wasn't found; large planters stay as they are."); return; }
+            var t = planter.transform; var pos = t.position; var rot = t.rotation; var owner = planter.OwnerID;
+            var step = PgSpan / n; var half = (n - 1) * step / 2f;   // each pot in the middle of its cell
+            NextTick(() =>
+            {
+                if (planter == null || planter.IsDestroyed) return;
+                planter.Kill();
+                var set = new List<ulong>();
+                for (var i = 0; i < n; i++)
+                    for (var j = 0; j < n; j++)
+                    {
+                        var at = pos + rot * new Vector3(-half + i * step, 0f, -half + j * step);
+                        var pot = GameManager.server.CreateEntity(path, at, rot) as BaseEntity;
+                        if (pot == null) continue;
+                        pot.OwnerID = owner; pot.Spawn();
+                        if (pot.net != null) set.Add(pot.net.ID.Value);
+                    }
+                if (set.Count == 0) return;
+                pgSets[set[0]] = set; foreach (var id in set) pgOf[id] = set[0];
+                PgSave();
+            });
+        }
+
+        private object CanPickupEntity(BasePlayer player, BaseEntity entity)
+        {
+            ulong key; List<ulong> set;
+            if (entity?.net == null || !pgOf.TryGetValue(entity.net.ID.Value, out key) || !pgSets.TryGetValue(key, out set)) return null;
+            var pots = set.Select(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity).Where(e => e != null && !e.IsDestroyed).ToList();
+            if (pots.Any(e => e.children != null && e.children.Any(c => c is GrowableEntity)))
+            { player.ChatMessage("Empty every pot in this set first: picking one up picks up the whole set, as one large planter."); return false; }
+            foreach (var e in pots) { pgOf.Remove(e.net.ID.Value); e.Kill(); }
+            pgSets.Remove(key); PgSave();
+            var item = ItemManager.CreateByName("planter.large", 1);
+            if (item != null) player.GiveItem(item, BaseEntity.GiveItemReason.PickedUp);
+            return false;   // we did the pickup: the whole set, as one large planter
+        }
+
+        private void PgForget(ulong id)
+        {
+            ulong key; if (!pgOf.TryGetValue(id, out key)) return;
+            pgOf.Remove(id); List<ulong> set;
+            if (pgSets.TryGetValue(key, out set)) { set.Remove(id); if (set.Count == 0) pgSets.Remove(key); }
         }
 
         #endregion
