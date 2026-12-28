@@ -281,7 +281,7 @@ namespace Oxide.Plugins
             [JsonProperty("Pot grids: a placed triangle planter becomes rows of 3, 2 and 1 single plant pots")] public bool PotGridTriangle = true;
             [JsonProperty("Pot grids: triangle point the other way (if the rows come out backwards)")] public bool PotGridTriangleFlip = false;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
-            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "plantpot.single";
+            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "";
             [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .2f;
             [JsonProperty("Pot grids: turn the tray upside down")] public bool PotGridTrayUpsideDown = false;
             [JsonProperty("Pot grids: pots stand on top of the tray (false = on the floor, inside it)")] public bool PotGridPotsOnTray = true;
@@ -449,7 +449,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 66 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 67 };
 
         protected override void LoadConfig()
         {
@@ -862,6 +862,11 @@ namespace Oxide.Plugins
                     if (config.PotGrid == 5) config.PotGrid = 4;
                     config.ConfigVersion = 66; Puts("Config updated to version 66: buds drop as a red bag, pot grids are 4 x 4.");
                 }
+                if (config.ConfigVersion < 67)
+                {   // no saucers; every pot grid already out is re-laid without them once the server's up
+                    config.PotGridTray = ""; pgRespawnAll = true;
+                    config.ConfigVersion = 67; Puts("Config updated to version 67: pot grids have no saucers; every grid is re-laid without them.");
+                }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -952,7 +957,7 @@ namespace Oxide.Plugins
 
         private void OnServerInitialized()
         {
-            try { PgLoad(); }   // after Rust has loaded the map's entities, so the pots it lists can be found
+            try { PgLoad(); if (pgRespawnAll) { pgRespawnAll = false; PgRespawnAll(); } }   // after Rust has loaded the map's entities, so the pots it lists can be found
             catch (Exception ex) { PrintWarning("Pot grids: couldn't load the saved grids: " + ex.Message); }   // never stops the rest of startup
             PowerAllDesks();                                   // dealer PC desks need no power
             SkinAllVending();                                  // vending machines already out get the Crop Circles skin
@@ -8543,6 +8548,31 @@ namespace Oxide.Plugins
                 foreach (var id in kv.Value) { pgOf[id] = kv.Key; PgNoGroundCheck(BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity); }
             }
         }
+        // every grid out: saucers taken away, each pot set down on the floor under it (plants stay in their pots)
+        private bool pgRespawnAll;
+        private int PgRespawnAll()
+        {
+            var done = 0;
+            var ours = new HashSet<ulong>(pgOf.Keys);
+            foreach (var key in pgSets.Keys.ToList())
+            {
+                PgKillDeco(key);
+                foreach (var id in pgSets[key])
+                {
+                    var pot = BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity; if (pot == null || pot.IsDestroyed) continue;
+                    var at = pot.transform.position;
+                    var floor = Physics.RaycastAll(at + Vector3.up * .5f, Vector3.down, 2f, LayerMask.GetMask("Construction", "Terrain", "World"))
+                        .Where(h => { var e = h.GetEntity(); return e == null || e.net == null || !ours.Contains(e.net.ID.Value); }).OrderBy(h => h.distance).ToList();
+                    if (floor.Count == 0) continue;
+                    var y = floor[0].point.y + (PgOnWallpaper(at) ? config.PotGridWallpaperLift : 0f);
+                    pot.transform.position = new Vector3(at.x, y, at.z);
+                    pot.SendNetworkUpdateImmediate(); done++;
+                }
+            }
+            PgSave();
+            Puts($"Pot grids: saucers removed and {done} pots set down on the floor.");
+            return done;
+        }
         private void PgSave() { Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGrids", pgSets); Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGridDeco", pgDeco); Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGridKind", pgKind); }
         private Dictionary<ulong, string> pgKind = new Dictionary<ulong, string>();   // set: small or triangle (none = large)
         private string PgKind(ulong key) { string k; return pgKind.TryGetValue(key, out k) ? k : "large"; }
@@ -8692,7 +8722,7 @@ namespace Oxide.Plugins
                 var set = new List<ulong>(); var pots = new List<BaseEntity>();
                 for (var k = 0; k < count; k++)
                     {
-                        var pot = PgSpawn(path, pos + rot * new Vector3(spots[k].x, lift + config.PotGridPotGap, spots[k].y), rot, owner);
+                        var pot = PgSpawn(path, pos + rot * new Vector3(spots[k].x, trayPath != null ? lift + config.PotGridPotGap : 0f, spots[k].y), rot, owner);   // no saucers: on the floor
                         if (pot?.net == null) continue;
                         set.Add(pot.net.ID.Value); pots.Add(pot);
                         var tray = trays[k];   // attached to its pot: the game shows or hides them together
@@ -8740,6 +8770,7 @@ namespace Oxide.Plugins
         private void ChatPotGrid(BasePlayer player, string command, string[] args)
         {
             if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            if (args != null && args.Length > 0 && args[0].ToLowerInvariant() == "respawn") { player.ChatMessage($"Pot grids: saucers removed and {PgRespawnAll()} pots set down on the floor."); return; }
             PgUiShow(player);
         }
         private void PgUiShow(BasePlayer p)

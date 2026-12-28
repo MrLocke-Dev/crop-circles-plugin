@@ -448,6 +448,9 @@ be empty first), so a planter never turns into 16 loose pots. Sets are kept in `
 On a boat or train it stays a planter. Each pot can stand on or in a tray: any deployable set by its short name, sunk into the floor so only its top shows (how much shows, upside down or not, and whether the pots stand on it or inside it are settings). By default it's a second plant pot sunk into the floor so only its top 20 cm shows, with the pot set 18 cm down into it, looking like a terracotta saucer, attached to the pot standing in it: on its own, a sunk pot flickers, because the game hides an object whose base is under the floor. (The tuna can lamp stood on a post, and a ceiling light's shade swings on its cord.) The saucers belong to the set and go when it's picked up. Config: `Pot grids: ...` (grid size, 0 = off; the icon file; the tray item). Admins can tune it in game with `/potgrid`: grid size, fill (how much of the square the pots spread across), saucer height, pot height (above the saucers), on wallpaper (how much higher the whole grid sits on a floor, foundation or roof with wallpaper), saucers on/off, saved as you change them, and every change re-lays the grid you're looking at (if its pots are empty).
 
 
+
+Saucers are off by default (config version 67 turns them off and re-lays every grid already out: saucers gone, each pot set down on the floor, plants kept). `/potgrid respawn` does the same again at any time.
+
 ## Admin: grow every plant
 
 `/growall` sets every growing plant on the server to Ripe. `/growall mature` (or seedling, sapling, crossbreed, fruiting,
