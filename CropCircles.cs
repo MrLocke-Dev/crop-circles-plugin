@@ -919,6 +919,7 @@ namespace Oxide.Plugins
 
         private void OnEntitySpawned(GrowableEntity plant)
         {
+            if (plant != null && !pgFilling && pgOf.Count > 0) { var pl = plant; NextTick(() => PgPlanted(pl)); }   // a pot grid: fill the rest
             if (plant != null && IsHemp(plant)) allPlants.Add(plant);
         }
 
@@ -1553,6 +1554,7 @@ namespace Oxide.Plugins
         // less from an unhealthy plant.
         private void OnGrowableGathered(GrowableEntity plant, Item item, BasePlayer player)
         {
+            if (!pgHarvesting && player != null && pgOf.Count > 0) PgHarvestSoon(plant, player);
             if (!config.HarvestBuds || budDef == null || plant?.net == null || player == null || item?.info == null) return;
             if (!IsHemp(plant) || budIds.Contains(plant.net.ID.Value) || item.info.shortname != "cloth") return;
             string key;
@@ -1705,11 +1707,7 @@ namespace Oxide.Plugins
             var planter = go?.ToBaseEntity() as PlanterBox;
             if (planter != null && planter.ShortPrefabName == "planter.large.deployed") { PgReplace(planter); return; }
             var plant = go?.ToBaseEntity() as GrowableEntity;
-            if (plant != null && !pgFilling && pgOf.Count > 0)   // planted in a pot grid: fill the other pots too
-            {
-                var who = planner?.GetOwnerPlayer(); var held = planner?.GetItem();
-                if (who != null && held?.info != null) { var shortname = held.info.shortname; var name = held.name; var code = held.instanceData?.dataInt ?? 0; NextTick(() => PgFillAll(plant, who, shortname, name, code)); }
-            }
+
             if (plant == null || plant.net == null) return;
 
             Strain strain = null;
@@ -1892,7 +1890,7 @@ namespace Oxide.Plugins
         {
             if (plant?.net == null) return null;
             if (budIds.Contains(plant.net.ID.Value)) return false;
-            if (!pgHarvesting && player != null && pgOf.Count > 0) { var p = plant; NextTick(() => PgHarvestAll(p, player)); }   // a pot grid: crop the lot
+            if (!pgHarvesting && player != null && pgOf.Count > 0) PgHarvestSoon(plant, player);   // a pot grid: crop the lot
             return null;
         }
 
@@ -8656,11 +8654,42 @@ namespace Oxide.Plugins
             finally { pgFilling = false; }
             if (planted > 0) player.ChatMessage($"Planted {planted} more in the rest of the pot grid.");
         }
-        private void PgHarvestAll(GrowableEntity first, BasePlayer player)
+        // either hook can fire first (or both): the grid is cropped once, a moment later, from the pot that was picked
+        private readonly Dictionary<ulong, float> pgCropAt = new Dictionary<ulong, float>();
+        private void PgHarvestSoon(GrowableEntity plant, BasePlayer player)
         {
-            if (player == null) return;
-            var pot = first != null && !first.IsDestroyed ? first.GetParentEntity() : null;
-            var pots = PgPotsOf(pot); if (pots == null) return;
+            var pot = plant?.GetParentEntity(); ulong key;
+            if (pot?.net == null || !pgOf.TryGetValue(pot.net.ID.Value, out key)) return;
+            float last; var now = Time.realtimeSinceStartup;
+            if (pgCropAt.TryGetValue(key, out last) && now - last < 1f) return;
+            pgCropAt[key] = now;
+            var pots = PgPotsOf(pot); var keep = pot;
+            timer.Once(.2f, () => PgHarvestAll(keep, pots, plant, player));
+        }
+        // a plant appeared in a grid pot (planted by hand, from the hold-E wheel, or any other way): fill the other pots
+        // from the nearest player's matching seeds or clones
+        private readonly Dictionary<ulong, float> pgFillAt = new Dictionary<ulong, float>();
+        private void PgPlanted(GrowableEntity plant)
+        {
+            if (plant == null || plant.IsDestroyed || plant.net == null || pgFilling) return;
+            var pot = plant.GetParentEntity(); ulong key;
+            if (pot?.net == null || !pgOf.TryGetValue(pot.net.ID.Value, out key) || PgPotsOf(pot) == null) return;
+            float last; var now = Time.realtimeSinceStartup;
+            if (pgFillAt.TryGetValue(key, out last) && now - last < 1f) return;   // one fill at a time per grid
+            pgFillAt[key] = now;
+            var who = BasePlayer.activePlayerList.Where(p => p != null && p.IsAlive() && (p.transform.position - pot.transform.position).sqrMagnitude < 6f * 6f)
+                .OrderBy(p => (p.transform.position - pot.transform.position).sqrMagnitude).FirstOrDefault();
+            if (who == null) return;
+            var genes = plant.Genes != null ? GrowableGeneEncoding.EncodeGenesToInt(plant.Genes) : 0;
+            Func<Item, bool> grows = i => i?.info != null && i.info.GetComponent<ItemModDeployable>()?.entityPrefab?.resourcePath == plant.PrefabName;
+            var items = who.inventory.containerBelt.itemList.Concat(who.inventory.containerMain.itemList).Where(grows).ToList();
+            var match = items.FirstOrDefault(i => (i.instanceData?.dataInt ?? 0) == genes && genes != 0) ?? items.FirstOrDefault();
+            if (match == null) return;
+            PgFillAll(plant, who, match.info.shortname, match.name, match.instanceData?.dataInt ?? 0);
+        }
+        private void PgHarvestAll(BaseEntity pot, List<BaseEntity> pots, GrowableEntity first, BasePlayer player)
+        {
+            if (player == null || pots == null) return;
             var pick = typeof(GrowableEntity).GetMethods(AuFlags).FirstOrDefault(m => m.Name == "PickFruit" && m.GetParameters().Length >= 1 && m.GetParameters()[0].ParameterType == typeof(BasePlayer));
             if (pick == null) { PrintWarning("Pot grids: Rust's harvest method wasn't found, so only one pot was cropped."); return; }
             var done = 0;
@@ -8672,7 +8701,7 @@ namespace Oxide.Plugins
                     if (other.children == null) continue;
                     foreach (var g in other.children.OfType<GrowableEntity>().ToList())
                     {
-                        if (g == null || g.IsDestroyed || g == first || g.State != PlantProperties.State.Ripe || (g.net != null && budIds.Contains(g.net.ID.Value))) continue;
+                        if (g == null || g.IsDestroyed || (first != null && g == first) || g.State != PlantProperties.State.Ripe || (g.net != null && budIds.Contains(g.net.ID.Value))) continue;
                         var args = new object[pick.GetParameters().Length]; args[0] = player;
                         for (var k = 1; k < args.Length; k++) { var pt = pick.GetParameters()[k]; args[k] = pt.HasDefaultValue ? pt.DefaultValue : (pt.ParameterType.IsValueType ? Activator.CreateInstance(pt.ParameterType) : null); }
                         pick.Invoke(g, args); done++;
