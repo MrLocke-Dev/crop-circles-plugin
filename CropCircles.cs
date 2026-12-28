@@ -88,7 +88,7 @@ namespace Oxide.Plugins
         #region Configuration
 
         // A kit on the info panel's Kits page: the plugin gives the items itself (no kits plugin needed).
-        private class KitItem { public string Item; public int Amount = 1; }
+        private class KitItem { public string Item; public int Amount = 1; }   // Item "potgrid" = the Pot Grid Planter
         private class KitDef
         {
             public string Key, Name, Description;
@@ -192,8 +192,8 @@ namespace Oxide.Plugins
             {
                 new KitDef { Key = "starter", Name = "Starter", Description = "Basic tools and food to get you going.", CooldownHours = 1, Items = new List<KitItem> {
                     new KitItem { Item = "stonehatchet" }, new KitItem { Item = "stone.pickaxe" }, new KitItem { Item = "torch" }, new KitItem { Item = "bandage", Amount = 5 }, new KitItem { Item = "can.beans", Amount = 2 } } },
-                new KitDef { Key = "grower", Name = "Grower", Description = "Everything for your first grow.", CooldownHours = 24, Items = new List<KitItem> {
-                    new KitItem { Item = "planter.large" }, new KitItem { Item = "planter.small", Amount = 2 }, new KitItem { Item = "waterjug" }, new KitItem { Item = "seed.hemp", Amount = 5 } } },
+                new KitDef { Key = "grower", Name = "Grower", Description = "Everything for your first grow.", CooldownHours = 0, Items = new List<KitItem> {
+                    new KitItem { Item = "planter.large" }, new KitItem { Item = "planter.small", Amount = 2 }, new KitItem { Item = "waterjug" }, new KitItem { Item = "seed.hemp", Amount = 5 }, new KitItem { Item = "potgrid" } } },
                 new KitDef { Key = "daily", Name = "Daily", Description = "Free resources once a day.", CooldownHours = 24, Items = new List<KitItem> {
                     new KitItem { Item = "scrap", Amount = 50 }, new KitItem { Item = "wood", Amount = 1000 }, new KitItem { Item = "stones", Amount = 1000 }, new KitItem { Item = "metal.fragments", Amount = 250 } } },
                 new KitDef { Key = "vip", Name = "VIP", Description = "For supporters. Thanks for keeping the server running.", CooldownHours = 24, Permission = "cropcircles.vip", Items = new List<KitItem> {
@@ -436,7 +436,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 53 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 54 };
 
         protected override void LoadConfig()
         {
@@ -783,6 +783,12 @@ namespace Oxide.Plugins
                 {
                     config.ConfigVersion = 53; Puts("Config updated to version 53: the Pot Grid Planter item (/potgrid) becomes a 5 x 5 grid of plant pots.");
                 }
+                if (config.ConfigVersion < 54)
+                {   // the Grower kit gives a Pot Grid Planter and has no cooldown
+                    var g = config.Kits?.FirstOrDefault(k => k != null && k.Key == "grower");
+                    if (g != null) { g.CooldownHours = 0; if (g.Items == null) g.Items = new List<KitItem>(); if (!g.Items.Any(i => i != null && i.Item == "potgrid")) g.Items.Add(new KitItem { Item = "potgrid" }); }
+                    config.ConfigVersion = 54; Puts("Config updated to version 54: the Grower kit gives a Pot Grid Planter and has no cooldown.");
+                }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -1120,7 +1126,7 @@ namespace Oxide.Plugins
             var files = new List<string>
             {
                 "frame.png", "logo.png", "close.png", "tab_on.png", "tab_off.png", "hero_grow.png", "hero_wipe.png",
-                "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
+                "stat.png", "steps.png", "tip.png", "cmd.png", "icon_potgrid.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
                 "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "au_btn_w.png", "au_btn_w_off.png", "au_btn_w_stop.png", "sk_card.png", "sk_pop.png", "wt_panel.png", "sk_place_w.png", "sk_place_w_on.png", "wp_pandafilm.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
@@ -6802,16 +6808,18 @@ namespace Oxide.Plugins
             {
                 var k = kits[i]; var x = (i % 2) * 400f; var y = 52f + (i / 2) * 184f;
                 Img(c, page, "kit_card.png", x, y, 384, 170, ContentH);
-                var first = k.Items.Count > 0 ? ItemManager.FindItemDefinition(k.Items[0].Item) : null;
+                var first = k.Items.Count > 0 ? ItemManager.FindItemDefinition(k.Items[0].Item == "potgrid" ? "planter.large" : k.Items[0].Item) : null;
                 if (first != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = first.itemid }, Rect(x + 16, y + 14, 48, 48, ContentH) } });
                 Txt(c, page, k.Name ?? k.Key, 18, FontBold, TextAnchor.MiddleLeft, ColText, x + 76, y + 12, 180, 26, ContentH);
                 Txt(c, page, KitEvery(k.CooldownHours), 12, FontRegular, TextAnchor.MiddleRight, ColMuted, x + 236, y + 12, 132, 26, ContentH);
                 Txt(c, page, k.Description ?? "", 12, FontRegular, TextAnchor.UpperLeft, ColSoft, x + 76, y + 40, 292, 32, ContentH);
                 for (var j = 0; j < k.Items.Count && j < 8; j++)   // every item, with its amount
                 {
-                    var def = ItemManager.FindItemDefinition(k.Items[j].Item); var ix = x + 16 + j * 44f;
+                    var pg = k.Items[j].Item == "potgrid";
+                    var def = pg ? null : ItemManager.FindItemDefinition(k.Items[j].Item); var ix = x + 16 + j * 44f;
                     Img(c, page, "cmd.png", ix, y + 78, 38, 38, ContentH);
-                    if (def != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, Rect(ix + 4, y + 82, 30, 30, ContentH) } });
+                    if (pg) Img(c, page, "icon_potgrid.png", ix + 4, y + 82, 30, 30, ContentH);
+                    else if (def != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, Rect(ix + 4, y + 82, 30, 30, ContentH) } });
                     if (k.Items[j].Amount > 1) Txt(c, page, "x" + k.Items[j].Amount, 9, FontBold, TextAnchor.LowerRight, ColText, ix, y + 78, 36, 37, ContentH);
                 }
                 var allowed = KitAllowed(player, k); var wait = KitWait(player, k); var ready = allowed && wait == TimeSpan.Zero;
@@ -6831,7 +6839,7 @@ namespace Oxide.Plugins
             if (k == null || !KitAllowed(player, k) || KitWait(player, k) > TimeSpan.Zero) return;
             foreach (var it in k.Items)
             {
-                var item = it == null ? null : ItemManager.CreateByName(it.Item, Math.Max(1, it.Amount));
+                var item = it == null ? null : it.Item == "potgrid" ? PgMakeItem(it.Amount) : ItemManager.CreateByName(it.Item, Math.Max(1, it.Amount));
                 if (item == null) continue;
                 if (!player.inventory.GiveItem(item)) item.Drop(player.GetDropPosition(), player.GetDropVelocity());   // full: it drops at your feet
             }
