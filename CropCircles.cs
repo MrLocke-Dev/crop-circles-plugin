@@ -1117,6 +1117,27 @@ namespace Oxide.Plugins
             }
         }
 
+        // which items drop as the same red bag as a clone: buds need an item with that world model that players can't get
+        // otherwise (the drop model comes from the item itself, on each player's game, so a plugin can only pick the item)
+        [ConsoleCommand("cropcircles.bagitems")]
+        private void CmdBagItems(ConsoleSystem.Arg arg)
+        {
+            var player = arg.Player();
+            if (player != null && !IsAdmin(player)) return;
+            var clone = ItemManager.FindItemDefinition("clone.hemp");
+            var bag = clone?.worldModelPrefab?.resourcePath;
+            var lines = new List<string> { $"clone.hemp drops as: {bag ?? "(none found)"}" };
+            if (!string.IsNullOrEmpty(bag))
+                foreach (var d in ItemManager.itemList.Where(d => d != null && d.worldModelPrefab?.resourcePath == bag).OrderBy(d => d.shortname))
+                {
+                    var craft = d.Blueprint != null && d.Blueprint.userCraftable;
+                    var deploy = d.GetComponent<ItemModDeployable>() != null;
+                    lines.Add($"  {d.shortname}  ({d.displayName?.english}){(craft ? "  craftable" : "")}{(deploy ? "  deployable" : "")}  stack {d.stackable}  category {d.category}");
+                }
+            var text = string.Join("\n", lines);
+            if (player != null) player.ConsoleMessage(text); else Puts(text);
+        }
+
         [ConsoleCommand("cropcircles.prefabs")]
         private void CmdPrefabs(ConsoleSystem.Arg arg)
         {
