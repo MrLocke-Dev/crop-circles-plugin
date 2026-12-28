@@ -8593,7 +8593,12 @@ namespace Oxide.Plugins
                 var n = Mathf.Clamp(config.PotGrid, 1, 9); var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / n; var half = (n - 1) * step / 2f;
                 for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) list.Add(new Vector2(-half + i * step, -half + j * step));
             }
-            if (list.Count > 0) { var mid = Vector2.zero; foreach (var v in list) mid += v; mid /= list.Count; for (var k = 0; k < list.Count; k++) list[k] -= mid; }
+            // centred by the box round the pots, like the planter's own box (for a triangle that isn't the average spot)
+            if (list.Count > 0)
+            {
+                var mid = new Vector2((list.Min(v => v.x) + list.Max(v => v.x)) / 2f, (list.Min(v => v.y) + list.Max(v => v.y)) / 2f);
+                for (var k = 0; k < list.Count; k++) list[k] -= mid;
+            }
             return list;
         }
         // Rust lets a planter go down at any angle: the pots line up with the floor, foundation or roof under them instead
@@ -8612,7 +8617,10 @@ namespace Oxide.Plugins
             if (planter.GetParentEntity() != null) return;   // on a boat or train: leave it
             var path = PgPrefab("plantpot.single");
             if (string.IsNullOrEmpty(path)) { PrintWarning("Pot grids: Rust's single plant pot wasn't found; large planters stay as they are."); return; }
-            var t = planter.transform; var pos = t.position; var rot = PgSnap(pos, t.rotation, kind == "triangle" ? 30f : 90f); var owner = planter.OwnerID;
+            // the middle of the planter's box (a triangle planter's pivot isn't its middle), at its base
+            var t = planter.transform; var mid = t.TransformPoint(planter.bounds.center); var pos = new Vector3(mid.x, t.position.y, mid.z);
+            var rot = PgSnap(pos, t.rotation, kind == "triangle" ? 30f : 90f); var owner = planter.OwnerID;
+            if (wtDebug) WtDbg($"pot grid from {planter.ShortPrefabName}: pivot {t.position}, box middle (local) {planter.bounds.center}, box size {planter.bounds.size}, turn {t.eulerAngles.y:0} -> {rot.eulerAngles.y:0}");
             NextTick(() =>
             {
                 if (planter == null || planter.IsDestroyed) return;
@@ -8770,8 +8778,11 @@ namespace Oxide.Plugins
             var pots = set.Select(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity).Where(x => x != null && !x.IsDestroyed).ToList();
             if (pots.Count == 0) return "That grid has no pots left.";
             if (pots.Any(x => x.children != null && x.children.Any(ch => ch is GrowableEntity))) return "Saved. That grid has plants in it, so it wasn't rebuilt.";
-            var centre = Vector3.zero; foreach (var x in pots) centre += x.transform.position; centre /= pots.Count;
             var rot = pots[0].transform.rotation; var owner = pots[0].OwnerID;
+            // the middle of the box round the pots, in the grid's own turn (as it was laid out)
+            var o = pots[0].transform.position; var inv = Quaternion.Inverse(rot);
+            var loc = pots.Select(x => inv * (x.transform.position - o)).ToList();
+            var centre = o + rot * new Vector3((loc.Min(v => v.x) + loc.Max(v => v.x)) / 2f, 0f, (loc.Min(v => v.z) + loc.Max(v => v.z)) / 2f);
             // the floor under the middle of the grid
             RaycastHit floor; var y = pots.Min(x => x.transform.position.y);
             foreach (var x in pots) { pgOf.Remove(x.net.ID.Value); x.Kill(); }
