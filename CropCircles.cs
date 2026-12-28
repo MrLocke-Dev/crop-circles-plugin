@@ -842,6 +842,7 @@ namespace Oxide.Plugins
             AuInit();
             SbInit();
             WpPatch();
+            WtLoad();
         }
 
         // Every hemp plant on the map. Plants have no hit shape on the server, so they can't be found by looking around.
@@ -7831,6 +7832,19 @@ namespace Oxide.Plugins
         private class WtHitInfo { public ulong Player; public float T, EyeY; }
         private readonly Dictionary<ulong, WtHitInfo> wtHits = new Dictionary<ulong, WtHitInfo>();   // block net ID: who clicked it last
         private readonly Dictionary<ulong, int> wtPick = new Dictionary<ulong, int>();               // player: -1 = Rust's own
+        // picks are kept by skin name in a data file, so they last through plugin reloads and restarts
+        private void WtLoad()
+        {
+            wtPick.Clear();
+            var saved = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, string>>(Name + "_WallpaperTool") ?? new Dictionary<ulong, string>();
+            var skins = config.WpSkins ?? new List<WpSkin>();
+            foreach (var kv in saved) { var i = skins.FindIndex(k => k != null && k.Name == kv.Value); if (i >= 0) wtPick[kv.Key] = i; }
+        }
+        private void WtSave()
+        {
+            var skins = config.WpSkins ?? new List<WpSkin>();
+            Interface.Oxide.DataFileSystem.WriteObject(Name + "_WallpaperTool", wtPick.Where(kv => kv.Value >= 0 && kv.Value < skins.Count).ToDictionary(kv => kv.Key, kv => skins[kv.Value].Name));
+        }
         private readonly Dictionary<ulong, int> wtPage = new Dictionary<ulong, int>();
         private readonly Dictionary<ulong, float> wtLastNote = new Dictionary<ulong, float>();
         private readonly Dictionary<ulong, float> wtOpen = new Dictionary<ulong, float>();   // ours is showing (since when)
@@ -7996,7 +8010,7 @@ namespace Oxide.Plugins
             switch (a.Length > 0 ? a[0] : "")
             {
                 case "close": WtHide(p); return;
-                case "pick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { wtPick[p.userID] = n; if (wtDebug) WtDbg($"{p.displayName} picked " + (n < 0 ? "RUST'S OWN" : WpSkinAt(n).Name)); if (n == -1) WtHide(p); else WtDraw(p); } return;   // RUST'S OWN: Rust's menu is underneath
+                case "pick": if (a.Length > 1 && int.TryParse(a[1], out n) && (n == -1 || WpSkinAt(n) != null)) { wtPick[p.userID] = n; WtSave(); if (wtDebug) WtDbg($"{p.displayName} picked " + (n < 0 ? "RUST'S OWN" : WpSkinAt(n).Name)); if (n == -1) WtHide(p); else WtDraw(p); } return;   // RUST'S OWN: Rust's menu is underneath
                 case "page": if (a.Length > 1 && int.TryParse(a[1], out n)) { int pg; wtPage.TryGetValue(p.userID, out pg); wtPage[p.userID] = Math.Max(0, pg + n); WtDraw(p); } return;
             }
         }
