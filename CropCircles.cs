@@ -276,7 +276,7 @@ namespace Oxide.Plugins
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
             [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "plantpot.single";
-            [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .04f;
+            [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .1f;
             [JsonProperty("Pot grids: turn the tray upside down")] public bool PotGridTrayUpsideDown = false;
             [JsonProperty("Pot grids: pots stand on top of the tray (false = on the floor, inside it)")] public bool PotGridPotsOnTray = true;
             [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
@@ -441,7 +441,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 60 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 61 };
 
         protected override void LoadConfig()
         {
@@ -824,6 +824,11 @@ namespace Oxide.Plugins
                 {   // a second plant pot sunk into the floor under each pot: its rim shows as a terracotta saucer round the base
                     if (string.IsNullOrEmpty(config.PotGridTray)) { config.PotGridTray = "plantpot.single"; config.PotGridTrayHeight = .04f; config.PotGridTrayUpsideDown = false; config.PotGridPotsOnTray = true; }
                     config.ConfigVersion = 60; Puts("Config updated to version 60: each pot in a pot grid stands on a sunk-in pot, its rim showing as a saucer.");
+                }
+                if (config.ConfigVersion < 61)
+                {
+                    if (config.PotGridTray == "plantpot.single" && config.PotGridTrayHeight < .1f) config.PotGridTrayHeight = .1f;
+                    config.ConfigVersion = 61; Puts("Config updated to version 61: pot grid saucers show 10 cm above the floor.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
