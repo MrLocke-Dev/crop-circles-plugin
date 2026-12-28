@@ -277,11 +277,11 @@ namespace Oxide.Plugins
             [JsonProperty("Pot grids: how much of the planter's square the pots spread across (metres; the planter is 2.7)")] public float PotGridSpan = 2.7f;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
             [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "plantpot.single";
-            [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .1f;
+            [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .2f;
             [JsonProperty("Pot grids: turn the tray upside down")] public bool PotGridTrayUpsideDown = false;
             [JsonProperty("Pot grids: pots stand on top of the tray (false = on the floor, inside it)")] public bool PotGridPotsOnTray = true;
             [JsonProperty("Pot grids: attach each tray to the pot on it (the game then shows or hides them together, instead of the sunk tray flickering)")] public bool PotGridTrayAttach = true;
-            [JsonProperty("Pot grids: pot height above the tray (metres; a little gap stops the two surfaces flickering)")] public float PotGridPotGap = .02f;
+            [JsonProperty("Pot grids: pot height above the top of the tray (metres; below 0 the pot sits down inside it)")] public float PotGridPotGap = -.18f;
             [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
             [JsonProperty("Pot grids: a hose round the pots from a fluid splitter at one corner (looks only)")] public bool PotGridHose = true;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
