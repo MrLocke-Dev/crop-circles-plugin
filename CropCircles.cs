@@ -350,6 +350,8 @@ namespace Oxide.Plugins
             [JsonProperty("Wallpaper: title")] public string WpTitle = "Base Skins";
             [JsonProperty("Wallpaper: subtitle")] public string WpSubtitle = "Wallpaper the whole base, paid from this cupboard";
             [JsonProperty("Wallpaper tool: right click with Rust's Wallpaper Tool also shows the base skins, over Rust's own skin menu")] public bool WtEnabled = true;
+            [JsonProperty("Plant menu: holding E on a weed plant opens the Crop Circles plant menu over Rust's wheel")] public bool PmEnabled = true;
+            [JsonProperty("Plant menu: seconds E is held before it opens")] public float PmHold = 0.25f;
             [JsonProperty("Wallpaper tool: title")] public string WtTitle = "Wallpaper Tool";
             [JsonProperty("Wallpaper tool: subtitle")] public string WtSubtitle = "Pick what your wallpaper tool puts up";
                         [JsonProperty("Wallpaper: keep wallpaper on outside walls (stops Rust taking it off faces that are outside)")] public bool WpKeepOutside = true;
@@ -986,7 +988,7 @@ namespace Oxide.Plugins
             AuUnload();
             SbUnload();
             WpUnpatch();
-            foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, WtUi);
+            foreach (var p in BasePlayer.activePlayerList) { CuiHelper.DestroyUi(p, WtUi); CuiHelper.DestroyUi(p, PmUi); }
             if (imgLoader != null) ServerMgr.Instance.StopCoroutine(imgLoader);
             SavePcState();
             SaveCoin();
@@ -1033,6 +1035,7 @@ namespace Oxide.Plugins
 
         private void OnPlayerDisconnected(BasePlayer player)
         {
+            pmHeld.Remove(player.userID); pmFired.Remove(player.userID); pmPlant.Remove(player.userID);
             aimShowing.Remove(player.userID);
             aimMisses.Remove(player.userID);
             shownThisSession.Remove(player.userID);
@@ -7979,6 +7982,7 @@ namespace Oxide.Plugins
         }
         private void OnPlayerInput(BasePlayer p, InputState input)
         {
+            PmInput(p, input);
             if (!config.WtEnabled || p == null || input == null) return;
             // Rust's menu is on the player's own game and closing it tells the server nothing. Ours uses that menu's mouse cursor
             // (it takes none of its own), so while Rust's is open the view can't turn and nobody can walk. The moment the view
@@ -9310,6 +9314,108 @@ namespace Oxide.Plugins
             }
             player.ChatMessage($"{done} plant{(done == 1 ? "" : "s")} {(range > 0 ? $"within {range:0} m " : "")}set to {stage}.");
         }
+
+        #region Plant menu
+        // Holding E on a weed plant opens Rust's wheel on the player's own game, with berry options when they aim at a bud.
+        // The server can't stop that wheel, so the plant menu opens over it, on "Overall" with its own cursor, and every
+        // button acts on the real hemp plant (a pot grid then does the rest of its pots, as usual).
+        private const string PmUi = "CropCircles.PlantMenu";
+        private const float PmW = 420, PmH = 344;
+        private readonly Dictionary<ulong, float> pmHeld = new Dictionary<ulong, float>();
+        private readonly HashSet<ulong> pmFired = new HashSet<ulong>();
+        private readonly Dictionary<ulong, ulong> pmPlant = new Dictionary<ulong, ulong>();
+        private void PmInput(BasePlayer p, InputState input)
+        {
+            if (p == null || input == null || config == null || !config.PmEnabled) return;
+            var id = p.userID;
+            if (pmPlant.ContainsKey(id) && (input.WasJustPressed(BUTTON.FORWARD) || input.WasJustPressed(BUTTON.BACKWARD) || input.WasJustPressed(BUTTON.LEFT) || input.WasJustPressed(BUTTON.RIGHT) || input.WasJustPressed(BUTTON.JUMP)))
+                PmHide(p);
+            if (!input.IsDown(BUTTON.USE)) { pmHeld.Remove(id); pmFired.Remove(id); return; }
+            float since;
+            if (!pmHeld.TryGetValue(id, out since)) { pmHeld[id] = Time.realtimeSinceStartup; return; }
+            if (pmFired.Contains(id) || Time.realtimeSinceStartup - since < config.PmHold) return;
+            pmFired.Add(id);
+            if (p.IsSleeping() || p.IsDead() || LaptopOpen(p)) return;
+            var plant = PlantUnderCrosshair(p, 0);
+            if (plant?.net == null || PmStrain(plant) == null) return;
+            PmShow(p, plant);
+        }
+        private Strain PmStrain(GrowableEntity g)
+        {
+            string key;
+            if (g?.net == null) return null;
+            if (data.PlantStrains.TryGetValue(g.net.ID.Value, out key)) return StrainByKey(key);
+            return IsHemp(g) ? HomeGrown() : null;
+        }
+        private bool PmCan(GrowableEntity g, string name, bool fallback)
+        {
+            var m = typeof(GrowableEntity).GetMethods(AuFlags).FirstOrDefault(x => x.Name == name && x.GetParameters().Length == 0 && x.ReturnType == typeof(bool));
+            if (m == null) return fallback;
+            try { return (bool)m.Invoke(g, null); } catch { return fallback; }
+        }
+        private static string PmStage(PlantProperties.State s)
+        {
+            switch (s)
+            {
+                case PlantProperties.State.Seed: return "Seed";
+                case PlantProperties.State.Seedling: return "Seedling";
+                case PlantProperties.State.Sapling: return "Sapling";
+                case PlantProperties.State.Crossbreed: return "Crossbreed";
+                case PlantProperties.State.Mature: return "Mature";
+                case PlantProperties.State.Fruiting: return "Flowering";
+                case PlantProperties.State.Ripe: return "Ripe";
+                default: return "Dying";
+            }
+        }
+        private void PmShow(BasePlayer p, GrowableEntity g)
+        {
+            CuiHelper.DestroyUi(p, PmUi);
+            var strain = PmStrain(g); if (strain == null) return;
+            pmPlant[p.userID] = g.net.ID.Value;
+            var st = g.State;
+            var ripe = st == PlantProperties.State.Ripe;
+            var dying = st == PlantProperties.State.Dying;
+            var clone = !dying && PmCan(g, "CanClone", st >= PlantProperties.State.Sapling && st < PlantProperties.State.Ripe);
+            var c = new CuiElementContainer();
+            c.Add(new CuiElement { Parent = "Overall", Name = PmUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-PmW / 2 * AuK)} {F(-PmH / 2 * AuK)}", OffsetMax = $"{F(PmW / 2 * AuK)} {F(PmH / 2 * AuK)}" }, new CuiNeedsCursorComponent() } });
+            AuPic(c, PmUi, "sk_pop.png", 0, 0, PmW, PmH);
+            if (!string.IsNullOrEmpty(strain.Image)) AuPic(c, PmUi, strain.Image, 16, 14, 56, 56); else AuPic(c, PmUi, "logo.png", 16, 14, 56, 56);
+            AuText(c, PmUi, strain.Name, 24, ColNeon, 84, 14, 260, 30, TextAnchor.MiddleLeft);
+            AuText(c, PmUi, "Stage: " + PmStage(st), 13, ColMuted, 84, 44, 260, 20, TextAnchor.MiddleLeft, FontRegular);
+            AuBtn(c, PmUi, "au_sq.png", "X", 16, ColText, "cropcircles.plant close", PmW - 16 - 28, 16, 28, 28);
+            var rows = new[]
+            {
+                new object[] { "Harvest buds", "Ready when the plant is ripe", "HARVEST", "harvest", ripe },
+                new object[] { "Take clones", "Cuttings of this strain", "CLONE", "clone", clone },
+                new object[] { "Remove dead plant", "Clears a dying plant from its pot", "REMOVE", "remove", dying },
+            };
+            for (var i = 0; i < rows.Length; i++)
+            {
+                float y = 86 + i * 74; var on = (bool)rows[i][4];
+                AuBox(c, PmUi, "#2A2433", 16, y, PmW - 32, 64);
+                AuText(c, PmUi, (string)rows[i][0], 16, on ? ColText : ColMuted, 30, y + 10, 230, 24, TextAnchor.MiddleLeft);
+                AuText(c, PmUi, (string)rows[i][1], 12, ColMuted, 30, y + 34, 230, 18, TextAnchor.MiddleLeft, FontRegular);
+                AuBtn(c, PmUi, on ? "au_btn_w.png" : "au_sq.png", (string)rows[i][2], 14, on ? ColOnGreen : ColMuted, on ? "cropcircles.plant " + rows[i][3] : null, PmW - 16 - 14 - 120, y + 15, 120, 34);
+            }
+            AuText(c, PmUi, "Hold E on a plant to open this", 12, ColMuted, 16, PmH - 16 - 22, PmW - 32, 22, TextAnchor.MiddleCenter, FontRegular);
+            CuiHelper.AddUi(p, c);
+        }
+        private void PmHide(BasePlayer p) { if (p == null) return; pmPlant.Remove(p.userID); CuiHelper.DestroyUi(p, PmUi); }
+        [ConsoleCommand("cropcircles.plant")]
+        private void CcPlant(ConsoleSystem.Arg arg)
+        {
+            var p = arg.Player(); if (p == null) return;
+            var what = arg.GetString(0);
+            ulong nid; pmPlant.TryGetValue(p.userID, out nid);
+            PmHide(p);
+            if (what == "close" || nid == 0) return;
+            var g = BaseNetworkable.serverEntities.Find(new NetworkableId(nid)) as GrowableEntity;
+            if (g == null || g.IsDestroyed || (g.transform.position - p.eyes.position).magnitude > 5f) return;
+            if (what == "harvest" && g.State == PlantProperties.State.Ripe) BushCall(g, "PickFruit", p);
+            else if (what == "clone") BushCall(g, "TakeClones", p);
+            else if (what == "remove" && g.State == PlantProperties.State.Dying) BushCall(g, "RemoveDying", p);
+        }
+        #endregion
 
         private GrowableEntity AimedPlant(BasePlayer player)
         {
