@@ -935,7 +935,8 @@ namespace Oxide.Plugins
 
         private void OnServerInitialized()
         {
-            PgLoad();   // after Rust has loaded the map's entities, so the pots it lists can be found
+            try { PgLoad(); }   // after Rust has loaded the map's entities, so the pots it lists can be found
+            catch (Exception ex) { PrintWarning("Pot grids: couldn't load the saved grids: " + ex.Message); }   // never stops the rest of startup
             PowerAllDesks();                                   // dealer PC desks need no power
             SkinAllVending();                                  // vending machines already out get the Crop Circles skin
             SkinAllBoxes();                                    // and large wood boxes theirs
