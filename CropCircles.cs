@@ -280,6 +280,7 @@ namespace Oxide.Plugins
             [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .1f;
             [JsonProperty("Pot grids: turn the tray upside down")] public bool PotGridTrayUpsideDown = false;
             [JsonProperty("Pot grids: pots stand on top of the tray (false = on the floor, inside it)")] public bool PotGridPotsOnTray = true;
+            [JsonProperty("Pot grids: pot height above the tray (metres; a little gap stops the two surfaces flickering)")] public float PotGridPotGap = .02f;
             [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
             [JsonProperty("Pot grids: a hose round the pots from a fluid splitter at one corner (looks only)")] public bool PotGridHose = true;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
@@ -8455,7 +8456,7 @@ namespace Oxide.Plugins
                 for (var i = 0; i < n; i++)
                     for (var j = 0; j < n; j++)
                     {
-                        var pot = PgSpawn(path, pos + rot * new Vector3(-half + i * step, lift + .005f, -half + j * step), rot, owner);
+                        var pot = PgSpawn(path, pos + rot * new Vector3(-half + i * step, lift + config.PotGridPotGap, -half + j * step), rot, owner);
                         if (pot?.net == null) continue;
                         set.Add(pot.net.ID.Value); pots.Add(pot);
                     }
@@ -8520,7 +8521,7 @@ namespace Oxide.Plugins
 
         // ---- admins: /potgrid opens a panel to tune the grid; REBUILD re-lays the grid you're looking at ----
         private const string PgUi = "CropCircles.PotGridUi";
-        private const float PgW = 470, PgH = 430;
+        private const float PgW = 470, PgH = 480;
         private readonly Dictionary<ulong, string> pgNote = new Dictionary<ulong, string>();
         [ChatCommand("potgrid")]
         private void ChatPotGrid(BasePlayer player, string command, string[] args)
@@ -8544,6 +8545,7 @@ namespace Oxide.Plugins
                 new[] { "GRID SIZE", n <= 0 ? "OFF" : $"{n} x {n}  ({n * n} pots)", "size" },
                 new[] { "FILL", $"{config.PotGridSpan:0.00} m  ({config.PotGridSpan / Math.Max(1, n):0.00} m apart)", "fill" },
                 new[] { "SAUCER HEIGHT", $"{Mathf.RoundToInt(config.PotGridTrayHeight * 100)} cm", "height" },
+                new[] { "POT HEIGHT", $"{Mathf.RoundToInt(config.PotGridPotGap * 100):+0;-0;0} cm", "pots" },
                 new[] { "SAUCERS", saucers ? "ON" : "OFF", "saucers" },
                 new[] { "HOSE", config.PotGridHose ? "ON" : "OFF", "hose" },
             };
@@ -8578,6 +8580,7 @@ namespace Oxide.Plugins
                 case "size": config.PotGrid = Mathf.Clamp(config.PotGrid + d, 0, 7); if (config.PotGrid == 1 || config.PotGrid == 2) config.PotGrid = d > 0 ? 3 : 0; break;
                 case "fill": config.PotGridSpan = Mathf.Clamp((float)Math.Round(config.PotGridSpan + d * .05f, 2), 1.5f, 3f); break;
                 case "height": config.PotGridTrayHeight = Mathf.Clamp((float)Math.Round(config.PotGridTrayHeight + d * .01f, 2), .01f, .3f); break;
+                case "pots": config.PotGridPotGap = Mathf.Clamp((float)Math.Round(config.PotGridPotGap + d * .01f, 2), -.3f, .3f); break;
                 case "saucers": config.PotGridTray = string.IsNullOrEmpty(config.PotGridTray) ? "plantpot.single" : ""; break;
                 case "hose": config.PotGridHose = !config.PotGridHose; break;
                 default: return;
