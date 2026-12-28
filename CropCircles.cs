@@ -280,6 +280,7 @@ namespace Oxide.Plugins
             [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .2f;
             [JsonProperty("Pot grids: turn the tray upside down")] public bool PotGridTrayUpsideDown = false;
             [JsonProperty("Pot grids: pots stand on top of the tray (false = on the floor, inside it)")] public bool PotGridPotsOnTray = true;
+            [JsonProperty("Pot grids: raise the whole grid by this much on a floor, foundation or roof with wallpaper on top (metres)")] public float PotGridWallpaperLift = .02f;
             [JsonProperty("Pot grids: attach each tray to the pot on it (the game then shows or hides them together, instead of the sunk tray flickering)")] public bool PotGridTrayAttach = true;
             [JsonProperty("Pot grids: pot height above the top of the tray (metres; below 0 the pot sits down inside it)")] public float PotGridPotGap = -.18f;
             [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
@@ -8444,6 +8445,7 @@ namespace Oxide.Plugins
         }
         private void PgBuild(Vector3 pos, Quaternion rot, ulong owner)
         {
+            if (PgOnWallpaper(pos)) pos += Vector3.up * config.PotGridWallpaperLift;   // wallpaper sits a little above the floor
             var n = Mathf.Clamp(config.PotGrid, 1, 9); var path = PgPrefab("plantpot.single"); if (string.IsNullOrEmpty(path)) return;
             var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / n; var half = (n - 1) * step / 2f;   // each pot in the middle of its cell
             {
@@ -8487,6 +8489,17 @@ namespace Oxide.Plugins
 
         // looks only: a fluid splitter at one corner and a hose from it right round the grid and snaking between the rows,
         // plugged into the first pot (Rust draws it as a real hose)
+        // is the floor, foundation or roof under this spot wallpapered (either side counts: the top side's number varies)?
+        private bool PgOnWallpaper(Vector3 pos)
+        {
+            RaycastHit hit;
+            if (!Physics.Raycast(pos + Vector3.up * .5f, Vector3.down, out hit, 1.5f, LayerMask.GetMask("Construction"))) return false;
+            var b = hit.GetEntity() as BuildingBlock; if (b == null || WpIsWall(b.ShortPrefabName)) return false;
+            // a ceiling skin in a floor tile's slot shows underneath, so it doesn't count
+            var ceilings = new HashSet<ulong>((config.WpSkins ?? new List<WpSkin>()).Where(k => k != null).Select(k => k.CeilingId));
+            for (var side = 0; side < 2; side++) { var on = WpOn(b, side); if (on != null && on.Value != 0 && !ceilings.Contains(on.Value)) return true; }
+            return false;
+        }
         // the pot's hose socket: the pot itself, or an IO part on it
         private static IOEntity PgIo(BaseEntity e)
         {
@@ -8551,7 +8564,7 @@ namespace Oxide.Plugins
 
         // ---- admins: /potgrid opens a panel to tune the grid; REBUILD re-lays the grid you're looking at ----
         private const string PgUi = "CropCircles.PotGridUi";
-        private const float PgW = 470, PgH = 480;
+        private const float PgW = 470, PgH = 530;
         private readonly Dictionary<ulong, string> pgNote = new Dictionary<ulong, string>();
         [ChatCommand("potgrid")]
         private void ChatPotGrid(BasePlayer player, string command, string[] args)
@@ -8576,6 +8589,7 @@ namespace Oxide.Plugins
                 new[] { "FILL", $"{config.PotGridSpan:0.00} m  ({config.PotGridSpan / Math.Max(1, n):0.00} m apart)", "fill" },
                 new[] { "SAUCER HEIGHT", $"{Mathf.RoundToInt(config.PotGridTrayHeight * 100)} cm", "height" },
                 new[] { "POT HEIGHT", $"{Mathf.RoundToInt(config.PotGridPotGap * 100):+0;-0;0} cm", "pots" },
+                new[] { "ON WALLPAPER", $"+{Mathf.RoundToInt(config.PotGridWallpaperLift * 100)} cm", "wplift" },
                 new[] { "SAUCERS", saucers ? "ON" : "OFF", "saucers" },
                 new[] { "HOSE", config.PotGridHose ? "ON" : "OFF", "hose" },
             };
@@ -8610,6 +8624,7 @@ namespace Oxide.Plugins
                 case "size": config.PotGrid = Mathf.Clamp(config.PotGrid + d, 0, 7); if (config.PotGrid == 1 || config.PotGrid == 2) config.PotGrid = d > 0 ? 3 : 0; break;
                 case "fill": config.PotGridSpan = Mathf.Clamp((float)Math.Round(config.PotGridSpan + d * .05f, 2), 1.5f, 3f); break;
                 case "height": config.PotGridTrayHeight = Mathf.Clamp((float)Math.Round(config.PotGridTrayHeight + d * .01f, 2), .01f, .3f); break;
+                case "wplift": config.PotGridWallpaperLift = Mathf.Clamp((float)Math.Round(config.PotGridWallpaperLift + d * .01f, 2), 0f, .2f); break;
                 case "pots": config.PotGridPotGap = Mathf.Clamp((float)Math.Round(config.PotGridPotGap + d * .01f, 2), -.3f, .3f); break;
                 case "saucers": config.PotGridTray = string.IsNullOrEmpty(config.PotGridTray) ? "plantpot.single" : ""; break;
                 case "hose": config.PotGridHose = !config.PotGridHose; break;
