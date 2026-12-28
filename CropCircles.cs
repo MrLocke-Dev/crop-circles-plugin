@@ -8536,7 +8536,7 @@ namespace Oxide.Plugins
             AuPic(c, PgUi, "sk_pop.png", 0, 0, PgW, PgH);
             AuPic(c, PgUi, "icon_potgrid.png", 16, 12, 48, 48);
             AuText(c, PgUi, "Pot Grids", 24, ColNeon, 74, 12, 300, 30, TextAnchor.MiddleLeft, FontMarker);
-            AuText(c, PgUi, "Saved as you change it; new grids use it", 13, ColMuted, 74, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular);
+            AuText(c, PgUi, "Every change rebuilds the grid you're looking at", 13, ColMuted, 74, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular);
             AuBtn(c, PgUi, "au_sq.png", "X", 16, ColText, "cropcircles.potgrid close", PgW - 16 - 28, 16, 28, 28);
             var n = config.PotGrid; var saucers = !string.IsNullOrEmpty(config.PotGridTray);
             var rows = new[]
@@ -8563,8 +8563,7 @@ namespace Oxide.Plugins
                 }
             }
             string note; pgNote.TryGetValue(p.userID, out note);
-            AuText(c, PgUi, note ?? "Look at a pot grid and press REBUILD to see the settings on it.", 12, ColMuted, 16, PgH - 16 - 30 - 34, PgW - 32, 30, TextAnchor.MiddleLeft);
-            AuBtn(c, PgUi, "au_btn_w.png", "REBUILD", 15, ColOnGreen, "cropcircles.potgrid rebuild", PgW - 16 - 160, PgH - 16 - 30, 160, 30);
+            AuText(c, PgUi, note ?? "Look at a pot grid before opening this. Settings are saved and new grids use them.", 12, ColMuted, 16, PgH - 16 - 40, PgW - 32, 40, TextAnchor.MiddleLeft);
             CuiHelper.AddUi(p, c);
         }
         [ConsoleCommand("cropcircles.potgrid")]
@@ -8581,23 +8580,24 @@ namespace Oxide.Plugins
                 case "height": config.PotGridTrayHeight = Mathf.Clamp((float)Math.Round(config.PotGridTrayHeight + d * .01f, 2), .01f, .3f); break;
                 case "saucers": config.PotGridTray = string.IsNullOrEmpty(config.PotGridTray) ? "plantpot.single" : ""; break;
                 case "hose": config.PotGridHose = !config.PotGridHose; break;
-                case "rebuild": pgNote[p.userID] = PgRebuild(p); break;
                 default: return;
             }
-            SaveConfig(); PgUiShow(p);
+            SaveConfig();
+            pgNote[p.userID] = PgRebuild(p);   // every change shows on the grid under the crosshair
+            PgUiShow(p);
         }
         // re-lays the grid under the admin's crosshair with the current settings (its pots must be empty)
         private string PgRebuild(BasePlayer p)
         {
-            if (config.PotGrid <= 0) return "Grid size is OFF: set a size first.";
+            if (config.PotGrid <= 0) return "Saved. Grid size is OFF: new large planters stay planters.";
             RaycastHit hit;
             if (!Physics.Raycast(p.eyes.position, p.eyes.HeadForward(), out hit, 12f, LayerMask.GetMask("Deployed", "Construction", "Default")))
-                return "Look at a pot in a grid first.";
+                return "Saved. You're not looking at a pot grid, so nothing was rebuilt.";
             var e = hit.GetEntity(); ulong key; List<ulong> set;
-            if (e?.net == null || !pgOf.TryGetValue(e.net.ID.Value, out key) || !pgSets.TryGetValue(key, out set)) return "That isn't part of a pot grid.";
+            if (e?.net == null || !pgOf.TryGetValue(e.net.ID.Value, out key) || !pgSets.TryGetValue(key, out set)) return "Saved. You're not looking at a pot grid, so nothing was rebuilt.";
             var pots = set.Select(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity).Where(x => x != null && !x.IsDestroyed).ToList();
             if (pots.Count == 0) return "That grid has no pots left.";
-            if (pots.Any(x => x.children != null && x.children.Any(ch => ch is GrowableEntity))) return "Empty every pot in that grid first.";
+            if (pots.Any(x => x.children != null && x.children.Any(ch => ch is GrowableEntity))) return "Saved. That grid has plants in it, so it wasn't rebuilt.";
             var centre = Vector3.zero; foreach (var x in pots) centre += x.transform.position; centre /= pots.Count;
             var rot = pots[0].transform.rotation; var owner = pots[0].OwnerID;
             // the floor under the middle of the grid
@@ -8607,7 +8607,7 @@ namespace Oxide.Plugins
             if (Physics.Raycast(centre + Vector3.up * .5f, Vector3.down, out floor, 2f, LayerMask.GetMask("Construction", "Terrain", "World"))) y = floor.point.y;
             var at = new Vector3(centre.x, y, centre.z);
             NextTick(() => PgBuild(at, rot, owner));
-            return $"Rebuilt: {Mathf.Clamp(config.PotGrid, 1, 9)} x {Mathf.Clamp(config.PotGrid, 1, 9)}.";
+            return "Saved and rebuilt the grid you're looking at.";
         }
 
         // every large planter item shows the pot grid icon (in inventories, boxes and loot; Rust's crafting menu keeps its own)
