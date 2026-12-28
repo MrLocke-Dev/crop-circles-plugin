@@ -1705,6 +1705,11 @@ namespace Oxide.Plugins
             var planter = go?.ToBaseEntity() as PlanterBox;
             if (planter != null && planter.ShortPrefabName == "planter.large.deployed") { PgReplace(planter); return; }
             var plant = go?.ToBaseEntity() as GrowableEntity;
+            if (plant != null && !pgFilling && pgOf.Count > 0)   // planted in a pot grid: fill the other pots too
+            {
+                var who = planner?.GetOwnerPlayer(); var held = planner?.GetItem();
+                if (who != null && held?.info != null) { var shortname = held.info.shortname; var name = held.name; var code = held.instanceData?.dataInt ?? 0; NextTick(() => PgFillAll(plant, who, shortname, name, code)); }
+            }
             if (plant == null || plant.net == null) return;
 
             Strain strain = null;
@@ -1887,6 +1892,7 @@ namespace Oxide.Plugins
         {
             if (plant?.net == null) return null;
             if (budIds.Contains(plant.net.ID.Value)) return false;
+            if (!pgHarvesting && player != null && pgOf.Count > 0) { var p = plant; NextTick(() => PgHarvestAll(p, player)); }   // a pot grid: crop the lot
             return null;
         }
 
@@ -8602,6 +8608,80 @@ namespace Oxide.Plugins
             var at = new Vector3(centre.x, y, centre.z);
             NextTick(() => PgBuild(at, rot, owner));
             return "Saved and rebuilt the grid you're looking at.";
+        }
+
+        // ---- the whole grid as one planter: plant one pot and the rest fill; crop one and the rest are cropped ----
+        private static bool pgFilling, pgHarvesting;
+        private List<BaseEntity> PgPotsOf(BaseEntity pot)
+        {
+            ulong key; List<ulong> set;
+            if (pot?.net == null || !pgOf.TryGetValue(pot.net.ID.Value, out key) || !pgSets.TryGetValue(key, out set) || !set.Contains(pot.net.ID.Value)) return null;
+            return set.Select(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity).Where(e => e != null && !e.IsDestroyed).ToList();
+        }
+        private static bool PgHasPlant(BaseEntity pot) => pot.children != null && pot.children.Any(c => c is GrowableEntity && !c.IsDestroyed);
+        private void PgFillAll(GrowableEntity first, BasePlayer player, string shortname, string name, int code)
+        {
+            if (first == null || first.IsDestroyed || player == null) return;
+            var pot = first.GetParentEntity(); var pots = PgPotsOf(pot); if (pots == null) return;
+            var offset = pot.transform.InverseTransformPoint(first.transform.position); var turn = Quaternion.Inverse(pot.transform.rotation) * first.transform.rotation;
+            string strainKey; data.PlantStrains.TryGetValue(first.net.ID.Value, out strainKey);
+            var genes = first.Genes != null ? GrowableGeneEncoding.EncodeGenesToInt(first.Genes) : 0;
+            var planted = 0;
+            pgFilling = true;
+            try
+            {
+                foreach (var other in pots)
+                {
+                    if (other == pot || PgHasPlant(other)) continue;
+                    // one matching seed or clone from the player: same item, same name, same genes
+                    var item = player.inventory.AllItems().FirstOrDefault(i => i?.info != null && i.info.shortname == shortname && i.name == name && (i.instanceData?.dataInt ?? 0) == code && i.amount > 0);
+                    if (item == null) break;
+                    var e = GameManager.server.CreateEntity(first.PrefabName, other.transform.TransformPoint(offset), other.transform.rotation * turn) as GrowableEntity;
+                    if (e == null) break;
+                    e.OwnerID = player.userID;
+                    e.SetParent(other, true, false);
+                    e.Spawn();
+                    if (e.Genes != null && genes != 0) { GrowableGeneEncoding.DecodeIntToGenes(genes, e.Genes); e.SendNetworkUpdate(); }
+                    item.UseItem(1);
+                    planted++;
+                    if (e.net != null && !string.IsNullOrEmpty(strainKey))
+                    {
+                        data.PlantStrains[e.net.ID.Value] = strainKey; strainPlants[e.net.ID.Value] = e;
+                        var st = StrainByKey(strainKey); var pe = e;
+                        if (st != null) NextTick(() => { if (pe != null && !pe.IsDestroyed) ApplyGenes(pe, st); });
+                    }
+                }
+            }
+            catch (Exception ex) { PrintWarning("Pot grids: filling the grid stopped: " + ex.Message); }
+            finally { pgFilling = false; }
+            if (planted > 0) player.ChatMessage($"Planted {planted} more in the rest of the pot grid.");
+        }
+        private void PgHarvestAll(GrowableEntity first, BasePlayer player)
+        {
+            if (player == null) return;
+            var pot = first != null && !first.IsDestroyed ? first.GetParentEntity() : null;
+            var pots = PgPotsOf(pot); if (pots == null) return;
+            var pick = typeof(GrowableEntity).GetMethods(AuFlags).FirstOrDefault(m => m.Name == "PickFruit" && m.GetParameters().Length >= 1 && m.GetParameters()[0].ParameterType == typeof(BasePlayer));
+            if (pick == null) { PrintWarning("Pot grids: Rust's harvest method wasn't found, so only one pot was cropped."); return; }
+            var done = 0;
+            pgHarvesting = true;
+            try
+            {
+                foreach (var other in pots)
+                {
+                    if (other.children == null) continue;
+                    foreach (var g in other.children.OfType<GrowableEntity>().ToList())
+                    {
+                        if (g == null || g.IsDestroyed || g == first || g.State != PlantProperties.State.Ripe || (g.net != null && budIds.Contains(g.net.ID.Value))) continue;
+                        var args = new object[pick.GetParameters().Length]; args[0] = player;
+                        for (var k = 1; k < args.Length; k++) { var pt = pick.GetParameters()[k]; args[k] = pt.HasDefaultValue ? pt.DefaultValue : (pt.ParameterType.IsValueType ? Activator.CreateInstance(pt.ParameterType) : null); }
+                        pick.Invoke(g, args); done++;
+                    }
+                }
+            }
+            catch (Exception ex) { PrintWarning("Pot grids: cropping the grid stopped: " + (ex.InnerException ?? ex).Message); }
+            finally { pgHarvesting = false; }
+            if (done > 0) player.ChatMessage($"Cropped {done} more from the rest of the pot grid.");
         }
 
         // every large planter item shows the pot grid icon (in inventories, boxes and loot; Rust's crafting menu keeps its own)
