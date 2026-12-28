@@ -1035,7 +1035,7 @@ namespace Oxide.Plugins
 
         private void OnPlayerDisconnected(BasePlayer player)
         {
-            pmHeld.Remove(player.userID); pmFired.Remove(player.userID); pmPlant.Remove(player.userID);
+            pmHeld.Remove(player.userID); pmPlant.Remove(player.userID);
             aimShowing.Remove(player.userID);
             aimMisses.Remove(player.userID);
             shownThisSession.Remove(player.userID);
@@ -9322,7 +9322,6 @@ namespace Oxide.Plugins
         private const string PmUi = "CropCircles.PlantMenu";
         private const float PmW = 420, PmH = 344;
         private readonly Dictionary<ulong, float> pmHeld = new Dictionary<ulong, float>();
-        private readonly HashSet<ulong> pmFired = new HashSet<ulong>();
         private readonly Dictionary<ulong, ulong> pmPlant = new Dictionary<ulong, ulong>();
         private void PmInput(BasePlayer p, InputState input)
         {
@@ -9330,15 +9329,23 @@ namespace Oxide.Plugins
             var id = p.userID;
             if (pmPlant.ContainsKey(id) && (input.WasJustPressed(BUTTON.FORWARD) || input.WasJustPressed(BUTTON.BACKWARD) || input.WasJustPressed(BUTTON.LEFT) || input.WasJustPressed(BUTTON.RIGHT) || input.WasJustPressed(BUTTON.JUMP)))
                 PmHide(p);
-            if (!input.IsDown(BUTTON.USE)) { pmHeld.Remove(id); pmFired.Remove(id); return; }
-            float since;
-            if (!pmHeld.TryGetValue(id, out since)) { pmHeld[id] = Time.realtimeSinceStartup; return; }
-            if (pmFired.Contains(id) || Time.realtimeSinceStartup - since < config.PmHold) return;
-            pmFired.Add(id);
-            if (p.IsSleeping() || p.IsDead() || LaptopOpen(p)) return;
+            if (!input.WasJustPressed(BUTTON.USE) || pmPlant.ContainsKey(id)) return;
+            // the server only hears about a key when it changes, so don't wait for more input: look again once the hold time is up
             var plant = PlantUnderCrosshair(p, 0);
+            if (wtDebug && id == wtDebugBy) WtDbg("E pressed on " + (plant == null ? "nothing it counts as a plant" : plant.ShortPrefabName + (PmStrain(plant) == null ? " (not a weed plant)" : "")));
             if (plant?.net == null || PmStrain(plant) == null) return;
-            PmShow(p, plant);
+            var pid = plant.net.ID.Value; var stamp = Time.realtimeSinceStartup; pmHeld[id] = stamp;
+            timer.Once(Mathf.Max(0.05f, config.PmHold), () =>
+            {
+                float t; if (p == null || !p.IsConnected || !pmHeld.TryGetValue(id, out t) || t != stamp) return;
+                pmHeld.Remove(id);
+                var held = p.serverInput != null && p.serverInput.IsDown(BUTTON.USE);
+                if (wtDebug && id == wtDebugBy) WtDbg("after the hold time E is " + (held ? "still held: opening the plant menu" : "up: a tap, so no menu"));
+                if (!held || p.IsSleeping() || p.IsDead() || LaptopOpen(p)) return;
+                var g = BaseNetworkable.serverEntities.Find(new NetworkableId(pid)) as GrowableEntity;
+                if (g == null || g.IsDestroyed) return;
+                PmShow(p, g);
+            });
         }
         private Strain PmStrain(GrowableEntity g)
         {
