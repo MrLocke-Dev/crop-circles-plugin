@@ -275,7 +275,7 @@ namespace Oxide.Plugins
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
-            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, e.g. tunalight; blank = no trays)")] public string PotGridTray = "";
+            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, e.g. tunalight; blank = no trays)")] public string PotGridTray = "tunalight";
             [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
             [JsonProperty("Pot grids: a hose round the pots from a water barrel at one corner (looks only)")] public bool PotGridHose = true;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
@@ -438,7 +438,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 55 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 56 };
 
         protected override void LoadConfig()
         {
@@ -796,6 +796,11 @@ namespace Oxide.Plugins
                     var g = config.Kits?.FirstOrDefault(k => k != null && k.Key == "grower");
                     if (g != null) { if (g.CooldownHours <= 0) g.CooldownHours = 24; g.Items?.RemoveAll(i => i != null && i.Item == "potgrid"); }
                     config.ConfigVersion = 55; Puts("Config updated to version 55: every large planter becomes the pot grid again; the Grower kit has its 24h cooldown back.");
+                }
+                if (config.ConfigVersion < 56)
+                {
+                    if (string.IsNullOrEmpty(config.PotGridTray)) config.PotGridTray = "tunalight";
+                    config.ConfigVersion = 56; Puts("Config updated to version 56: each pot in a pot grid sits on a tuna can lamp tray.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
