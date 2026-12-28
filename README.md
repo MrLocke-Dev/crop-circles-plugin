@@ -97,10 +97,6 @@ When a player's crosshair is on a strain plant (or its buds), a small label appe
 
 Like Rust's own plant panel, the label hides while you hold a weapon or tool: melee tools and weapons (axes, picks, swords, hammers…), guns and bows, and throwables. Each group can be switched off in the config, and `Plant label: also hide while holding these items` / `Plant label: always show while holding these items` take item shortnames for anything that doesn't match Rust. `/ccwhy` shows what you're holding and whether it hides the label.
 
-## LED grow light
-
-The **LED Grow Light** is a small neon sign with its own name and icon (`icon_ledlight.png`), given by the **Grower kit**. Rust only lets a neon sign go on a wall, so place it on a wall under a ceiling: it moves straight up onto the ceiling above, flat and face down (20 cm below it), showing the LED board picture (`led_panel.png`) lit with no wires. A powered ceiling light hides between the sign and the ceiling, so plants underneath grow exactly as under a ceiling light (and the room is lit). Its picture can't be painted over; picking it up gives the LED Grow Light back. With no ceiling within 4 m it's handed back. Saved in `CropCircles_LedLights`. Config: `LED grow light: ...` (on/off, name, icon, picture, drop below the ceiling, and "turn it over" if the picture ends up facing the ceiling). Pictures drawn by `gen/led_light.py`.
-
 ## 4. Things to fill in
 
 
