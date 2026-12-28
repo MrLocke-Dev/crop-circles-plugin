@@ -273,7 +273,9 @@ namespace Oxide.Plugins
             [JsonProperty("Shops: the Crop Circles layer over the shop screen of vending machines and the Outpost / Bandit Camp shops")] public bool ShopsEnabled = true;
             [JsonProperty("Vending machines: Workshop skin on every vending machine, players' and the monuments' (Outpost, Bandit Camp...) (0 = off)")] public ulong VendingSkin = 3862543593;
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
-            [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
+            [JsonProperty("Pot grids: the Pot Grid Planter, once placed, becomes this many by this many single plant pots in a large planter's square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
+            [JsonProperty("Pot grids: the item's name (a large planter with this name and its own icon; ordinary large planters stay as they are)")] public string PotGridName = "Pot Grid Planter";
+            [JsonProperty("Pot grids: the item's inventory icon file")] public string PotGridIcon = "icon_potgrid.png";
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
             [JsonProperty("Small furnaces: Workshop skin on every small furnace (0 = off)")] public ulong FurnaceSkin = 3862566605;
             [JsonProperty("Sleeping bags: Workshop skin on every sleeping bag (beach towels and beds left alone) (0 = off)")] public ulong SleepingBagSkin = 3862569070;
@@ -779,7 +781,7 @@ namespace Oxide.Plugins
                 }
                 if (config.ConfigVersion < 53)
                 {
-                    config.ConfigVersion = 53; Puts("Config updated to version 53: a placed large planter becomes a 5 x 5 grid of plant pots (Pot grids).");
+                    config.ConfigVersion = 53; Puts("Config updated to version 53: the Pot Grid Planter item (/potgrid) becomes a 5 x 5 grid of plant pots.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -1203,6 +1205,7 @@ namespace Oxide.Plugins
             foreach (var st in config.Strains)
                 if (st != null && !string.IsNullOrEmpty(st.BudIcon)) jobs.Add(new KeyValuePair<string, string>("bud:" + st.Key, st.BudIcon));
             if (!string.IsNullOrEmpty(config.HomeGrownBudIcon)) jobs.Add(new KeyValuePair<string, string>("bud:home", config.HomeGrownBudIcon));
+            if (!string.IsNullOrEmpty(config.PotGridIcon)) jobs.Add(new KeyValuePair<string, string>("potgrid", config.PotGridIcon));
             iconLoader = ServerMgr.Instance.StartCoroutine(DownloadIcons(jobs));
         }
 
@@ -1237,6 +1240,7 @@ namespace Oxide.Plugins
             AuChanged(container); AuKickTool(container, item);   // an open cupboard's panel follows its contents
             SkinDefaultItem(item);                              // vending machines, boxes, furnaces, bags get the Crop Circles skin
             if (NameDeskItem(item)) return;
+            if (PgIsItem(item)) { uint pc; if (iconCrc.TryGetValue("potgrid", out pc) && GetItemIcon(item) != pc) { SetItemIcon(item, pc); RefreshIconLater(item); } return; }
             if (item?.info != null && item.info.shortname == config.BudItem)
             {
                 var bs = BudStrain(item);
@@ -1637,7 +1641,7 @@ namespace Oxide.Plugins
         private void OnEntityBuilt(Planner planner, GameObject go)
         {
             var planter = go?.ToBaseEntity() as PlanterBox;
-            if (planter != null && planter.ShortPrefabName == "planter.large.deployed") { PgReplace(planter); return; }
+            if (planter != null && planter.ShortPrefabName == "planter.large.deployed") { if (PgIsItem(planner?.GetItem())) PgReplace(planter); return; }
             var plant = go?.ToBaseEntity() as GrowableEntity;
             if (plant == null || plant.net == null) return;
 
@@ -8314,7 +8318,8 @@ namespace Oxide.Plugins
 
         #region Pot grids (a large planter becomes a grid of plant pots)
 
-        // When a large planter is placed it's taken away and a grid of single plant pots goes in the same square, turned the
+        // The Pot Grid Planter is a large planter item with its own name and icon. Ordinary large planters stay as they are.
+        // When a Pot Grid Planter is placed it's taken away and a grid of single plant pots goes in the same square, turned the
         // same way. The pots are a set: picking up any one picks up the whole set (they must all be empty) and gives the large
         // planter back, so one planter never turns into a pile of pots. Sets are kept in a data file through restarts.
         private Dictionary<ulong, List<ulong>> pgSets = new Dictionary<ulong, List<ulong>>();   // set: its pots
@@ -8371,11 +8376,28 @@ namespace Oxide.Plugins
             { player.ChatMessage("Empty every pot in this set first: picking one up picks up the whole set, as one large planter."); return false; }
             foreach (var e in pots) { pgOf.Remove(e.net.ID.Value); e.Kill(); }
             pgSets.Remove(key); PgSave();
-            var item = ItemManager.CreateByName("planter.large", 1);
+            var item = PgMakeItem(1);
             if (item != null) player.GiveItem(item, BaseEntity.GiveItemReason.PickedUp);
-            return false;   // we did the pickup: the whole set, as one large planter
+            return false;   // we did the pickup: the whole set, as one Pot Grid Planter
         }
 
+        private bool PgIsItem(Item item) => item?.info != null && item.info.shortname == "planter.large" && !string.IsNullOrEmpty(config.PotGridName) && item.name == config.PotGridName;
+        private Item PgMakeItem(int amount)
+        {
+            var item = ItemManager.CreateByName("planter.large", Math.Max(1, amount)); if (item == null) return null;
+            item.name = config.PotGridName;
+            uint crc; if (iconCrc.TryGetValue("potgrid", out crc)) SetItemIcon(item, crc);
+            item.MarkDirty(); return item;
+        }
+        // admins: /potgrid [amount] gives Pot Grid Planters
+        [ChatCommand("potgrid")]
+        private void ChatPotGrid(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            int n = 1; if (args.Length > 0) int.TryParse(args[0], out n); n = Mathf.Clamp(n, 1, 50);
+            var item = PgMakeItem(n); if (item == null) return;
+            player.GiveItem(item); player.ChatMessage($"Gave {n} x {config.PotGridName}.");
+        }
         private void PgForget(ulong id)
         {
             ulong key; if (!pgOf.TryGetValue(id, out key)) return;

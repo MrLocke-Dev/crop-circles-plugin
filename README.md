@@ -436,8 +436,9 @@ that item (kept in `oxide/data/CropCircles_SkinBox.json`, cleared each wipe). Co
 
 ## Pot grids
 
-A large planter, once placed, is taken away and a 5 x 5 grid of single plant pots goes in the same square, turned the same
-way (`Pot grids: ...` in the config: the grid size, 0 = off). That's 25 plants where Rust's planter holds 9. The pots are a
-set: picking up any one picks up the whole set and gives the large planter back (every pot must be empty first), so a
-planter never turns into 25 loose pots. Sets are kept in `oxide/data/CropCircles_PotGrids.json`. A planter placed on a boat
-or train is left as it is.
+The **Pot Grid Planter** is its own item: a large planter with that name and its own icon (`images/icon_potgrid.png`, the
+large planter's angle with 25 pots). Placed, it's taken away and a 5 x 5 grid of single plant pots goes in the same square,
+turned the same way. Ordinary large planters stay as they are. That's 25 plants where Rust's planter holds 9. The pots are a
+set: picking up any one picks up the whole set and gives the Pot Grid Planter back (every pot must be empty first), so it
+never turns into 25 loose pots. Sets are kept in `oxide/data/CropCircles_PotGrids.json`. On a boat or train it stays a planter.
+Admins give them with `/potgrid [amount]`. Config: `Pot grids: ...` (grid size, 0 = off; the item's name and icon).
