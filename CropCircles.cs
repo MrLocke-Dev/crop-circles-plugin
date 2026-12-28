@@ -8634,7 +8634,7 @@ namespace Oxide.Plugins
                 {
                     if (other == pot || PgHasPlant(other)) continue;
                     // one matching seed or clone from the player: same item, same name, same genes
-                    var item = player.inventory.AllItems().FirstOrDefault(i => i?.info != null && i.info.shortname == shortname && i.name == name && (i.instanceData?.dataInt ?? 0) == code && i.amount > 0);
+                    var item = player.inventory.containerBelt.itemList.Concat(player.inventory.containerMain.itemList).FirstOrDefault(i => i?.info != null && i.info.shortname == shortname && i.name == name && (i.instanceData?.dataInt ?? 0) == code && i.amount > 0);
                     if (item == null) break;
                     var e = GameManager.server.CreateEntity(first.PrefabName, other.transform.TransformPoint(offset), other.transform.rotation * turn) as GrowableEntity;
                     if (e == null) break;
