@@ -97,16 +97,6 @@ When a player's crosshair is on a strain plant (or its buds), a small label appe
 
 Like Rust's own plant panel, the label hides while you hold a weapon or tool: melee tools and weapons (axes, picks, swords, hammers…), guns and bows, and throwables. Each group can be switched off in the config, and `Plant label: also hide while holding these items` / `Plant label: always show while holding these items` take item shortnames for anything that doesn't match Rust. `/ccwhy` shows what you're holding and whether it hides the label.
 
-## Plant menu
-
-Holding E on a weed plant (or its buds) for a quarter of a second opens the **plant menu** in the middle of the screen, over Rust's own hold-E wheel, with its own mouse cursor. It shows the strain's picture and name, the plant's stage, and three buttons:
-
-- **HARVEST**: crops the plant (lit only when it's ripe). In a pot grid the rest of the grid is cropped too.
-- **CLONE**: takes clones (lit only at the stages Rust allows).
-- **REMOVE**: removes a dying plant (lit only when it's dying).
-
-A click anywhere outside it, the X or any button closes it (it also closes if the plant goes). While a menu has its own mouse cursor Rust sends the server no keys, so it can't close when E is let go. Rust's wheel still opens underneath on the player's own game; the server can't stop it. Config: `Plant menu: ...` (on/off, how long E is held). Designed on the canvas board "Plant menu".
-
 ## 4. Things to fill in
 
 
