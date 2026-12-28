@@ -275,8 +275,10 @@ namespace Oxide.Plugins
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
-            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "bamboo.barrel";
-            [JsonProperty("Pot grids: how much of the tray shows above the floor (metres; the pots sit on it)")] public float PotGridTrayHeight = .04f;
+            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "ceilinglight";
+            [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .1f;
+            [JsonProperty("Pot grids: turn the tray upside down (a ceiling light becomes a round dish)")] public bool PotGridTrayUpsideDown = true;
+            [JsonProperty("Pot grids: pots stand on top of the tray (false = on the floor, inside it)")] public bool PotGridPotsOnTray = false;
             [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
             [JsonProperty("Pot grids: a hose round the pots from a fluid splitter at one corner (looks only)")] public bool PotGridHose = true;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
@@ -439,7 +441,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 57 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 58 };
 
         protected override void LoadConfig()
         {
@@ -807,6 +809,11 @@ namespace Oxide.Plugins
                 {   // the tuna can lamp stood on a post and put the pots on stilts: a bamboo barrel sunk into the floor instead
                     if (config.PotGridTray == "tunalight") config.PotGridTray = "bamboo.barrel";
                     config.ConfigVersion = 57; Puts("Config updated to version 57: pot grid trays are bamboo barrel tops sunk into the floor.");
+                }
+                if (config.ConfigVersion < 58)
+                {   // an upside-down ceiling light round each pot, like a saucer; the pots stand on the floor inside it
+                    if (string.IsNullOrEmpty(config.PotGridTray) || config.PotGridTray == "bamboo.barrel") { config.PotGridTray = "ceilinglight"; config.PotGridTrayHeight = .1f; }
+                    config.ConfigVersion = 58; Puts("Config updated to version 58: pot grid trays are upside-down ceiling lights.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -8413,10 +8420,10 @@ namespace Oxide.Plugins
                         for (var j = 0; j < n; j++)
                         {
                             var tray = PgSpawn(trayPath, pos, rot, owner); if (tray == null) continue;
-                            var tr = config.PotGridTrayFlat ? rot * Quaternion.Euler(-90f, 0f, 0f) : rot;
+                            var tr = config.PotGridTrayFlat ? rot * Quaternion.Euler(-90f, 0f, 0f) : config.PotGridTrayUpsideDown ? rot * Quaternion.Euler(180f, 0f, 0f) : rot;
                             var bc = tray.bounds.center; var bs = tray.bounds.size; var high = config.PotGridTrayFlat ? bs.z : bs.y;
                             var show = Mathf.Clamp(config.PotGridTrayHeight, .005f, high);   // sunk: only its top shows above the floor
-                            lift = Mathf.Max(lift, show);
+                            if (config.PotGridPotsOnTray) lift = Mathf.Max(lift, show);
                             var target = pos + rot * new Vector3(-half + i * step, show - high / 2f, -half + j * step);
                             tray.transform.SetPositionAndRotation(target - tr * bc, tr);
                             tray.SendNetworkUpdateImmediate();
