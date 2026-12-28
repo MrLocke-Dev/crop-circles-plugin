@@ -8585,8 +8585,9 @@ namespace Oxide.Plugins
             else if (kind == "triangle")
             {
                 var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / 4f; var h = step * 0.866f;
-                for (var r = 0; r < 4; r++) { var count = 4 - r; for (var i = 0; i < count; i++) list.Add(new Vector2((i - (count - 1) / 2f) * step, r * h)); }
-                if (config.PotGridTriangleFlip) for (var k = 0; k < list.Count; k++) list[k] = new Vector2(list[k].x, -list[k].y);
+                // Rust's triangle planter has its point along its own x (rows across z); measured from the game: rows along x came out 30 degrees off
+                for (var r = 0; r < 4; r++) { var count = 4 - r; for (var i = 0; i < count; i++) list.Add(new Vector2(r * h, (i - (count - 1) / 2f) * step)); }
+                if (config.PotGridTriangleFlip) for (var k = 0; k < list.Count; k++) list[k] = new Vector2(-list[k].x, list[k].y);
             }
             else
             {
