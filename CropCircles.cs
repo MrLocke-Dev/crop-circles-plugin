@@ -7821,16 +7821,14 @@ namespace Oxide.Plugins
         // Rust's own skin menu (right click with the tool) is built by each player's game from the skins they own, so a plugin
         // can't add to it. Instead: the same right click that opens Rust's menu also opens ours, exactly over it (1170 x 606 at
         // 375, 237 on a 1920 x 1080 screen): RUST'S OWN, then each base skin. X, or RUST'S OWN, closes ours and leaves Rust's.
-        // When a player has picked one, the wallpaper their tool puts up is swapped for that skin as Rust stores it: we note
-        // which block they clicked, and a Harmony prefix on BuildingBlock.SetWallpaper changes the ID for that block.
+        // When a player has picked one, the wallpaper their tool puts up is swapped for that skin as Rust stores it: a Harmony
+        // prefix on BuildingBlock.SetWallpaper finds the player holding the tool who is looking at that block.
         private static CropCircles wtSelf;
         private const string WtUi = "CropCircles.WallpaperTool";
         private const string NeonHex = "#9BE33A";   // the picked card's outline, the same green as the cupboard's progress bar
         private const string WtTool = "wallpaper.tool";
         private const int WtCols = 7, WtRows = 2, WtPer = WtCols * WtRows;
         private const float WtX = 375, WtY = 237, WtW = 1170, WtH = 606, WtGap = 10;   // where Rust's own skin menu is
-        private class WtHitInfo { public ulong Player; public float T, EyeY; }
-        private readonly Dictionary<ulong, WtHitInfo> wtHits = new Dictionary<ulong, WtHitInfo>();   // block net ID: who clicked it last
         private readonly Dictionary<ulong, int> wtPick = new Dictionary<ulong, int>();               // player: -1 = Rust's own
         // picks are kept by skin name in a data file, so they last through plugin reloads and restarts
         private void WtLoad()
@@ -7846,7 +7844,6 @@ namespace Oxide.Plugins
             Interface.Oxide.DataFileSystem.WriteObject(Name + "_WallpaperTool", wtPick.Where(kv => kv.Value >= 0 && kv.Value < skins.Count).ToDictionary(kv => kv.Key, kv => skins[kv.Value].Name));
         }
         private readonly Dictionary<ulong, int> wtPage = new Dictionary<ulong, int>();
-        private readonly Dictionary<ulong, float> wtLastNote = new Dictionary<ulong, float>();
         private readonly Dictionary<ulong, float> wtOpen = new Dictionary<ulong, float>();   // ours is showing (since when)
         private readonly Dictionary<ulong, Vector3> wtAim = new Dictionary<ulong, Vector3>();   // where they were looking when it opened
         private static bool wtDebug;   // /wtdebug: say what the tool does, in the server console and the admin's chat
@@ -7883,65 +7880,38 @@ namespace Oxide.Plugins
             if (!WtHolding(p)) return;
             if (second) { WtShow(p); return; }
             if (wtDebug && input.WasJustPressed(BUTTON.FIRE_PRIMARY)) { int pk; WtDbg($"{p.displayName} clicked with the tool; base skin picked: " + (wtPick.TryGetValue(p.userID, out pk) && pk >= 0 ? WpSkinAt(pk)?.Name ?? "?" : "none")); }   // the same click opens Rust's menu; ours goes on top of it
-            // note the block under the crosshair (at most 5 times a second while the button is held)
-            float last; var now = Time.realtimeSinceStartup;
-            if (wtLastNote.TryGetValue(p.userID, out last) && now - last < 0.2f) return;
-            wtLastNote[p.userID] = now;
-            int pick; if (!wtPick.TryGetValue(p.userID, out pick) || pick < 0) return;
-            RaycastHit hit; var eyes = p.eyes.position;
-            if (!Physics.Raycast(eyes, p.eyes.HeadForward(), out hit, 6f, WpMask)) return;
-            var b = hit.GetEntity() as BuildingBlock; if (b?.net == null) return;
-            wtHits[b.net.ID.Value] = new WtHitInfo { Player = p.userID, T = now, EyeY = eyes.y };
-            // and the sure way: look at the block again just after Rust has put its wallpaper up, and swap whatever is new
-            var before = new[] { WpOn(b, 0) ?? 0UL, WpOn(b, 1) ?? 0UL }; var who = p.userID; var eyeY = eyes.y;
-            if (wtDebug) WtDbg($"tool click on {b.ShortPrefabName} #{b.net.ID.Value}: side 0 = {before[0]}, side 1 = {before[1]}");
-            foreach (var t in new[] { 0.3f, 0.8f, 1.5f, 2.5f }) timer.Once(t, () => WtSwapNew(b, before, who, eyeY));
-            if (wtHits.Count > 512) foreach (var k in wtHits.Where(kv => now - kv.Value.T > 5f).Select(kv => kv.Key).ToList()) wtHits.Remove(k);
         }
-        private void WtSwapNew(BuildingBlock b, ulong[] before, ulong who, float eyeY)
-        {
-            if (b == null || b.IsDestroyed || !WpWorks()) return;
-            int pick; if (!wtPick.TryGetValue(who, out pick) || pick < 0) return;
-            var sk = WpSkinAt(pick); if (sk == null) return;
-            var n = b.ShortPrefabName;
-            if (wtDebug) WtDbg($"check {n} #{b.net.ID.Value}: side 0 = {WpOn(b, 0)}, side 1 = {WpOn(b, 1)}");
-            for (var side = 0; side < 2; side++)
-            {
-                var now = WpOn(b, side) ?? 0UL;
-                if (now == 0 || now == before[side]) continue;   // nothing new on this side
-                int place;
-                if (WpIsWall(n)) place = 1;
-                else if (n.StartsWith("foundation")) place = 4;
-                else if (n == "floor" || n == "floor.triangle") place = eyeY < b.transform.position.y ? 8 : 4;
-                else if (n.StartsWith("roof")) place = 8;
-                else return;
-                var id = WpIdFor(sk, place);
-                if (id == 0 || id == now) continue;
-                try { WpSetOn(b, id, side); if (wtDebug) WtDbg($"{n} side {side}: Rust put up {now}, swapped to {sk.Name} {id}"); }
-                catch (Exception ex) { if (wtDebug) WtDbg("swap failed: " + (ex.InnerException ?? ex).Message); }
-            }
-        }
-        // runs before Rust stores a wallpaper on a block; __0 is the wallpaper's skin ID
+        // runs before Rust stores a wallpaper on a block; __0 is the wallpaper's skin ID. Rust's tool stores it before the
+        // server has even seen the click, so find the player now: holding the tool, a base skin picked, looking at this block
         private static void WtSetPrefix(BuildingBlock __instance, ref ulong __0)
         {
             try
             {
                 var s = wtSelf; if (s == null || wpInternal || __instance?.net == null) return;
-                WtHitInfo h; var found = s.wtHits.TryGetValue(__instance.net.ID.Value, out h);
-                if (wtDebug) s.WtDbg($"SetWallpaper {__instance.ShortPrefabName} #{__instance.net.ID.Value} id {__0}: " + (!found ? "no tool click noted on this block" : $"clicked {Time.realtimeSinceStartup - h.T:0.00}s ago by {h.Player}"));
-                if (!found || Time.realtimeSinceStartup - h.T > 2f) return;
-                int pick; if (!s.wtPick.TryGetValue(h.Player, out pick) || pick < 0) { if (wtDebug) s.WtDbg("that player hasn't picked a base skin"); return; }
+                var pos = __instance.transform.position;
+                BasePlayer who = null; int pick = -1;
+                foreach (var pl in BasePlayer.activePlayerList)
+                {
+                    int pk;
+                    if (pl == null || !s.wtPick.TryGetValue(pl.userID, out pk) || pk < 0 || !WtHolding(pl)) continue;
+                    if ((pl.eyes.position - pos).sqrMagnitude > 10f * 10f) continue;
+                    RaycastHit hit;
+                    if (!Physics.Raycast(pl.eyes.position, pl.eyes.HeadForward(), out hit, 8f, WpMask) || hit.GetEntity() != __instance) continue;
+                    who = pl; pick = pk; break;
+                }
+                if (wtDebug) s.WtDbg($"SetWallpaper {__instance.ShortPrefabName} #{__instance.net.ID.Value} id {__0}: " + (who == null ? "nobody with the tool and a base skin is looking at it" : $"{who.displayName}'s tool"));
+                if (who == null) return;
                 var sk = s.WpSkinAt(pick); if (sk == null) return;
                 var n = __instance.ShortPrefabName; int place;
                 if (WpIsWall(n)) place = 1;
                 else if (n.StartsWith("foundation")) place = 4;
-                else if (n == "floor" || n == "floor.triangle") place = h.EyeY < __instance.transform.position.y ? 8 : 4;   // from below: a ceiling
+                else if (n == "floor" || n == "floor.triangle") place = who.eyes.position.y < pos.y ? 8 : 4;   // from below: a ceiling
                 else if (n.StartsWith("roof")) place = 8;
                 else return;
                 var id = WpIdFor(sk, place); if (id != 0) __0 = id;
                 if (wtDebug) s.WtDbg($"swapped to {sk.Name} {id} (place {place})");
             }
-            catch { }
+            catch (Exception ex) { if (wtDebug) wtSelf?.WtDbg("swap failed: " + ex.Message); }
         }
 
         private void WtShow(BasePlayer p)
