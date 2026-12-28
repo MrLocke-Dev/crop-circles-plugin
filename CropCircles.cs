@@ -275,9 +275,10 @@ namespace Oxide.Plugins
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
-            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, e.g. tunalight; blank = no trays)")] public string PotGridTray = "tunalight";
+            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "bamboo.barrel";
+            [JsonProperty("Pot grids: how much of the tray shows above the floor (metres; the pots sit on it)")] public float PotGridTrayHeight = .04f;
             [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
-            [JsonProperty("Pot grids: a hose round the pots from a water barrel at one corner (looks only)")] public bool PotGridHose = true;
+            [JsonProperty("Pot grids: a hose round the pots from a fluid splitter at one corner (looks only)")] public bool PotGridHose = true;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
             [JsonProperty("Small furnaces: Workshop skin on every small furnace (0 = off)")] public ulong FurnaceSkin = 3862566605;
             [JsonProperty("Sleeping bags: Workshop skin on every sleeping bag (beach towels and beds left alone) (0 = off)")] public ulong SleepingBagSkin = 3862569070;
@@ -438,7 +439,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 56 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 57 };
 
         protected override void LoadConfig()
         {
@@ -801,6 +802,11 @@ namespace Oxide.Plugins
                 {
                     if (string.IsNullOrEmpty(config.PotGridTray)) config.PotGridTray = "tunalight";
                     config.ConfigVersion = 56; Puts("Config updated to version 56: each pot in a pot grid sits on a tuna can lamp tray.");
+                }
+                if (config.ConfigVersion < 57)
+                {   // the tuna can lamp stood on a post and put the pots on stilts: a bamboo barrel sunk into the floor instead
+                    if (config.PotGridTray == "tunalight") config.PotGridTray = "bamboo.barrel";
+                    config.ConfigVersion = 57; Puts("Config updated to version 57: pot grid trays are bamboo barrel tops sunk into the floor.");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
@@ -8409,8 +8415,9 @@ namespace Oxide.Plugins
                             var tray = PgSpawn(trayPath, pos, rot, owner); if (tray == null) continue;
                             var tr = config.PotGridTrayFlat ? rot * Quaternion.Euler(-90f, 0f, 0f) : rot;
                             var bc = tray.bounds.center; var bs = tray.bounds.size; var high = config.PotGridTrayFlat ? bs.z : bs.y;
-                            lift = Mathf.Max(lift, high);
-                            var target = pos + rot * new Vector3(-half + i * step, high / 2f + .005f, -half + j * step);
+                            var show = Mathf.Clamp(config.PotGridTrayHeight, .005f, high);   // sunk: only its top shows above the floor
+                            lift = Mathf.Max(lift, show);
+                            var target = pos + rot * new Vector3(-half + i * step, show - high / 2f, -half + j * step);
                             tray.transform.SetPositionAndRotation(target - tr * bc, tr);
                             tray.SendNetworkUpdateImmediate();
                             if (tray.net != null) deco.Add(tray.net.ID.Value);
@@ -8431,18 +8438,19 @@ namespace Oxide.Plugins
             });
         }
 
-        // looks only: a small water barrel at one corner and a hose from it right round the grid and snaking between the rows,
+        // looks only: a fluid splitter at one corner and a hose from it right round the grid and snaking between the rows,
         // plugged into the first pot (Rust draws it as a real hose)
         private void PgHose(Vector3 pos, Quaternion rot, float half, float step, float lift, ulong owner, List<BaseEntity> pots, List<ulong> deco)
         {
             try
             {
                 var edge = half + step * .5f + .05f;   // just outside the outer pots
-                var barrel = PgSpawn(PgPrefab("water.barrel"), pos + rot * new Vector3(-edge - .45f, 0f, -edge - .45f), rot, owner) as IOEntity;
-                if (barrel == null) return;
+                var barrel = PgSpawn(PgPrefab("fluid.splitter"), pos + rot * new Vector3(-edge - .2f, 0f, -edge - .2f), rot, owner) as IOEntity;
+                if (barrel == null) { PrintWarning("Pot grids: the hose's fluid splitter couldn't be placed."); return; }
                 if (barrel.net != null) deco.Add(barrel.net.ID.Value);
                 var first = pots.FirstOrDefault() as IOEntity;
-                if (first == null || barrel.outputs == null || barrel.outputs.Length == 0 || first.inputs == null || first.inputs.Length == 0) return;
+                if (first == null || barrel.outputs == null || barrel.outputs.Length == 0 || first.inputs == null || first.inputs.Length == 0)
+                { PrintWarning($"Pot grids: no hose (splitter outputs {barrel.outputs?.Length ?? 0}, pot is {(first == null ? "not an IO entity" : "inputs " + (first.inputs?.Length ?? 0))})."); return; }
                 var y = lift + .04f;
                 var path = new List<Vector3>();   // in the grid's own space
                 path.Add(new Vector3(-edge, y, -edge));
