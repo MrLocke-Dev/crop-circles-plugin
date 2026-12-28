@@ -275,6 +275,9 @@ namespace Oxide.Plugins
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
+            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, e.g. tunalight; blank = no trays)")] public string PotGridTray = "";
+            [JsonProperty("Pot grids: lay the tray flat (true for something that normally stands up, like a sign or target)")] public bool PotGridTrayFlat = false;
+            [JsonProperty("Pot grids: a hose round the pots from a water barrel at one corner (looks only)")] public bool PotGridHose = true;
             [JsonProperty("Wood storage boxes: Workshop skin on every small wood storage box (0 = off)")] public ulong SmallBoxSkin = 3862561242;
             [JsonProperty("Small furnaces: Workshop skin on every small furnace (0 = off)")] public ulong FurnaceSkin = 3862566605;
             [JsonProperty("Sleeping bags: Workshop skin on every sleeping bag (beach towels and beds left alone) (0 = off)")] public ulong SleepingBagSkin = 3862569070;
@@ -8334,7 +8337,8 @@ namespace Oxide.Plugins
         // same way. The pots are a set: picking up any one picks up the whole set (they must all be empty) and gives the large
         // planter back, so one planter never turns into a pile of pots. Sets are kept in a data file through restarts.
         private Dictionary<ulong, List<ulong>> pgSets = new Dictionary<ulong, List<ulong>>();   // set: its pots
-        private readonly Dictionary<ulong, ulong> pgOf = new Dictionary<ulong, ulong>();          // pot: its set
+        private readonly Dictionary<ulong, ulong> pgOf = new Dictionary<ulong, ulong>();          // pot, tray, barrel: its set
+        private Dictionary<ulong, List<ulong>> pgDeco = new Dictionary<ulong, List<ulong>>();     // set: its trays and hose barrel
         private const float PgSpan = 2.7f;   // the large planter's square, in metres
 
         private void PgLoad()
@@ -8347,14 +8351,32 @@ namespace Oxide.Plugins
                 if (kv.Value.Count == 0) { pgSets.Remove(kv.Key); continue; }
                 foreach (var id in kv.Value) pgOf[id] = kv.Key;
             }
+            pgDeco = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, List<ulong>>>(Name + "_PotGridDeco") ?? new Dictionary<ulong, List<ulong>>();
+            foreach (var kv in pgDeco.ToList())
+            {
+                kv.Value.RemoveAll(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) == null);
+                if (kv.Value.Count == 0 || !pgSets.ContainsKey(kv.Key)) { pgDeco.Remove(kv.Key); continue; }
+                foreach (var id in kv.Value) pgOf[id] = kv.Key;
+            }
         }
-        private void PgSave() => Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGrids", pgSets);
+        private void PgSave() { Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGrids", pgSets); Interface.Oxide.DataFileSystem.WriteObject(Name + "_PotGridDeco", pgDeco); }
+        private void PgKillDeco(ulong key)
+        {
+            List<ulong> d; if (!pgDeco.TryGetValue(key, out d)) return; pgDeco.Remove(key);
+            foreach (var id in d) { pgOf.Remove(id); var e = BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity; if (e != null && !e.IsDestroyed) e.Kill(); }
+        }
 
+        private static string PgPrefab(string item) => ItemManager.FindItemDefinition(item)?.GetComponent<ItemModDeployable>()?.entityPrefab?.resourcePath;
+        private BaseEntity PgSpawn(string path, Vector3 at, Quaternion rot, ulong owner)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            var e = GameManager.server.CreateEntity(path, at, rot) as BaseEntity; if (e == null) return null;
+            e.OwnerID = owner; e.Spawn(); return e;
+        }
         private void PgReplace(PlanterBox planter)
         {
             var n = config.PotGrid; if (n <= 0 || planter.GetParentEntity() != null) return;   // on a boat or train: leave it
-            var def = ItemManager.FindItemDefinition("plantpot.single");
-            var path = def?.GetComponent<ItemModDeployable>()?.entityPrefab?.resourcePath;
+            var path = PgPrefab("plantpot.single");
             if (string.IsNullOrEmpty(path)) { PrintWarning("Pot grids: Rust's single plant pot wasn't found; large planters stay as they are."); return; }
             var t = planter.transform; var pos = t.position; var rot = t.rotation; var owner = planter.OwnerID;
             var step = PgSpan / n; var half = (n - 1) * step / 2f;   // each pot in the middle of its cell
@@ -8362,20 +8384,74 @@ namespace Oxide.Plugins
             {
                 if (planter == null || planter.IsDestroyed) return;
                 planter.Kill();
-                var set = new List<ulong>();
+                var deco = new List<ulong>();
+                // trays: one under each pot (the config's item), centred, laid flat if asked; the pots sit on top
+                var lift = 0f; var trayPath = string.IsNullOrEmpty(config.PotGridTray) ? null : PgPrefab(config.PotGridTray);
+                if (!string.IsNullOrEmpty(config.PotGridTray) && trayPath == null) PrintWarning($"Pot grids: '{config.PotGridTray}' isn't a deployable item, so no trays.");
+                if (trayPath != null)
+                    for (var i = 0; i < n; i++)
+                        for (var j = 0; j < n; j++)
+                        {
+                            var tray = PgSpawn(trayPath, pos, rot, owner); if (tray == null) continue;
+                            var tr = config.PotGridTrayFlat ? rot * Quaternion.Euler(-90f, 0f, 0f) : rot;
+                            var bc = tray.bounds.center; var bs = tray.bounds.size; var high = config.PotGridTrayFlat ? bs.z : bs.y;
+                            lift = Mathf.Max(lift, high);
+                            var target = pos + rot * new Vector3(-half + i * step, high / 2f + .005f, -half + j * step);
+                            tray.transform.SetPositionAndRotation(target - tr * bc, tr);
+                            tray.SetFlag(BaseEntity.Flags.Locked, true);
+                            tray.SendNetworkUpdateImmediate();
+                            if (tray.net != null) deco.Add(tray.net.ID.Value);
+                        }
+                var set = new List<ulong>(); var pots = new List<BaseEntity>();
                 for (var i = 0; i < n; i++)
                     for (var j = 0; j < n; j++)
                     {
-                        var at = pos + rot * new Vector3(-half + i * step, 0f, -half + j * step);
-                        var pot = GameManager.server.CreateEntity(path, at, rot) as BaseEntity;
-                        if (pot == null) continue;
-                        pot.OwnerID = owner; pot.Spawn();
-                        if (pot.net != null) set.Add(pot.net.ID.Value);
+                        var pot = PgSpawn(path, pos + rot * new Vector3(-half + i * step, lift + .005f, -half + j * step), rot, owner);
+                        if (pot?.net == null) continue;
+                        set.Add(pot.net.ID.Value); pots.Add(pot);
                     }
                 if (set.Count == 0) return;
+                if (config.PotGridHose) PgHose(pos, rot, half, step, lift, owner, pots, deco);
                 pgSets[set[0]] = set; foreach (var id in set) pgOf[id] = set[0];
+                if (deco.Count > 0) { pgDeco[set[0]] = deco; foreach (var id in deco) pgOf[id] = set[0]; }
                 PgSave();
             });
+        }
+
+        // looks only: a small water barrel at one corner and a hose from it right round the grid and snaking between the rows,
+        // plugged into the first pot (Rust draws it as a real hose)
+        private void PgHose(Vector3 pos, Quaternion rot, float half, float step, float lift, ulong owner, List<BaseEntity> pots, List<ulong> deco)
+        {
+            try
+            {
+                var edge = half + step * .5f + .05f;   // just outside the outer pots
+                var barrel = PgSpawn(PgPrefab("water.barrel"), pos + rot * new Vector3(-edge - .45f, 0f, -edge - .45f), rot, owner) as IOEntity;
+                if (barrel == null) return;
+                if (barrel.net != null) deco.Add(barrel.net.ID.Value);
+                var first = pots.FirstOrDefault() as IOEntity;
+                if (first == null || barrel.outputs == null || barrel.outputs.Length == 0 || first.inputs == null || first.inputs.Length == 0) return;
+                var y = lift + .04f;
+                var path = new List<Vector3>();   // in the grid's own space
+                path.Add(new Vector3(-edge, y, -edge));
+                path.Add(new Vector3(edge, y, -edge)); path.Add(new Vector3(edge, y, edge)); path.Add(new Vector3(-edge, y, edge));   // round the outside
+                var rows = Mathf.RoundToInt(half * 2 / step);
+                for (var r = rows - 1; r >= 0; r--)   // then back and forth between the rows, ending by the first pot
+                {
+                    var z = -half + (r + .5f) * step;
+                    path.Add(new Vector3((rows - r) % 2 == 1 ? -edge : edge, y, z));
+                    path.Add(new Vector3((rows - r) % 2 == 1 ? edge : -edge, y, z));
+                }
+                path.Add(new Vector3(-half, y, -half + step * .5f));
+                var outSlot = barrel.outputs[0]; var inSlot = first.inputs[0];
+                var pts = new List<Vector3> { outSlot.handlePosition };
+                foreach (var g in path) pts.Add(barrel.transform.InverseTransformPoint(pos + rot * g));
+                pts.Add(barrel.transform.InverseTransformPoint(first.transform.TransformPoint(inSlot.handlePosition)));
+                outSlot.connectedTo.Set(first); outSlot.connectedToSlot = 0; outSlot.linePoints = pts.ToArray();
+                var slack = outSlot.GetType().GetField("slackLevels"); if (slack != null && slack.FieldType == typeof(float[])) slack.SetValue(outSlot, new float[pts.Count]);
+                inSlot.connectedTo.Set(barrel); inSlot.connectedToSlot = 0;
+                barrel.MarkDirtyForceUpdateOutputs(); barrel.SendNetworkUpdate(); first.SendNetworkUpdate();
+            }
+            catch (Exception ex) { PrintWarning("Pot grids: the hose couldn't be laid: " + ex.Message); }
         }
 
         private object CanPickupEntity(BasePlayer player, BaseEntity entity)
@@ -8386,7 +8462,7 @@ namespace Oxide.Plugins
             if (pots.Any(e => e.children != null && e.children.Any(c => c is GrowableEntity)))
             { player.ChatMessage("Empty every pot in this set first: picking one up picks up the whole set, as one large planter."); return false; }
             foreach (var e in pots) { pgOf.Remove(e.net.ID.Value); e.Kill(); }
-            pgSets.Remove(key); PgSave();
+            pgSets.Remove(key); PgKillDeco(key); PgSave();
             var item = PgMakeItem(1);
             if (item != null) player.GiveItem(item, BaseEntity.GiveItemReason.PickedUp);
             return false;   // we did the pickup: the whole set, as one large planter
@@ -8403,8 +8479,9 @@ namespace Oxide.Plugins
         private void PgForget(ulong id)
         {
             ulong key; if (!pgOf.TryGetValue(id, out key)) return;
-            pgOf.Remove(id); List<ulong> set;
-            if (pgSets.TryGetValue(key, out set)) { set.Remove(id); if (set.Count == 0) pgSets.Remove(key); }
+            pgOf.Remove(id); List<ulong> set, d;
+            if (pgDeco.TryGetValue(key, out d) && d.Remove(id)) return;   // a tray or the barrel went: the pots stay
+            if (pgSets.TryGetValue(key, out set)) { set.Remove(id); if (set.Count == 0) { pgSets.Remove(key); NextTick(() => PgKillDeco(key)); } }
         }
 
         #endregion
