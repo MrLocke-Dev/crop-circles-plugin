@@ -193,7 +193,7 @@ namespace Oxide.Plugins
                 new KitDef { Key = "starter", Name = "Starter", Description = "Basic tools and food to get you going.", CooldownHours = 1, Items = new List<KitItem> {
                     new KitItem { Item = "stonehatchet" }, new KitItem { Item = "stone.pickaxe" }, new KitItem { Item = "torch" }, new KitItem { Item = "bandage", Amount = 5 }, new KitItem { Item = "can.beans", Amount = 2 } } },
                 new KitDef { Key = "grower", Name = "Grower", Description = "Everything for your first grow.", CooldownHours = 24, Items = new List<KitItem> {
-                    new KitItem { Item = "planter.large" }, new KitItem { Item = "planter.small", Amount = 2 }, new KitItem { Item = "waterjug" }, new KitItem { Item = "seed.hemp", Amount = 5 } } },
+                    new KitItem { Item = "planter.large" }, new KitItem { Item = "planter.small", Amount = 2 }, new KitItem { Item = "waterjug" }, new KitItem { Item = "seed.hemp", Amount = 5 }, new KitItem { Item = "ledlight" } } },
                 new KitDef { Key = "daily", Name = "Daily", Description = "Free resources once a day.", CooldownHours = 24, Items = new List<KitItem> {
                     new KitItem { Item = "scrap", Amount = 50 }, new KitItem { Item = "wood", Amount = 1000 }, new KitItem { Item = "stones", Amount = 1000 }, new KitItem { Item = "metal.fragments", Amount = 250 } } },
                 new KitDef { Key = "vip", Name = "VIP", Description = "For supporters. Thanks for keeping the server running.", CooldownHours = 24, Permission = "cropcircles.vip", Items = new List<KitItem> {
@@ -277,6 +277,12 @@ namespace Oxide.Plugins
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
             [JsonProperty("Pot grids: how much of the planter's square the pots spread across (metres; the planter is 2.7)")] public float PotGridSpan = 2.7f;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
+            [JsonProperty("LED grow light: on (a small neon sign that hangs flat on the ceiling, lit, and grows plants like a ceiling light)")] public bool LedEnabled = true;
+            [JsonProperty("LED grow light: item name")] public string LedName = "LED Grow Light";
+            [JsonProperty("LED grow light: inventory icon file")] public string LedIcon = "icon_ledlight.png";
+            [JsonProperty("LED grow light: picture on the sign")] public string LedPicture = "led_panel.png";
+            [JsonProperty("LED grow light: how far below the ceiling it hangs (metres)")] public float LedDrop = 0.2f;
+            [JsonProperty("LED grow light: turn it over (if its picture faces the ceiling)")] public bool LedFlip = false;
             [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "plantpot.single";
             [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .2f;
             [JsonProperty("Pot grids: turn the tray upside down")] public bool PotGridTrayUpsideDown = false;
@@ -445,7 +451,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 64 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 65 };
 
         protected override void LoadConfig()
         {
@@ -851,6 +857,12 @@ namespace Oxide.Plugins
                     if (config.AimLayer == "Hud.Menu") config.AimLayer = "Hud";
                     config.ConfigVersion = 64; Puts("Config updated to version 64: the strain name label is on the Hud layer.");
                 }
+                if (config.ConfigVersion < 65)
+                {   // the Grower kit gives an LED grow light
+                    var g = config.Kits?.FirstOrDefault(k => k != null && k.Key == "grower");
+                    if (g != null) { if (g.Items == null) g.Items = new List<KitItem>(); if (!g.Items.Any(x => x != null && x.Item == "ledlight")) g.Items.Add(new KitItem { Item = "ledlight" }); }
+                    config.ConfigVersion = 65; Puts("Config updated to version 65: the Grower kit gives an LED grow light.");
+                }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
                 // Fill in inventory icons, bud icons and bud prices that ship with the plugin, for strains that don't have one yet.
@@ -943,6 +955,7 @@ namespace Oxide.Plugins
         {
             try { PgLoad(); }   // after Rust has loaded the map's entities, so the pots it lists can be found
             catch (Exception ex) { PrintWarning("Pot grids: couldn't load the saved grids: " + ex.Message); }   // never stops the rest of startup
+            try { LedLoad(); } catch (Exception ex) { PrintWarning("LED grow lights: couldn't load them: " + ex.Message); }
             PowerAllDesks();                                   // dealer PC desks need no power
             SkinAllVending();                                  // vending machines already out get the Crop Circles skin
             SkinAllBoxes();                                    // and large wood boxes theirs
@@ -987,6 +1000,7 @@ namespace Oxide.Plugins
             SbUnload();
             WpUnpatch();
             foreach (var p in BasePlayer.activePlayerList) CuiHelper.DestroyUi(p, WtUi);
+            LedSave();
             if (imgLoader != null) ServerMgr.Instance.StopCoroutine(imgLoader);
             SavePcState();
             SaveCoin();
@@ -1013,7 +1027,7 @@ namespace Oxide.Plugins
             SaveData();
         }
 
-        private void OnServerSave() { PgSave(); SaveData(); SaveTube(); SavePcState(); SavePisscord(); }
+        private void OnServerSave() { PgSave(); LedSave(); SaveData(); SaveTube(); SavePcState(); SavePisscord(); }
 
         private void OnPlayerConnected(BasePlayer player)
         {
@@ -1214,7 +1228,7 @@ namespace Oxide.Plugins
                 "stat.png", "steps.png", "tip.png", "cmd.png", "gene.png", "target.png", "info.png", "leaf.png", "field.png",
                 "field_st.png", "shop_card.png", "buy.png", "buy_off.png", "balance.png", "pc_screen.png", "pc_window.png", "app_wallet.png", "app_tube.png", "app_chat.png", "pc_server.png", "kit_card.png", "icon_kits.png", "pis_rail.png", "pis_side.png", "pis_main.png", "pis_members.png", "pis_input.png", "hs_graph.png", "hs_card.png", "site_stakes.png", "app_avatar.png", "app_map.png", "app_you.png", "app_search.png", "tube_1.png", "tube_2.png", "tube_3.png", "tube_4.png", "tube_5.png", "tube_6.png", "tube_7.png", "tube_8.png", "tube_9.png", "tube_10.png", "tube_11.png", "tube_12.png", "tube_home.png", "tube_shorts.png", "tube_you.png", "tube_subs.png", "tube_later.png", "tube_history.png", "tube_like.png", "tube_dislike.png", "tube_mic.png", "tube_bell.png", "tube_plus.png", "tube_more.png", "tube_next.png", "tube_prev.png", "tube_up.png", "tube_down.png", "tube_play.png", "tube_share.png", "tube_save.png", "tube_dot.png", "tube_alert.png", "tube_reload.png", "app_toke.png", "coin_card.png", "balance_wide.png", "fav_box.png", "addr_bar.png", "toke_bar.png", "site_armory.png", "site_silkroad.png", "sr_side.png", "sr_card.png", "site_robbin.png", "site_hitman.png", "toke_menu.png", "fav_box_scam.png", "addr_bar_scam.png", "scam_result.png", "ddd_logo.png", "fib_seal.png", "fib_card.png", "site_seized.png", "stock_row.png", "icon_home.png", "icon_shop.png", "icon_rules.png",
                 "icon_grow.png", "icon_wipe.png", "icon_cmds.png", "sell_bar.png", "buds_og_kush.png",
-                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "au_btn_w.png", "au_btn_w_off.png", "au_btn_w_stop.png", "sk_card.png", "sk_pop.png", "wt_panel.png", "sk_place_w.png", "sk_place_w_on.png", "wp_pandafilm.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png"
+                "au_card.png", "au_row.png", "au_prot.png", "au_btn.png", "au_btn_off.png", "au_btn_stop.png", "au_buy.png", "au_buy_off.png", "au_sq.png", "au_days.png", "au_chip_ok.png", "au_chip_bad.png", "au_shield.png", "au_frame_top.png", "au_frame_bot.png", "au_frame_l.png", "au_frame_r.png", "au_btn_w.png", "au_btn_w_off.png", "au_btn_w_stop.png", "sk_card.png", "sk_pop.png", "wt_panel.png", "sk_place_w.png", "sk_place_w_on.png", "wp_pandafilm.png", "sb_frame.png", "sb_tile.png", "sb_tile_on.png", "pc_boot.png", "pc_login.png", "pc_avatar.png", "pc_search.png", "pc_search_on.png", "pc_menu_top.png", "pc_menu_mid.png", "pc_menu_foot.png", "pc_power.png", "pc_logo_small.png", "pc_avatar_small.png", "avatar_mask_card.png", "avatar_mask_win.png", "shop_bg.png", "shop_row.png", "shop_slot.png", "icon_ledlight.png"
             };
             files.AddRange(config.Strains.Select(s => s.Image));
             for (var i = 0; i < SeizedSites.Length; i++) files.Add($"seized_{i}.png");   // each seized site's favicon
@@ -1297,6 +1311,7 @@ namespace Oxide.Plugins
                 if (st != null && !string.IsNullOrEmpty(st.BudIcon)) jobs.Add(new KeyValuePair<string, string>("bud:" + st.Key, st.BudIcon));
             if (!string.IsNullOrEmpty(config.HomeGrownBudIcon)) jobs.Add(new KeyValuePair<string, string>("bud:home", config.HomeGrownBudIcon));
             if (!string.IsNullOrEmpty(config.PotGridIcon)) jobs.Add(new KeyValuePair<string, string>("potgrid", config.PotGridIcon));
+            if (config.LedEnabled && !string.IsNullOrEmpty(config.LedIcon)) jobs.Add(new KeyValuePair<string, string>("ledlight", config.LedIcon));
             iconLoader = ServerMgr.Instance.StartCoroutine(DownloadIcons(jobs));
         }
 
@@ -1331,6 +1346,7 @@ namespace Oxide.Plugins
             AuChanged(container); AuKickTool(container, item);   // an open cupboard's panel follows its contents
             SkinDefaultItem(item);                              // vending machines, boxes, furnaces, bags get the Crop Circles skin
             if (NameDeskItem(item)) return;
+            if (LedIsItem(item)) { uint lc; if (iconCrc.TryGetValue("ledlight", out lc) && GetItemIcon(item) != lc) { SetItemIcon(item, lc); RefreshIconLater(item); } return; }
             if (PgIsItem(item)) { uint pc; if (iconCrc.TryGetValue("potgrid", out pc) && GetItemIcon(item) != pc) { SetItemIcon(item, pc); RefreshIconLater(item); } return; }
             if (item?.info != null && item.info.shortname == config.BudItem)
             {
@@ -1370,6 +1386,7 @@ namespace Oxide.Plugins
         // or the stack keeps the old look and the new picture disappears.
         private object CanStackItem(Item item, Item targetItem)
         {
+            if (item?.info != null && targetItem?.info != null && item.info.shortname == LedItem && targetItem.info.shortname == LedItem && LedIsItem(item) != LedIsItem(targetItem)) return false;
             // different strains' buds never merge
             if (item?.info != null && targetItem?.info != null && item.info.shortname == config.BudItem && targetItem.info.shortname == config.BudItem
                 && (item.name != targetItem.name)) return false;
@@ -1732,6 +1749,8 @@ namespace Oxide.Plugins
 
         private void OnEntityBuilt(Planner planner, GameObject go)
         {
+            var neon = go?.ToBaseEntity() as NeonSign;
+            if (neon != null && LedIsItem(planner?.GetItem())) { var who = planner.GetOwnerPlayer(); NextTick(() => LedPlace(neon, who)); return; }
             var planter = go?.ToBaseEntity() as PlanterBox;
             if (planter != null && planter.ShortPrefabName == "planter.large.deployed") { PgReplace(planter); return; }
             var plant = go?.ToBaseEntity() as GrowableEntity;
@@ -1974,6 +1993,7 @@ namespace Oxide.Plugins
 
         private void OnEntityKill(BaseNetworkable entity)
         {
+            if (entity?.net != null && ledSigns.Count > 0) LedForget(entity.net.ID.Value);
             if (entity?.net != null && pgOf.Count > 0) PgForget(entity.net.ID.Value);
             var killedTc = entity as BuildingPrivlidge;   // a cupboard went: its upgrade stops
             if (killedTc != null) { AuJob j; if (auJobs.TryGetValue(AuId(killedTc), out j)) AuEndJob(j, null); return; }
@@ -6927,7 +6947,7 @@ namespace Oxide.Plugins
             {
                 var k = kits[i]; var x = (i % 2) * 400f; var y = 52f + (i / 2) * 184f;
                 Img(c, page, "kit_card.png", x, y, 384, 170, ContentH);
-                var first = k.Items.Count > 0 ? ItemManager.FindItemDefinition(k.Items[0].Item) : null;
+                var first = k.Items.Count > 0 ? ItemManager.FindItemDefinition(k.Items[0].Item == "ledlight" ? LedItem : k.Items[0].Item) : null;
                 if (first != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = first.itemid }, Rect(x + 16, y + 14, 48, 48, ContentH) } });
                 Txt(c, page, k.Name ?? k.Key, 18, FontBold, TextAnchor.MiddleLeft, ColText, x + 76, y + 12, 180, 26, ContentH);
                 Txt(c, page, KitEvery(k.CooldownHours), 12, FontRegular, TextAnchor.MiddleRight, ColMuted, x + 236, y + 12, 132, 26, ContentH);
@@ -6936,7 +6956,8 @@ namespace Oxide.Plugins
                 {
                     var def = ItemManager.FindItemDefinition(k.Items[j].Item); var ix = x + 16 + j * 44f;
                     Img(c, page, "cmd.png", ix, y + 78, 38, 38, ContentH);
-                    if (def != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, Rect(ix + 4, y + 82, 30, 30, ContentH) } });
+                    if (k.Items[j].Item == "ledlight") Img(c, page, config.LedIcon, ix + 4, y + 82, 30, 30, ContentH);
+                    else if (def != null) c.Add(new CuiElement { Parent = page, Name = CuiHelper.GetGuid(), Components = { new CuiImageComponent { ItemId = def.itemid }, Rect(ix + 4, y + 82, 30, 30, ContentH) } });
                     if (k.Items[j].Amount > 1) Txt(c, page, "x" + k.Items[j].Amount, 9, FontBold, TextAnchor.LowerRight, ColText, ix, y + 78, 36, 37, ContentH);
                 }
                 var allowed = KitAllowed(player, k); var wait = KitWait(player, k); var ready = allowed && wait == TimeSpan.Zero;
@@ -6956,7 +6977,7 @@ namespace Oxide.Plugins
             if (k == null || !KitAllowed(player, k) || KitWait(player, k) > TimeSpan.Zero) return;
             foreach (var it in k.Items)
             {
-                var item = it == null ? null : ItemManager.CreateByName(it.Item, Math.Max(1, it.Amount));
+                var item = it == null ? null : it.Item == "ledlight" ? LedMakeItem(Math.Max(1, it.Amount)) : ItemManager.CreateByName(it.Item, Math.Max(1, it.Amount));
                 if (item == null) continue;
                 if (!player.inventory.GiveItem(item)) item.Drop(player.GetDropPosition(), player.GetDropVelocity());   // full: it drops at your feet
             }
@@ -8561,6 +8582,7 @@ namespace Oxide.Plugins
         }
         private object CanPickupEntity(BasePlayer player, BaseEntity entity)
         {
+            var led = LedPickup(player, entity); if (led != null) return led;
             ulong key; List<ulong> set;
             if (entity?.net == null || !pgOf.TryGetValue(entity.net.ID.Value, out key) || !pgSets.TryGetValue(key, out set)) return null;
             var pots = set.Select(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity).Where(e => e != null && !e.IsDestroyed).ToList();
@@ -8771,6 +8793,143 @@ namespace Oxide.Plugins
             finally { pgHarvesting = false; }
             if (done > 0) player.ChatMessage($"Cropped {done} more from the rest of the pot grid.");
         }
+
+        #region LED grow light
+        // A small neon sign with the LED board picture, moved flat onto the ceiling facing down and kept lit. Rust grows a
+        // plant under a ceiling light that's on, so a powered ceiling light hides between the sign and the ceiling: that
+        // grows the plants underneath (and lights the room). Both are saved; pick up the sign and you get the item back.
+        private const string LedItem = "sign.neon.125x125";
+        private Dictionary<ulong, ulong> ledSigns = new Dictionary<ulong, ulong>();   // sign -> its hidden ceiling light
+        private byte[] ledPicture;
+        private Timer ledPowerTimer;
+        private bool LedIsItem(Item item) => config.LedEnabled && item?.info != null && item.info.shortname == LedItem && item.name == config.LedName;
+        private Item LedMakeItem(int amount)
+        {
+            var item = ItemManager.CreateByName(LedItem, Math.Max(1, amount)); if (item == null) return null;
+            item.name = config.LedName;
+            uint crc; if (iconCrc.TryGetValue("ledlight", out crc)) SetItemIcon(item, crc);
+            return item;
+        }
+        private void LedSave() => Interface.Oxide.DataFileSystem.WriteObject(Name + "_LedLights", ledSigns);
+        private void LedGiveBack(BasePlayer p) { var it = LedMakeItem(1); if (it != null && p != null) p.GiveItem(it); }
+        private void LedPlace(NeonSign sign, BasePlayer player)
+        {
+            if (sign == null || sign.IsDestroyed) return;
+            // straight up from the sign's middle, a little out from the wall it went on, to the floor or roof above
+            var from = sign.CenterPoint() + sign.transform.forward * 0.6f;
+            RaycastHit hit;
+            if (!Physics.Raycast(from, Vector3.up, out hit, 4f, Rust.Layers.Mask.Construction))
+            {
+                player?.ChatMessage($"Put the {config.LedName} on a wall under a ceiling: it moves up onto the ceiling above.");
+                sign.Kill(); LedGiveBack(player); return;
+            }
+            var yaw = sign.transform.eulerAngles.y;
+            sign.transform.rotation = Quaternion.Euler(config.LedFlip ? -90f : 90f, yaw, 0f);   // its face turned to the floor
+            var target = hit.point - Vector3.up * config.LedDrop;
+            sign.transform.position = target - (sign.CenterPoint() - sign.transform.position);   // centred under that spot
+            PgNoGroundCheck(sign);
+            sign.SendNetworkUpdateImmediate();
+            var path = PgPrefab("ceilinglight");
+            var light = string.IsNullOrEmpty(path) ? null : GameManager.server.CreateEntity(path, hit.point, Quaternion.identity) as IOEntity;
+            if (light == null) { PrintWarning("LED grow light: Rust's ceiling light wasn't found, so it lights up but doesn't grow plants."); }
+            else
+            {
+                light.OwnerID = sign.OwnerID; light.Spawn(); PgNoGroundCheck(light);
+                light.SetParent(sign, true, true);   // attached, so the game doesn't hide or drop it
+            }
+            ledSigns[sign.net.ID.Value] = light?.net?.ID.Value ?? 0UL; LedSave();
+            LedPaint(sign); LedPowerOne(sign.net.ID.Value);
+            player?.ChatMessage($"{config.LedName} up: plants under it grow like under a ceiling light.");
+        }
+        private void LedPaint(NeonSign sign)
+        {
+            if (sign?.net == null || ledPicture == null) return;
+            var ids = sign.textureIDs; if (ids == null || ids.Length == 0) return;
+            var store = typeof(FileStorage).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                .FirstOrDefault(m => m.Name == "Store" && m.GetParameters().Any(x => x.ParameterType == typeof(byte[])) && m.GetParameters().Any(x => x.ParameterType == typeof(FileStorage.Type)));
+            if (store == null) return;
+            for (var i = 0; i < ids.Length; i++)
+            {
+                var pars = store.GetParameters(); var args = new object[pars.Length];
+                for (var k = 0; k < pars.Length; k++)
+                {
+                    var t = pars[k].ParameterType;
+                    if (t == typeof(byte[])) args[k] = ledPicture;
+                    else if (t == typeof(FileStorage.Type)) args[k] = FileStorage.Type.png;
+                    else if (t == typeof(NetworkableId)) args[k] = sign.net.ID;
+                    else if (t == typeof(uint)) args[k] = (uint)i;
+                    else if (t == typeof(ulong)) args[k] = (ulong)i;
+                    else args[k] = pars[k].HasDefaultValue ? pars[k].DefaultValue : (t.IsValueType ? Activator.CreateInstance(t) : null);
+                }
+                try { ids[i] = Convert.ToUInt32(store.Invoke(FileStorage.server, args)); } catch (Exception ex) { PrintWarning("LED grow light: picture not stored: " + (ex.InnerException ?? ex).Message); return; }
+            }
+            sign.SendNetworkUpdate();
+        }
+        // feeds power to an IO entity as if a wire were plugged in
+        private static void LedFeed(IOEntity e, int amount)
+        {
+            if (e == null || e.IsDestroyed) return;
+            var m = e.GetType().GetMethods(AuFlags).FirstOrDefault(x => x.Name == "UpdateFromInput" && x.GetParameters().Length == 2);
+            try { m?.Invoke(e, new object[] { amount, 0 }); } catch { }
+        }
+        private void LedPowerOne(ulong signId)
+        {
+            ulong lightId; if (!ledSigns.TryGetValue(signId, out lightId)) return;
+            var sign = BaseNetworkable.serverEntities.Find(new NetworkableId(signId)) as IOEntity;
+            LedFeed(sign, 10);
+            if (lightId != 0) LedFeed(BaseNetworkable.serverEntities.Find(new NetworkableId(lightId)) as IOEntity, 10);
+        }
+        private void LedLoad()
+        {
+            ledSigns = Interface.Oxide.DataFileSystem.ReadObject<Dictionary<ulong, ulong>>(Name + "_LedLights") ?? new Dictionary<ulong, ulong>();
+            foreach (var id in ledSigns.Keys.ToList())
+            {
+                var sign = BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity;
+                if (sign == null) { ledSigns.Remove(id); continue; }
+                PgNoGroundCheck(sign);
+                var light = BaseNetworkable.serverEntities.Find(new NetworkableId(ledSigns[id])) as BaseEntity; PgNoGroundCheck(light);
+            }
+            ledPowerTimer?.Destroy();
+            ledPowerTimer = timer.Every(30f, () => { foreach (var id in ledSigns.Keys.ToList()) LedPowerOne(id); });
+            foreach (var id in ledSigns.Keys.ToList()) LedPowerOne(id);
+            if (config.LedEnabled && !string.IsNullOrEmpty(config.LedPicture)) ServerMgr.Instance.StartCoroutine(LedDownload());
+        }
+        private System.Collections.IEnumerator LedDownload()
+        {
+            using (var www = UnityEngine.Networking.UnityWebRequest.Get(ImageUrl(config.LedPicture)))
+            {
+                yield return www.SendWebRequest();
+                if (www.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { PrintWarning($"Couldn't download the LED grow light picture {config.LedPicture}: {www.error}"); yield break; }
+                ledPicture = www.downloadHandler.data;
+            }
+            foreach (var id in ledSigns.Keys.ToList()) LedPaint(BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as NeonSign);
+        }
+        private void LedForget(ulong id)
+        {
+            ulong lightId;
+            if (ledSigns.TryGetValue(id, out lightId))
+            {
+                ledSigns.Remove(id); LedSave();
+                var l = lightId == 0 ? null : BaseNetworkable.serverEntities.Find(new NetworkableId(lightId)) as BaseEntity;
+                if (l != null && !l.IsDestroyed) l.Kill();
+                return;
+            }
+            foreach (var kv in ledSigns.Where(kv => kv.Value == id).ToList()) { ledSigns[kv.Key] = 0; LedSave(); }   // its light went: the sign stays
+        }
+        private object LedPickup(BasePlayer player, BaseEntity entity)
+        {
+            if (entity?.net == null || ledSigns.Count == 0) return null;
+            var id = entity.net.ID.Value;
+            if (ledSigns.ContainsValue(id) && id != 0) return false;   // the hidden light can't be picked up on its own
+            if (!ledSigns.ContainsKey(id)) return null;
+            if (player == null || !player.CanBuild()) return false;
+            entity.Kill();   // LedForget takes its light away
+            LedGiveBack(player);
+            return false;
+        }
+        // the LED board's picture can't be painted over
+        private object CanUpdateSign(BasePlayer player, Signage sign) => sign?.net != null && ledSigns.ContainsKey(sign.net.ID.Value) ? (object)false : null;
+        #endregion
 
         // clones taken from one pot in a grid: the same for every other plant in the grid that can be cloned
         private static bool pgCloning;
