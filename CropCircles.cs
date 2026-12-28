@@ -1963,8 +1963,7 @@ namespace Oxide.Plugins
                 Strain strain = null;
                 GrowableEntity plant = null;
                 if (config.AimLabel && (strainPlants.Count > 0 || config.HomeGrownLabel) && !player.IsSleeping() && !player.IsDead() && !HeldHidesLabel(player)
-                    && !openTab.ContainsKey(player.userID) && !LaptopOpen(player)   // hidden while the info panel or the dealer PC is open
-                    && !(player.serverInput != null && player.serverInput.IsDown(BUTTON.USE)))   // and while E is held: Rust's wheel is open then, and the label sat on top of it
+                    && !openTab.ContainsKey(player.userID) && !LaptopOpen(player))   // hidden while the info panel or the dealer PC is open
                 {
                     plant = PlantUnderCrosshair(player, showing);
                     string key;
