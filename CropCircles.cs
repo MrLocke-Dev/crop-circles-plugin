@@ -7879,28 +7879,66 @@ namespace Oxide.Plugins
             if (wtDebug && p.userID == wtDebugBy && (second || input.WasJustPressed(BUTTON.FIRE_PRIMARY)) && !WtHolding(p)) { var it = p.GetActiveItem(); WtDbg($"click with {(it?.info == null ? "nothing" : it.info.shortname)} (the tool feature only watches {WtTool})"); }
             if (!WtHolding(p)) return;
             if (second) { WtShow(p); return; }
+            if (input.WasJustPressed(BUTTON.FIRE_PRIMARY) && wtMissed.Count > 0) { var pl = p; timer.Once(0.1f, () => WtCatchUp(pl)); }
             if (wtDebug && input.WasJustPressed(BUTTON.FIRE_PRIMARY)) { int pk; WtDbg($"{p.displayName} clicked with the tool; base skin picked: " + (wtPick.TryGetValue(p.userID, out pk) && pk >= 0 ? WpSkinAt(pk)?.Name ?? "?" : "none")); }   // the same click opens Rust's menu; ours goes on top of it
+        }
+        // the click arrives after Rust has stored the wallpaper: anything stock it put up near this player in the last two
+        // seconds that wasn't matched to anyone becomes their skin now
+        private void WtCatchUp(BasePlayer p)
+        {
+            int pick; if (p == null || !wtPick.TryGetValue(p.userID, out pick) || pick < 0) return;
+            var sk = WpSkinAt(pick); if (sk == null || !WpWorks()) return;
+            var now = Time.realtimeSinceStartup; var eyes = p.eyes.position;
+            foreach (var kv in wtMissed.ToList())
+            {
+                var m = kv.Value; wtMissed.Remove(kv.Key);
+                if (m.B == null || m.B.IsDestroyed || now - m.T > 2f || (m.B.CenterPoint() - eyes).magnitude > 8f) continue;
+                var n = m.B.ShortPrefabName; int place;
+                if (WpIsWall(n)) place = 1;
+                else if (n.StartsWith("foundation")) place = 4;
+                else if (n == "floor" || n == "floor.triangle") place = eyes.y < m.B.transform.position.y ? 8 : 4;
+                else if (n.StartsWith("roof")) place = 8;
+                else continue;
+                var id = WpIdFor(sk, place); if (id == 0) continue;
+                try { WpSetOn(m.B, id, m.Side); if (wtDebug) WtDbg($"caught up {n} #{kv.Key} side {m.Side}: now {sk.Name} {id}"); }
+                catch (Exception ex) { if (wtDebug) WtDbg("catch-up failed: " + (ex.InnerException ?? ex).Message); }
+            }
         }
         // runs before Rust stores a wallpaper on a block; __0 is the wallpaper's skin ID. Rust's tool stores it before the
         // server has even seen the click, so find the player now: holding the tool, a base skin picked, looking at this block
-        private static void WtSetPrefix(BuildingBlock __instance, ref ulong __0)
+        private class WtMiss { public BuildingBlock B; public int Side; public float T; }
+        private static readonly Dictionary<ulong, WtMiss> wtMissed = new Dictionary<ulong, WtMiss>();   // stock wallpaper nobody was matched to
+        private static void WtSetPrefix(BuildingBlock __instance, ref ulong __0, int __1)
         {
             try
             {
                 var s = wtSelf; if (s == null || wpInternal || __instance?.net == null) return;
                 var pos = __instance.transform.position;
-                BasePlayer who = null; int pick = -1;
+                BasePlayer who = null; int pick = -1; var best = 999f;
                 foreach (var pl in BasePlayer.activePlayerList)
                 {
                     int pk;
                     if (pl == null || !s.wtPick.TryGetValue(pl.userID, out pk) || pk < 0 || !WtHolding(pl)) continue;
-                    if ((pl.eyes.position - pos).sqrMagnitude > 10f * 10f) continue;
-                    RaycastHit hit;
-                    if (!Physics.Raycast(pl.eyes.position, pl.eyes.HeadForward(), out hit, 8f, WpMask) || hit.GetEntity() != __instance) continue;
-                    who = pl; pick = pk; break;
+                    var eyes = pl.eyes.position; if ((eyes - pos).sqrMagnitude > 10f * 10f) continue;
+                    // the server's idea of where they aim can lag a little behind their screen: the crosshair hitting this
+                    // block counts, and so does the block being within 20 degrees of their view (the nearest such player wins)
+                    RaycastHit hit; float ang;
+                    if (Physics.Raycast(eyes, pl.eyes.HeadForward(), out hit, 8f, WpMask) && hit.GetEntity() == __instance) ang = 0f;
+                    else
+                    {
+                        var to = __instance.CenterPoint() - eyes; if (to.magnitude > 8f) continue;
+                        ang = Vector3.Angle(pl.eyes.HeadForward(), to); if (ang > 20f) continue;
+                    }
+                    if (ang < best) { best = ang; who = pl; pick = pk; }
                 }
-                if (wtDebug) s.WtDbg($"SetWallpaper {__instance.ShortPrefabName} #{__instance.net.ID.Value} id {__0}: " + (who == null ? "nobody with the tool and a base skin is looking at it" : $"{who.displayName}'s tool"));
-                if (who == null) return;
+                if (wtDebug) s.WtDbg($"SetWallpaper {__instance.ShortPrefabName} #{__instance.net.ID.Value} side {__1} id {__0}: " + (who == null ? "nobody with the tool and a base skin is aiming at it (noted, in case their click comes)" : $"{who.displayName}'s tool"));
+                if (who == null)
+                {
+                    var now = Time.realtimeSinceStartup;
+                    wtMissed[__instance.net.ID.Value] = new WtMiss { B = __instance, Side = __1, T = now };
+                    if (wtMissed.Count > 256) foreach (var k in wtMissed.Where(kv => now - kv.Value.T > 5f).Select(kv => kv.Key).ToList()) wtMissed.Remove(k);
+                    return;
+                }
                 var sk = s.WpSkinAt(pick); if (sk == null) return;
                 var n = __instance.ShortPrefabName; int place;
                 if (WpIsWall(n)) place = 1;
