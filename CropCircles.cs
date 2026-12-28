@@ -1893,25 +1893,55 @@ namespace Oxide.Plugins
         }
 
         // Bud bushes are decoration only: no picking, cloning, removing or damage.
+        // The buds (berry bushes) and the dry overlay (a dead hemp model) sit on the real plant. Rust's own prompts for them
+        // can't be hidden, so anything a player does to one is done to the hemp plant underneath instead (if it can be).
+        private GrowableEntity BushOwner(GrowableEntity bush) => bush?.net != null && budIds.Contains(bush.net.ID.Value) ? bush.GetParentEntity() as GrowableEntity : null;
         private object OnGrowableGather(GrowableEntity plant, BasePlayer player)
         {
             if (plant?.net == null) return null;
-            if (budIds.Contains(plant.net.ID.Value)) return false;
+            if (budIds.Contains(plant.net.ID.Value))
+            {
+                var real = BushOwner(plant);
+                if (real != null && player != null && real.State == PlantProperties.State.Ripe) NextTick(() => PgPick(real, player));
+                return false;
+            }
             if (!pgHarvesting && player != null && pgOf.Count > 0) PgHarvestSoon(plant, player);   // a pot grid: crop the lot
             return null;
         }
 
         private object CanTakeCutting(BasePlayer player, GrowableEntity plant)
         {
-            if (plant?.net != null && budIds.Contains(plant.net.ID.Value)) return false;
+            if (plant?.net != null && budIds.Contains(plant.net.ID.Value))
+            {
+                var real = BushOwner(plant);
+                if (real != null && player != null) NextTick(() => BushCall(real, "TakeClones", player));
+                return false;
+            }
             return null;
         }
 
         private object OnRemoveDying(GrowableEntity plant, BasePlayer player)
         {
-            if (plant?.net != null && budIds.Contains(plant.net.ID.Value)) return false;
+            if (plant?.net != null && budIds.Contains(plant.net.ID.Value))
+            {
+                var real = BushOwner(plant);
+                if (real != null && player != null && real.State == PlantProperties.State.Dying) NextTick(() => BushCall(real, "RemoveDying", player));
+                return false;
+            }
             return null;
         }
+        // calls one of Rust's GrowableEntity actions by name (its exact parameters vary between versions): the player first,
+        // defaults for the rest
+        private void BushCall(GrowableEntity g, string name, BasePlayer player)
+        {
+            if (g == null || g.IsDestroyed || player == null) return;
+            var m = typeof(GrowableEntity).GetMethods(AuFlags).FirstOrDefault(x => x.Name == name && x.GetParameters().Length >= 1 && x.GetParameters()[0].ParameterType == typeof(BasePlayer));
+            if (m == null) return;
+            var args = new object[m.GetParameters().Length]; args[0] = player;
+            for (var k = 1; k < args.Length; k++) { var pt = m.GetParameters()[k]; args[k] = pt.HasDefaultValue ? pt.DefaultValue : (pt.ParameterType.IsValueType ? Activator.CreateInstance(pt.ParameterType) : null); }
+            try { m.Invoke(g, args); } catch (Exception ex) { PrintWarning($"Couldn't {name} the plant: " + (ex.InnerException ?? ex).Message); }
+        }
+        private void PgPick(GrowableEntity g, BasePlayer player) => BushCall(g, "PickFruit", player);
 
         private object OnEntityTakeDamage(BaseCombatEntity entity, HitInfo info)
         {
