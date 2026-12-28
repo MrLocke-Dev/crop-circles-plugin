@@ -275,7 +275,7 @@ namespace Oxide.Plugins
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
-            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "ceilinglight";
+            [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "";
             [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .1f;
             [JsonProperty("Pot grids: turn the tray upside down (a ceiling light becomes a round dish)")] public bool PotGridTrayUpsideDown = true;
             [JsonProperty("Pot grids: pots stand on top of the tray (false = on the floor, inside it)")] public bool PotGridPotsOnTray = false;
@@ -441,7 +441,7 @@ namespace Oxide.Plugins
             [JsonProperty("Ceiling Workshop ID (0 = use the one above)")] public ulong CeilingId;
         }
 
-        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 58 };
+        protected override void LoadDefaultConfig() => config = new Configuration { ConfigVersion = 59 };
 
         protected override void LoadConfig()
         {
@@ -814,6 +814,11 @@ namespace Oxide.Plugins
                 {   // an upside-down ceiling light round each pot, like a saucer; the pots stand on the floor inside it
                     if (string.IsNullOrEmpty(config.PotGridTray) || config.PotGridTray == "bamboo.barrel") { config.PotGridTray = "ceilinglight"; config.PotGridTrayHeight = .1f; }
                     config.ConfigVersion = 58; Puts("Config updated to version 58: pot grid trays are upside-down ceiling lights.");
+                }
+                if (config.ConfigVersion < 59)
+                {   // a ceiling light's shade swings on its cord, so it can't sit still as a dish: no trays for now
+                    if (config.PotGridTray == "ceilinglight") config.PotGridTray = "";
+                    config.ConfigVersion = 59; Puts("Config updated to version 59: pot grid trays off (the ceiling light swings on its cord).");
                 }
                 if (config.BudDeals == null || config.BudDeals.Count == 0) config.BudDeals = new Configuration().BudDeals;
                 if (config.GunOffers == null) config.GunOffers = new Configuration().GunOffers;
