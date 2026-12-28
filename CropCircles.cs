@@ -274,6 +274,7 @@ namespace Oxide.Plugins
             [JsonProperty("Vending machines: Workshop skin on every vending machine, players' and the monuments' (Outpost, Bandit Camp...) (0 = off)")] public ulong VendingSkin = 3862543593;
             [JsonProperty("Large wood boxes: Workshop skin on every large wood box (0 = off)")] public ulong BoxSkin = 3862548694;
             [JsonProperty("Pot grids: a placed large planter becomes this many by this many single plant pots in the same square (0 = off; Rust's planter holds 9 plants, 5 gives 25)")] public int PotGrid = 5;
+            [JsonProperty("Pot grids: how much of the planter's square the pots spread across (metres; the planter is 2.7)")] public float PotGridSpan = 2.7f;
             [JsonProperty("Pot grids: inventory icon on every large planter (Rust's crafting menu keeps its own; blank = Rust's)")] public string PotGridIcon = "icon_potgrid.png";
             [JsonProperty("Pot grids: tray under each pot (a deployable's short name, sunk into the floor so only its top shows; blank = no trays)")] public string PotGridTray = "plantpot.single";
             [JsonProperty("Pot grids: how much of the tray shows above the floor (metres)")] public float PotGridTrayHeight = .1f;
@@ -8372,7 +8373,6 @@ namespace Oxide.Plugins
         private Dictionary<ulong, List<ulong>> pgSets = new Dictionary<ulong, List<ulong>>();   // set: its pots
         private readonly Dictionary<ulong, ulong> pgOf = new Dictionary<ulong, ulong>();          // pot, tray, barrel: its set
         private Dictionary<ulong, List<ulong>> pgDeco = new Dictionary<ulong, List<ulong>>();     // set: its trays and hose barrel
-        private const float PgSpan = 2.7f;   // the large planter's square, in metres
 
         private void PgLoad()
         {
@@ -8421,11 +8421,18 @@ namespace Oxide.Plugins
             var path = PgPrefab("plantpot.single");
             if (string.IsNullOrEmpty(path)) { PrintWarning("Pot grids: Rust's single plant pot wasn't found; large planters stay as they are."); return; }
             var t = planter.transform; var pos = t.position; var rot = t.rotation; var owner = planter.OwnerID;
-            var step = PgSpan / n; var half = (n - 1) * step / 2f;   // each pot in the middle of its cell
             NextTick(() =>
             {
                 if (planter == null || planter.IsDestroyed) return;
                 planter.Kill();
+                PgBuild(pos, rot, owner);
+            });
+        }
+        private void PgBuild(Vector3 pos, Quaternion rot, ulong owner)
+        {
+            var n = Mathf.Clamp(config.PotGrid, 1, 9); var path = PgPrefab("plantpot.single"); if (string.IsNullOrEmpty(path)) return;
+            var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / n; var half = (n - 1) * step / 2f;   // each pot in the middle of its cell
+            {
                 var deco = new List<ulong>();
                 // trays: one under each pot (the config's item), centred, laid flat if asked; the pots sit on top
                 var lift = 0f; var trayPath = string.IsNullOrEmpty(config.PotGridTray) ? null : PgPrefab(config.PotGridTray);
@@ -8457,7 +8464,7 @@ namespace Oxide.Plugins
                 pgSets[set[0]] = set; foreach (var id in set) pgOf[id] = set[0];
                 if (deco.Count > 0) { pgDeco[set[0]] = deco; foreach (var id in deco) pgOf[id] = set[0]; }
                 PgSave();
-            });
+            }
         }
 
         // looks only: a fluid splitter at one corner and a hose from it right round the grid and snaking between the rows,
@@ -8509,6 +8516,98 @@ namespace Oxide.Plugins
             var item = PgMakeItem(1);
             if (item != null) player.GiveItem(item, BaseEntity.GiveItemReason.PickedUp);
             return false;   // we did the pickup: the whole set, as one large planter
+        }
+
+        // ---- admins: /potgrid opens a panel to tune the grid; REBUILD re-lays the grid you're looking at ----
+        private const string PgUi = "CropCircles.PotGridUi";
+        private const float PgW = 470, PgH = 430;
+        private readonly Dictionary<ulong, string> pgNote = new Dictionary<ulong, string>();
+        [ChatCommand("potgrid")]
+        private void ChatPotGrid(BasePlayer player, string command, string[] args)
+        {
+            if (!IsAdmin(player)) { player.ChatMessage("You need the cropcircles.admin permission."); return; }
+            PgUiShow(player);
+        }
+        private void PgUiShow(BasePlayer p)
+        {
+            CuiHelper.DestroyUi(p, PgUi);
+            var c = new CuiElementContainer();
+            c.Add(new CuiElement { Parent = "Overlay", Name = PgUi, Components = { new CuiRectTransformComponent { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = $"{F(-PgW / 2 * AuK)} {F(-PgH / 2 * AuK)}", OffsetMax = $"{F(PgW / 2 * AuK)} {F(PgH / 2 * AuK)}" }, new CuiNeedsCursorComponent() } });
+            AuPic(c, PgUi, "sk_pop.png", 0, 0, PgW, PgH);
+            AuPic(c, PgUi, "icon_potgrid.png", 16, 12, 48, 48);
+            AuText(c, PgUi, "Pot Grids", 24, ColNeon, 74, 12, 300, 30, TextAnchor.MiddleLeft, FontMarker);
+            AuText(c, PgUi, "Saved as you change it; new grids use it", 13, ColMuted, 74, 40, 330, 20, TextAnchor.MiddleLeft, FontRegular);
+            AuBtn(c, PgUi, "au_sq.png", "X", 16, ColText, "cropcircles.potgrid close", PgW - 16 - 28, 16, 28, 28);
+            var n = config.PotGrid; var saucers = !string.IsNullOrEmpty(config.PotGridTray);
+            var rows = new[]
+            {
+                new[] { "GRID SIZE", n <= 0 ? "OFF" : $"{n} x {n}  ({n * n} pots)", "size" },
+                new[] { "FILL", $"{config.PotGridSpan:0.00} m  ({config.PotGridSpan / Math.Max(1, n):0.00} m apart)", "fill" },
+                new[] { "SAUCER HEIGHT", $"{Mathf.RoundToInt(config.PotGridTrayHeight * 100)} cm", "height" },
+                new[] { "SAUCERS", saucers ? "ON" : "OFF", "saucers" },
+                new[] { "HOSE", config.PotGridHose ? "ON" : "OFF", "hose" },
+            };
+            for (var i = 0; i < rows.Length; i++)
+            {
+                float y = 76 + i * 50;
+                AuBox(c, PgUi, "#2A2433", 16, y, PgW - 32, 42);   // solid row, the skins' purple
+                AuText(c, PgUi, rows[i][0], 14, ColMuted, 30, y, 140, 42, TextAnchor.MiddleLeft);
+                var toggle = rows[i][2] == "saucers" || rows[i][2] == "hose";
+                if (toggle)
+                    AuBtn(c, PgUi, rows[i][1] == "ON" ? "au_btn_w.png" : "au_sq.png", rows[i][1], 14, rows[i][1] == "ON" ? ColOnGreen : ColText, "cropcircles.potgrid " + rows[i][2], PgW - 16 - 14 - 110, y + 6, 110, 30);
+                else
+                {
+                    AuBtn(c, PgUi, "au_sq.png", "-", 18, ColText, "cropcircles.potgrid " + rows[i][2] + " -1", 170, y + 7, 28, 28);
+                    AuText(c, PgUi, rows[i][1], 14, ColText, 204, y, PgW - 204 - 16 - 14 - 34, 42, TextAnchor.MiddleCenter);
+                    AuBtn(c, PgUi, "au_sq.png", "+", 18, ColText, "cropcircles.potgrid " + rows[i][2] + " 1", PgW - 16 - 14 - 28, y + 7, 28, 28);
+                }
+            }
+            string note; pgNote.TryGetValue(p.userID, out note);
+            AuText(c, PgUi, note ?? "Look at a pot grid and press REBUILD to see the settings on it.", 12, ColMuted, 16, PgH - 16 - 30 - 34, PgW - 32, 30, TextAnchor.MiddleLeft);
+            AuBtn(c, PgUi, "au_btn_w.png", "REBUILD", 15, ColOnGreen, "cropcircles.potgrid rebuild", PgW - 16 - 160, PgH - 16 - 30, 160, 30);
+            CuiHelper.AddUi(p, c);
+        }
+        [ConsoleCommand("cropcircles.potgrid")]
+        private void CcPotGrid(ConsoleSystem.Arg arg)
+        {
+            var p = arg.Player(); if (p == null || !IsAdmin(p)) return;
+            var a = arg.Args == null ? new string[0] : arg.Args.Select(x => x.ToString()).ToArray();
+            int d = 0; if (a.Length > 1) int.TryParse(a[1], out d);
+            switch (a.Length > 0 ? a[0] : "")
+            {
+                case "close": CuiHelper.DestroyUi(p, PgUi); pgNote.Remove(p.userID); return;
+                case "size": config.PotGrid = Mathf.Clamp(config.PotGrid + d, 0, 7); if (config.PotGrid == 1 || config.PotGrid == 2) config.PotGrid = d > 0 ? 3 : 0; break;
+                case "fill": config.PotGridSpan = Mathf.Clamp((float)Math.Round(config.PotGridSpan + d * .05f, 2), 1.5f, 3f); break;
+                case "height": config.PotGridTrayHeight = Mathf.Clamp((float)Math.Round(config.PotGridTrayHeight + d * .01f, 2), .01f, .3f); break;
+                case "saucers": config.PotGridTray = string.IsNullOrEmpty(config.PotGridTray) ? "plantpot.single" : ""; break;
+                case "hose": config.PotGridHose = !config.PotGridHose; break;
+                case "rebuild": pgNote[p.userID] = PgRebuild(p); break;
+                default: return;
+            }
+            SaveConfig(); PgUiShow(p);
+        }
+        // re-lays the grid under the admin's crosshair with the current settings (its pots must be empty)
+        private string PgRebuild(BasePlayer p)
+        {
+            if (config.PotGrid <= 0) return "Grid size is OFF: set a size first.";
+            RaycastHit hit;
+            if (!Physics.Raycast(p.eyes.position, p.eyes.HeadForward(), out hit, 12f, LayerMask.GetMask("Deployed", "Construction", "Default")))
+                return "Look at a pot in a grid first.";
+            var e = hit.GetEntity(); ulong key; List<ulong> set;
+            if (e?.net == null || !pgOf.TryGetValue(e.net.ID.Value, out key) || !pgSets.TryGetValue(key, out set)) return "That isn't part of a pot grid.";
+            var pots = set.Select(id => BaseNetworkable.serverEntities.Find(new NetworkableId(id)) as BaseEntity).Where(x => x != null && !x.IsDestroyed).ToList();
+            if (pots.Count == 0) return "That grid has no pots left.";
+            if (pots.Any(x => x.children != null && x.children.Any(ch => ch is GrowableEntity))) return "Empty every pot in that grid first.";
+            var centre = Vector3.zero; foreach (var x in pots) centre += x.transform.position; centre /= pots.Count;
+            var rot = pots[0].transform.rotation; var owner = pots[0].OwnerID;
+            // the floor under the middle of the grid
+            RaycastHit floor; var y = pots.Min(x => x.transform.position.y);
+            foreach (var x in pots) { pgOf.Remove(x.net.ID.Value); x.Kill(); }
+            pgSets.Remove(key); PgKillDeco(key);
+            if (Physics.Raycast(centre + Vector3.up * .5f, Vector3.down, out floor, 2f, LayerMask.GetMask("Construction", "Terrain", "World"))) y = floor.point.y;
+            var at = new Vector3(centre.x, y, centre.z);
+            NextTick(() => PgBuild(at, rot, owner));
+            return $"Rebuilt: {Mathf.Clamp(config.PotGrid, 1, 9)} x {Mathf.Clamp(config.PotGrid, 1, 9)}.";
         }
 
         // every large planter item shows the pot grid icon (in inventories, boxes and loot; Rust's crafting menu keeps its own)
