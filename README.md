@@ -436,9 +436,9 @@ that item (kept in `oxide/data/CropCircles_SkinBox.json`, cleared each wipe). Co
 
 ## Pot grids
 
-The **Pot Grid Planter** is its own item: a large planter with that name and its own icon (`images/icon_potgrid.png`, the
-large planter's angle with 25 pots). Placed, it's taken away and a 5 x 5 grid of single plant pots goes in the same square,
-turned the same way. Ordinary large planters stay as they are. That's 25 plants where Rust's planter holds 9. The pots are a
-set: picking up any one picks up the whole set and gives the Pot Grid Planter back (every pot must be empty first), so it
-never turns into 25 loose pots. Sets are kept in `oxide/data/CropCircles_PotGrids.json`. On a boat or train it stays a planter.
-It comes in the **Grower** kit, which has no cooldown; admins can also give them with `/potgrid [amount]`. In a kit's config, the item `potgrid` means the Pot Grid Planter. Config: `Pot grids: ...` (grid size, 0 = off; the item's name and icon).
+A large planter, once placed, is taken away and a 5 x 5 grid of single plant pots goes in the same square, turned the same
+way: 25 plants where Rust's planter holds 9. Every large planter item shows the pot grid icon (`images/icon_potgrid.png`) in
+inventories, boxes and loot; Rust's crafting menu draws its icons from the game's own files, so it keeps Rust's planter
+picture. The pots are a set: picking up any one picks up the whole set and gives the large planter back (every pot must
+be empty first), so a planter never turns into 25 loose pots. Sets are kept in `oxide/data/CropCircles_PotGrids.json`.
+On a boat or train it stays a planter. Config: `Pot grids: ...` (grid size, 0 = off; the icon file).
