@@ -8574,7 +8574,7 @@ namespace Oxide.Plugins
         }
         private static string PgItemOf(string kind) => kind == "small" ? "planter.small" : kind == "triangle" ? "planter.triangle" : "planter.large";
         // where each pot goes, across (x) and along (z) the planter, centred on the planter's middle
-        private List<Vector2> PgLayout(string kind)
+        private List<Vector2> PgLayout(string kind, float triStep = 0f)
         {
             var list = new List<Vector2>();
             if (kind == "small")
@@ -8584,10 +8584,13 @@ namespace Oxide.Plugins
             }
             else if (kind == "triangle")
             {
-                var step = Mathf.Clamp(config.PotGridSpan, 1f, 3f) / 4f; var h = step * 0.866f;
-                // Rust's triangle planter has its point along its own x (rows across z); measured from the game: rows along x came out 30 degrees off
-                for (var r = 0; r < 4; r++) { var count = 4 - r; for (var i = 0; i < count; i++) list.Add(new Vector2(r * h, (i - (count - 1) / 2f) * step)); }
-                if (config.PotGridTriangleFlip) for (var k = 0; k < list.Count; k++) list[k] = new Vector2(-list[k].x, list[k].y);
+                // rows across x, the point towards +z (the grid's turn is set from the planter's own shape); centred on the
+                // average spot, which for rows of 4, 3, 2, 1 is the middle of the triangle round them
+                var step = triStep > 0f ? triStep : Mathf.Clamp(config.PotGridSpan, 1f, 3f) / 4f; var h = step * 0.866f;
+                for (var r = 0; r < 4; r++) { var count = 4 - r; for (var i = 0; i < count; i++) list.Add(new Vector2((i - (count - 1) / 2f) * step, r * h)); }
+                var avg = Vector2.zero; foreach (var v in list) avg += v; avg /= list.Count;
+                for (var k = 0; k < list.Count; k++) list[k] -= avg;
+                return list;
             }
             else
             {
@@ -8602,6 +8605,32 @@ namespace Oxide.Plugins
             }
             return list;
         }
+        // a triangle planter: its own shape says where it points. The long side of its box is a side of the triangle; a
+        // ray down near each end of the short side finds which end is wide (the base). The pots go in rows of 4, 3, 2, 1
+        // from the base to the point, spaced to fit inside it, centred on the middle of the triangle.
+        private void PgTriangle(PlanterBox planter, ref Vector3 pos, ref Quaternion rot, ref float step)
+        {
+            var t = planter.transform; var b = planter.bounds;
+            var alongX = b.size.x >= b.size.z;
+            var side = alongX ? b.size.x : b.size.z; var high = alongX ? b.size.z : b.size.x;
+            Vector3 baseAxis = alongX ? Vector3.right : Vector3.forward, upAxis = alongX ? Vector3.forward : Vector3.right;
+            Func<float, bool> solid = sgn =>
+            {
+                var local = b.center + upAxis * (sgn * high * .38f) + baseAxis * (side * .3f); local.y = b.max.y + .5f;
+                RaycastHit hit; return Physics.Raycast(t.TransformPoint(local), Vector3.down, out hit, b.size.y + 1.5f, LayerMask.GetMask("Deployed")) && hit.GetEntity() == planter;
+            };
+            var plus = solid(1f); var minus = solid(-1f);
+            var point = plus && !minus ? -1f : 1f;   // the base is the end that's solid wide: the point is the other end
+            if (config.PotGridTriangleFlip) point = -point;
+            var dir = t.TransformDirection(upAxis * point); dir.y = 0f;
+            if (dir.sqrMagnitude > .001f) rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            var centre = t.TransformPoint(b.center - upAxis * (point * high / 6f));   // the middle of the triangle is a third of the way up
+            pos = new Vector3(centre.x, pos.y, centre.z);
+            // rows of 4 spaced s fit a triangle of side 3s + 2 x 1.73 x the pot's radius (0.25 m); 15 cm for the rim
+            step = Mathf.Clamp((side - .3f - .87f) / 3f, .4f, Mathf.Clamp(config.PotGridSpan, 1f, 3f) / 4f);
+            if (wtDebug) WtDbg($"triangle planter: side {side:0.00} m along {(alongX ? "x" : "z")}, wide end {(plus ? "+" : "")}{(minus ? "-" : "")} -> point {(point > 0 ? "+" : "-")}, pots {step:0.00} m apart");
+        }
+
         // Rust lets a planter go down at any angle: the pots line up with the floor, foundation or roof under them instead
         // (a triangle in 30 degree steps, so an edge runs along a wall; square ones in 90 degree steps)
         private static Quaternion PgSnap(Vector3 pos, Quaternion rot, float steps)
@@ -8620,20 +8649,21 @@ namespace Oxide.Plugins
             if (string.IsNullOrEmpty(path)) { PrintWarning("Pot grids: Rust's single plant pot wasn't found; large planters stay as they are."); return; }
             // the middle of the planter's box (a triangle planter's pivot isn't its middle), at its base
             var t = planter.transform; var mid = t.TransformPoint(planter.bounds.center); var pos = new Vector3(mid.x, t.position.y, mid.z);
-            var rot = PgSnap(pos, t.rotation, kind == "triangle" ? 30f : 90f); var owner = planter.OwnerID;
-            if (wtDebug) WtDbg($"pot grid from {planter.ShortPrefabName}: pivot {t.position}, box middle (local) {planter.bounds.center}, box size {planter.bounds.size}, turn {t.eulerAngles.y:0} -> {rot.eulerAngles.y:0}");
+            var rot = PgSnap(pos, t.rotation, 90f); var owner = planter.OwnerID; var triStep = 0f;
+            if (kind == "triangle") PgTriangle(planter, ref pos, ref rot, ref triStep);
+            if (wtDebug) WtDbg($"pot grid from {planter.ShortPrefabName}: pivot {t.position}, box middle (local) {planter.bounds.center}, box size {planter.bounds.size}, turn {t.eulerAngles.y:0} -> {rot.eulerAngles.y:0}, step {triStep:0.00}");
             NextTick(() =>
             {
                 if (planter == null || planter.IsDestroyed) return;
                 planter.Kill();
-                PgBuild(pos, rot, owner, kind);
+                PgBuild(pos, rot, owner, kind, triStep);
             });
         }
-        private void PgBuild(Vector3 pos, Quaternion rot, ulong owner, string kind = "large")
+        private void PgBuild(Vector3 pos, Quaternion rot, ulong owner, string kind = "large", float triStep = 0f)
         {
             if (PgOnWallpaper(pos)) pos += Vector3.up * config.PotGridWallpaperLift;   // wallpaper sits a little above the floor
             var path = PgPrefab("plantpot.single"); if (string.IsNullOrEmpty(path)) return;
-            var spots = PgLayout(kind); var count = spots.Count; if (count == 0) return;
+            var spots = PgLayout(kind, triStep); var count = spots.Count; if (count == 0) return;
             {
                 var deco = new List<ulong>();
                 // trays: one under each pot (the config's item), centred, laid flat if asked; the pots sit on top
@@ -8784,6 +8814,9 @@ namespace Oxide.Plugins
             var o = pots[0].transform.position; var inv = Quaternion.Inverse(rot);
             var loc = pots.Select(x => inv * (x.transform.position - o)).ToList();
             var centre = o + rot * new Vector3((loc.Min(v => v.x) + loc.Max(v => v.x)) / 2f, 0f, (loc.Min(v => v.z) + loc.Max(v => v.z)) / 2f);
+            // a triangle grid is centred on its average spot, at its own spacing
+            var tAvg = Vector3.zero; foreach (var x in pots) tAvg += x.transform.position; tAvg /= pots.Count;
+            var tStep = pots.Skip(1).Select(x => Vector3.Distance(x.transform.position, pots[0].transform.position)).DefaultIfEmpty(0f).Min();
             // the floor under the middle of the grid
             RaycastHit floor; var y = pots.Min(x => x.transform.position.y);
             foreach (var x in pots) { pgOf.Remove(x.net.ID.Value); x.Kill(); }
@@ -8791,7 +8824,8 @@ namespace Oxide.Plugins
             pgSets.Remove(key); PgKillDeco(key);
             if (Physics.Raycast(centre + Vector3.up * .5f, Vector3.down, out floor, 2f, LayerMask.GetMask("Construction", "Terrain", "World"))) y = floor.point.y;
             var at = new Vector3(centre.x, y, centre.z);
-            NextTick(() => PgBuild(at, rot, owner, kind));
+            if (kind == "triangle") at = new Vector3(tAvg.x, at.y, tAvg.z);
+            NextTick(() => PgBuild(at, rot, owner, kind, tStep));
             return "Saved and rebuilt the grid you're looking at.";
         }
 
